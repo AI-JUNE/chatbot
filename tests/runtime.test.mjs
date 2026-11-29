@@ -734,7 +734,7 @@ test('LLM이 실패해도 결정적 폴백 답변이 그대로 나간다(빈 화
     assert.equal(r.llmFailure, 'upstream_error', '실패 사유가 로그용으로 남아야 한다');
     assert.ok(r.reply.length > 0, '사용자에게 보여줄 안내가 반드시 있어야 한다');
     assert.equal(r.reply.includes('undefined'), false);
-    assert.match(r.reply, /상담원/, '막혔을 때 다음 행동을 제시해야 한다');
+    assert.match(r.reply, /상담[원사]/, '막혔을 때 다음 행동을 제시해야 한다');
   } finally {
     delete process.env.CHAT_LLM_LIVE;
   }

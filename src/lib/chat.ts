@@ -883,8 +883,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         ? `\n\n혹시 아래 질문 중 찾으시는 내용이 있나요? 번호(1~${suggestions.length})로 답하셔도 돼요.`
         : '')
     : suggestions.length
-    ? '정확한 답을 찾지 못했어요. 혹시 아래 질문 중 찾으시는 내용이 있나요? 번호(1~' + suggestions.length + ')로 답하셔도 돼요. 없다면 "상담원"이라고 입력해 주세요.'
-    : '아직 제가 정확히 이해하지 못했어요. 조금 더 구체적으로 말씀해 주시거나, 상담원 연결을 원하시면 "상담원"이라고 입력해 주세요.';
+    ? '정확한 답을 찾지 못했습니다. 아래 질문 중 해당하는 내용이 있으면 번호(1~' + suggestions.length + ')로 답해 주세요. 없으면 "상담사"라고 입력해 주세요.'
+    : '질문을 정확히 이해하지 못했습니다. 내용을 조금 더 구체적으로 입력하시거나, 상담사 전환이 필요하면 "상담사"라고 입력해 주세요.';
   const fallbackConfidence = suggestions.length ? SUGGESTED_FALLBACK_CONFIDENCE : SOURCE_CONFIDENCE.fallback;
 
   // 3) LLM 경로 — 실제 생성은 비동기 진입점(replyToAsync)에서 수행한다.
@@ -913,7 +913,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
 }
 
 /** AI 생성 답변임을 알리는 고지 — 화면·채널 공통으로 답변 끝에 붙인다. */
-export const AI_ANSWER_NOTICE = '(AI가 등록된 자료를 근거로 만든 답변이에요. 정확한 확인이 필요하시면 "상담원"이라고 입력해 주세요.)';
+export const AI_ANSWER_NOTICE = '(AI가 등록된 자료를 근거로 만든 답변입니다. 정확한 확인이 필요하면 "상담사"라고 입력해 주세요.)';
 
 /**
  * LLM 보강 — 근거 자료(KB 후보)가 있을 때만 생성하고, 실패하면 결정적 폴백을 그대로 유지한다.
