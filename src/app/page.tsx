@@ -420,7 +420,7 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="contact" className="lp-sech">
             <h2 id="contact-h">보유하신 FAQ로 먼저 확인하실 수 있습니다</h2>
-            <p>운영 중인 안내 자료를 그대로 등록해 실제 문의에 어떻게 답하는지 보여 드립니다. 시범 운영 기간의 집계값으로 도입 여부를 판단하실 수 있습니다.</p>
+            <p>운영 중인 안내 자료를 그대로 등록해 실제 문의에 대한 답변을 확인할 수 있습니다. 시범 운영 기간의 집계값으로 도입 여부를 판단할 수 있습니다.</p>
           </div>
           {/* 주소·제목은 `lib/site` 한 곳에서 온다 — 푸터도 같은 값을 본다(사본이 없으면 갈라지지 않는다). */}
           <a href={CONTACT_MAILTO} className="lp-btn lp-btn-lg lp-btn-ondark">

@@ -6246,7 +6246,7 @@ export default function AdminPage() {
                       <span className="ac-pv-cite">이 문장에 「{probeHits[0]}」 표현이 있습니다{crForm.escalate ? ' · 적용되면 이어서 상담사 접수 안내' : ''}</span>
                     </div>
                   ) : ruleProbe.trim() ? (
-                    <p className="ac-pv-note">{probeHits.length === 0 ? '이 문장에는 입력한 표현이 없어 규칙이 적용되지 않습니다.' : '답변을 입력하면 말풍선으로 보여 드립니다.'}</p>
+                    <p className="ac-pv-note">{probeHits.length === 0 ? '이 문장에는 입력한 표현이 없어 규칙이 적용되지 않습니다.' : '답변을 입력하면 말풍선으로 미리 봅니다.'}</p>
                   ) : (
                     <p className="ac-pv-note">문장을 입력하면 이 규칙의 표현이 들어 있는지 바로 확인할 수 있습니다.</p>
                   )}
