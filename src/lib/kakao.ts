@@ -38,7 +38,7 @@ export const KAKAO_UTTERANCE_LIMIT = MAX_MESSAGE_LEN;
  * 이 창구에는 글자 수 표시가 없으므로 상한을 문장으로 알린다(DS 29-x — 거절은 화면의 일이다).
  */
 export const KAKAO_TOO_LONG_TEXT =
-  `보내 주신 말씀이 너무 길어 한 번에 받지 못했어요. ${comma(KAKAO_UTTERANCE_LIMIT)}자 이내로 나눠 보내 주시면 바로 답해 드릴게요.`;
+  `메시지가 너무 길어 접수하지 못했습니다. ${comma(KAKAO_UTTERANCE_LIMIT)}자 이내로 나누어 보내세요.`;
 // 천 단위 쉼표를 넣는 자는 `lib/num.comma` 하나다 (DS 60-3) — `toLocaleString` 은 런타임의 ICU
 // 설치에 따라 「2000」이 되기도 한다. 종전에는 그 판단을 이 한 줄에서만 내려, 같은 상한을 알리는
 // 웹 창구의 문장(`lib/refusal.tooLongMessage`)은 `toLocaleString` 을 그대로 쓰고 있었다.
@@ -99,7 +99,7 @@ export const KAKAO_OUTPUT_LIMIT = 3;
 export const KAKAO_LABEL_LEN = 14;
 
 /** 상한을 넘겨 잘렸을 때 붙이는 고지 — 잘렸다는 사실을 삼키지 않는다(QUALITY_BAR §3). */
-const CUT_NOTICE = '\n…(답변이 길어 여기까지만 보내드렸어요. 나머지는 "상담원"이라고 입력해 주시면 상담원이 안내드릴게요.)';
+const CUT_NOTICE = '\n…(답변이 길어 여기까지만 보냈습니다. 나머지는 "상담원"이라고 입력하면 상담원이 안내합니다.)';
 
 /**
  * 끊을 자리를 찾는다 — 문단(빈 줄) → 줄바꿈 → 문장 끝 → 공백 순. 모두 너무 앞(절반 미만)이면

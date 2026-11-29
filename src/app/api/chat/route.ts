@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
       return withRequestId(
         ok({
           sessionId,
-          reply: '앞서 보내 주신 말씀을 아직 처리하고 있어요. 잠시 뒤 다시 보내 주시면 그 답을 보여드릴게요.',
+          reply: '앞서 보낸 메시지를 아직 처리하고 있습니다. 잠시 뒤 다시 보내면 그 답을 표시합니다.',
           intent: 'duplicate',
           intentLabel: intentLabel('duplicate'),
           escalate: false,

@@ -4796,7 +4796,7 @@ test('재전달을 가리는 자가 한 곳이고 웹 대화 창구가 그것을
   // 적어 두는 자리는 **대화 기록을 남긴 뒤**다 — 그 순서가 뒤집히면 재전달이 기록 없이 지나간다.
   assert.ok(route.indexOf('logTurn({') < route.indexOf('dedupeRemember(dupKey'), '기록보다 먼저 적어 둔다');
   // 처리 중인 재전달에는 **답을 지어내지 않는다**(지킬 수 있는 다음 길만 적는다).
-  assert.ok(route.includes('앞서 보내 주신 말씀을 아직 처리하고 있어요.'), '처리 중임을 말하지 않는다');
+  assert.ok(route.includes('앞서 보낸 메시지를 아직 처리하고 있습니다.'), '처리 중임을 말하지 않는다');
 
   // ③ 카카오 창구는 종전 그대로 같은 자를 쓴다(창구마다 다른 판정을 두지 않는다).
   assert.match(kakao, /const dup = kakaoDedupe\(key\);/, '카카오 쪽 재전달 판정이 사라졌다');

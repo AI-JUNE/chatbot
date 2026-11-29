@@ -2869,7 +2869,7 @@ test('창구가 달라도 같은 말을 같게 받는다 (DS 38-1)', opts, async
 
   // 거절은 화면의 일이다 — 상한을 사람 말로 알리고 다음 길을 준다(코드 어휘·영문 금지).
   assert.match(KAKAO_TOO_LONG_TEXT, /2,000자/, '상한을 숫자로 알려야 고객이 나눠 보낼 수 있다');
-  assert.match(KAKAO_TOO_LONG_TEXT, /나눠 보내/, '다음 길을 주지 않는다');
+  assert.match(KAKAO_TOO_LONG_TEXT, /나누어 보내/, '다음 길을 주지 않는다');
   assert.equal(/utterance|too_long|MAX_/.test(KAKAO_TOO_LONG_TEXT), false, '거절 문장에 코드가 남았다');
 
   // 자르는 자리의 공통 규칙 — 상한 이하는 그대로, 넘으면 표시를 남기고 길이는 상한을 지킨다.
