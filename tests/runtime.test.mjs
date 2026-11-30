@@ -3930,14 +3930,14 @@ test('연락처 없이 접수한 사람에게 올 수 없는 답을 약속하지
     false,
     '상담원이 이 창에 말을 걸 수 있다고 말한다 — 그 길은 없다',
   );
-  assert.match(skipped.reply, /접수는 그대로 남아 있어요/, '접수가 남는다는 사실까지 함께 지웠다');
-  assert.match(skipped.reply, /먼저 연락드릴 방법은 없어요/, '연락이 갈 수 없다는 사실을 말하지 않는다');
+  assert.match(skipped.reply, /접수를 유지합니다/, '접수가 남는다는 사실까지 함께 지웠다');
+  assert.match(skipped.reply, /먼저 연락할 수 없습니다/, '연락이 갈 수 없다는 사실을 말하지 않는다');
 
   // ── ② 가리킨 길이 **실제로 열려 있다** — 번호만 보내면 그 접수에 붙는다(DS 37-1).
   const added = chat.replyTo('010-1234-5678', sid);
   assert.equal(added.intent, 'contact_captured', '안내한 길이 닫혀 있다 — 없는 조작을 보여 준 셈이다');
   assert.equal(esc.getTicket(added.ticketId).contact, '010-1234-5678');
-  assert.match(chat.replyTo('상담원', sid).reply, /남겨 주신 연락처/, '연락처가 붙은 뒤에도 못 한다고 말한다');
+  assert.match(chat.replyTo('상담원', sid).reply, /등록된 연락처/, '연락처가 붙은 뒤에도 못 한다고 말한다');
 
   // ── ③ 폼 완료 — 연락처를 건너뛴 접수에 「연락드릴게요」라고 적지 않는다 ──
   resetSessions();
@@ -3950,11 +3950,11 @@ test('연락처 없이 접수한 사람에게 올 수 없는 답을 약속하지
   assert.equal(doneNo.intent, 'form:trouble:complete', '폼이 끝나지 않았다 — 전제가 깨졌다');
   assert.equal(esc.getTicket(doneNo.ticketId).contact, undefined, '연락처 없이 끝난 접수가 아니다 — 재현 조건이 깨졌다');
   assert.equal(
-    doneNo.reply.includes('상담원이 확인 후 순서대로 연락드릴게요'),
+    doneNo.reply.includes('상담사가 확인 후 순서대로 연락합니다'),
     false,
-    '회신할 곳이 없는데 연락드린다고 말한다',
+    '회신할 곳이 없는데 연락한다고 말한다',
   );
-  assert.match(doneNo.reply, /먼저 연락드릴 방법은 없어요/, '연락이 갈 수 없다는 사실을 말하지 않는다');
+  assert.match(doneNo.reply, /먼저 연락할 수 없습니다/,'연락이 갈 수 없다는 사실을 말하지 않는다');
 
   // 연락처를 남긴 접수에는 종전 그대로다 — 멀쩡한 약속까지 거두지 않는다.
   resetSessions();
@@ -3966,7 +3966,7 @@ test('연락처 없이 접수한 사람에게 올 수 없는 답을 약속하지
   const doneYes = chat.replyTo('010-2222-3333', sidYes);
   assert.equal(doneYes.intent, 'form:trouble:complete');
   assert.equal(esc.getTicket(doneYes.ticketId).contact, '010-2222-3333');
-  assert.match(doneYes.reply, /상담원이 확인 후 순서대로 연락드릴게요/, '연락처를 남긴 사람에게 할 말까지 거뒀다');
+  assert.match(doneYes.reply, /상담사가 확인 후 순서대로 연락합니다/, '연락처를 남긴 사람에게 할 말까지 거뒀다');
 });
 
 /**
@@ -5970,7 +5970,7 @@ test('고객에게 되읽어 주는 번호의 조사가 맞는다 (DS 61-2·61-3
   assert.equal(first.ticketId, 'ESC-0001', '재현 조건이 바뀌었다 — 접수번호가 연번이 아니다');
   const got = replyTo('010-1234-5673', sid);
   assert.equal(got.intent, 'contact_captured', '재현 조건이 깨졌다 — 연락처를 받지 못했다');
-  assert.ok(got.reply.startsWith('연락처 010-****-5673이 접수번호 ESC-0001에 등록됐어요.'), `조사가 틀렸다: ${got.reply}`);
+  assert.ok(got.reply.startsWith('연락처 010-****-5673이 접수번호 ESC-0001에 등록되었습니다.'), `조사가 틀렸다: ${got.reply}`);
 
   // ── ② 앞 접수가 닫힌 뒤 번호만 보내면 — 앞 번호가 끝났다는 한 줄과 바뀐 연락처를 함께 말한다.
   assert.equal(esc.updateTicket('ESC-0001', { status: 'resolved' }).ok, true);
@@ -5978,7 +5978,7 @@ test('고객에게 되읽어 주는 번호의 조사가 맞는다 (DS 61-2·61-3
   assert.equal(again.intent, 'contact_updated', '재현 조건이 깨졌다 — 번호만 보낸 길이 아니다');
   assert.equal(again.ticketId, 'ESC-0002', '재현 조건이 깨졌다 — 번호가 새로 발급되지 않았다');
   // 「…영」이라 「으로」, 앞 번호 「…일」이라 「은」이다.
-  assert.ok(again.reply.includes('연락처를 010-****-5670으로 바꿨어요.'), `조사가 틀렸다: ${again.reply}`);
+  assert.ok(again.reply.includes('연락처를 010-****-5670으로 변경했습니다.'), `조사가 틀렸다: ${again.reply}`);
   assert.ok(again.reply.includes('앞서 안내드린 접수번호 ESC-0001은 더 진행되지 않아 새로 접수했어요.'), `조사가 틀렸다: ${again.reply}`);
 
   // ── ③ 끝 숫자가 「이」인 번호에는 「가」다(한쪽으로 몰아 붙이지 않았다).
@@ -7401,7 +7401,7 @@ test('닿을 수 없는 전화번호는 받아 적지 않고 까닭을 말한다
   // 접수 뒤 **번호만** 보낸 길도 같은 자를 쓴다 — 접수는 그대로 남아 있다고 말한다.
   const after = replyTo('010-123-4567', sid);
   assert.equal(after.intent, 'contact_shape');
-  assert.match(after.reply, /접수번호 .+은 그대로 남아 있어요/, '접수가 어떻게 됐는지 말하지 않는다');
+  assert.match(after.reply, /접수번호 .+은 그대로 유지됩니다/, '접수가 어떻게 됐는지 말하지 않는다');
   assert.equal(esc.getTicket(fixed.ticketId).contact, '010-1234-5678', '거절한 턴이 접수의 연락처를 덮었다');
   esc.resetTickets();
 });

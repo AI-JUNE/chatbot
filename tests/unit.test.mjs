@@ -3464,8 +3464,8 @@ test('접수번호를 알리는 자리가 모두 바뀐 사실을 말한다 (DS 
   // 「그대로」는 **번호가 그대로일 때만** 쓴다.
   const grammar = s.slice(s.indexOf('// 0-a2)'), s.indexOf('// 0-b)'));
   // 가린 번호의 조사도 받침에 맞춘다(DS 61-3) — 종전에는 `${masked}로` 였다.
-  assert.match(grammar, /renumbered\s*\n\s*\/\/[^\n]*\n\s*\? `연락처를 \$\{josa\(masked, '으로', '로'\)\} 바꿨어요\.\$\{renumbered\} 새 접수번호는 \$\{ticket\.id\}입니다\./, '번호가 갈렸는데 「그대로」라고 말한다');
-  assert.match(grammar, /: `연락처를 \$\{josa\(masked, '으로', '로'\)\} 바꿨어요\. 접수번호 \$\{ticket\.id\} 그대로/, '번호가 그대로인 경우의 말까지 바꿨다');
+  assert.match(grammar, /renumbered\s*\n\s*\/\/[^\n]*\n\s*\? `연락처를 \$\{josa\(masked, '으로', '로'\)\} 변경했습니다\.\$\{renumbered\} 새 접수번호는 \$\{ticket\.id\}입니다\./, '번호가 갈렸는데 「그대로」라고 말한다');
+  assert.match(grammar, /: `연락처를 \$\{josa\(masked, '으로', '로'\)\} 변경했습니다\. 접수번호 \$\{ticket\.id\} 그대로/, '번호가 그대로인 경우의 말까지 바꿨다');
   // `created` 를 버리는 자리가 남아 있지 않다(그 값이 곧 「번호가 새로 발급됐다」다).
   assert.equal(/const \{ ticket \} = createTicket\(\{ sessionId, tenant: tenantOf\(sessionId\), contact,/.test(s), false, 'created 를 버리는 접수 자리가 남아 있다');
 });

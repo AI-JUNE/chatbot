@@ -345,8 +345,8 @@ function contactRefusal(got: ContactTake): string {
 function contactTail(ticket: { contact?: string }, ask: string): string {
   if (!ticket.contact) return ask;
   return (
-    ` 남겨 주신 연락처(${maskPii(ticket.contact).text})로 순서대로 연락드릴게요.` +
-    ' 다른 연락처로 받으시려면 전화번호나 이메일만 보내 주세요.'
+    ` 등록된 연락처(${maskPii(ticket.contact).text})로 순서대로 연락합니다.` +
+    ' 연락처를 변경하려면 전화번호나 이메일만 입력하세요.'
   );
 }
 
@@ -367,8 +367,8 @@ function contactTail(ticket: { contact?: string }, ask: string): string {
  */
 export function noContactLine(): string {
   return (
-    ' 다만 연락받으실 곳을 남기지 않으셔서, 저희가 먼저 연락드릴 방법은 없어요.' +
-    ' 전화번호나 이메일만 보내 주시면 이 접수에 붙여 두고 순서대로 연락드릴게요.'
+    ' 연락처가 등록되지 않아 먼저 연락할 수 없습니다.' +
+    ' 전화번호나 이메일을 입력하면 이 접수에 등록하고 순서대로 연락합니다.'
   );
 }
 
@@ -553,12 +553,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         const q = queuePosition(ticket.id);
         return {
           reply:
-            `제가 ${josa(res.slot.label, '을', '를')} 계속 알아듣지 못해서 상담원에게 연결해 드릴게요. 접수번호는 ${ticket.id}입니다.` +
+            `${josa(res.slot.label, '을', '를')} 계속 인식하지 못해 상담사 전환으로 접수했습니다. 접수번호는 ${ticket.id}입니다.` +
             // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2).
             renumberedLine(ctx.ticketId, ticket.id, created) +
             (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
-            ' 지금까지 입력하신 내용은 상담원에게 함께 전달됩니다.' +
-            contactTail(ticket, hasContact ? '' : ' 연락받으실 전화번호나 이메일을 남겨주시면 순서대로 연락드릴게요. (원치 않으시면 "건너뛰기")'),
+            ' 지금까지 입력한 내용은 상담사에게 함께 전달됩니다.' +
+            contactTail(ticket, hasContact ? '' : ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.'),
           intent: `form:${form.id}:max_retry`,
           escalate: true,
           source: 'context',
@@ -611,11 +611,11 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           renumberedLine(ctx.ticketId, ticket.id, created) +
           (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
           `\n${renderCollected(form, values)}\n` +
-          (created ? '' : '이미 접수된 요청에 이어서 기록했어요. ') +
+          (created ? '' : '기존 접수에 이어서 기록했습니다. ') +
           // 연락처를 건너뛴 접수(장애 신고의 연락처는 선택 항목이다)에 「연락드릴게요」라고
           // 적으면 그 약속을 지킬 길이 없다 — 접수에 붙어 있는 값으로 가른다 (DS 45-1).
-          (ticket.contact ? '상담원이 확인 후 순서대로 연락드릴게요.' : `상담원이 확인하도록 접수해 두었어요.${noContactLine()}`) +
-          ' 내용을 고치시려면 "상담원"이라고 입력해 주세요.',
+          (ticket.contact ? '상담사가 확인 후 순서대로 연락합니다.' : `상담사 확인 대상으로 접수했습니다.${noContactLine()}`) +
+          ' 내용을 수정하려면 "상담사"를 입력하세요.',
         intent: `form:${form.id}:complete`,
         escalate: false,
         source: 'context',
@@ -647,12 +647,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
            * 그 자리에서 고칠 수 있어야 한다 — 다른 연락처로 받는 길은 바로 아래 0-a2 다.
            */
           // 조사는 **가린 번호를 읽는 소리**에 맞춘다 (DS 61-3) — 「…5673이」·「…5672가」.
-          `연락처 ${josa(maskPii(contact).text, '이', '가')} 접수번호 ${ticket.id}에 등록됐어요.` +
+          `연락처 ${josa(maskPii(contact).text, '이', '가')} 접수번호 ${ticket.id}에 등록되었습니다.` +
           // 앞 접수가 닫혀 번호가 새로 발급됐으면 그 사실을 먼저 말한다 (DS 50-2).
           renumberedLine(ctx.ticketId, ticket.id, created) +
-          ' 상담원이 순서대로 연락드릴게요.' +
+          ' 상담사가 순서대로 연락합니다.' +
           (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
-          ' 그동안 다른 궁금한 점도 편하게 물어봐 주세요.',
+          ' 다른 문의는 이어서 입력할 수 있습니다.',
         intent: 'contact_captured',
         escalate: false,
         source: 'context',
@@ -684,7 +684,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       updateSession(sessionId, { awaitingContact: false });
       return {
         // 접수는 남는다는 사실은 그대로 두고, **창을 지키면 답이 온다**는 말만 거둔다 (DS 45-1).
-        reply: `네, 알겠습니다. 접수는 그대로 남아 있어요.${noContactLine()} 다른 궁금한 점이 있으면 말씀해 주세요.`,
+        reply: `연락처 없이 접수를 유지합니다.${noContactLine()} 다른 문의는 이어서 입력할 수 있습니다.`,
         intent: 'contact_skipped',
         escalate: false,
         source: 'context',
@@ -711,7 +711,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
      * 자리이므로(`contactTail`·`noContactLine`), 무엇이 틀렸는지 여기서 말한다.
      */
     return {
-      reply: `${contactRefusal(only)} 접수번호 ${josa(openTicketId, '은', '는')} 그대로 남아 있어요.`,
+      reply: `${contactRefusal(only)} 접수번호 ${josa(openTicketId, '은', '는')} 그대로 유지됩니다.`,
       intent: 'contact_shape',
       escalate: false,
       source: 'context',
@@ -734,9 +734,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         before && before !== contact
           ? renumbered
             // 번호가 갈렸으면 「그대로」를 쓸 수 없다 — 새 번호를 말하고 앞 번호가 끝났음을 밝힌다.
-            ? `연락처를 ${josa(masked, '으로', '로')} 바꿨어요.${renumbered} 새 접수번호는 ${ticket.id}입니다. 상담원이 순서대로 연락드릴게요.`
-            : `연락처를 ${josa(masked, '으로', '로')} 바꿨어요. 접수번호 ${ticket.id} 그대로 상담원이 순서대로 연락드릴게요.`
-          : `연락처 ${josa(masked, '이', '가')} 접수번호 ${ticket.id}에 등록됐어요.${renumbered} 상담원이 순서대로 연락드릴게요.`,
+            ? `연락처를 ${josa(masked, '으로', '로')} 변경했습니다.${renumbered} 새 접수번호는 ${ticket.id}입니다. 상담사가 순서대로 연락합니다.`
+            : `연락처를 ${josa(masked, '으로', '로')} 변경했습니다. 접수번호 ${ticket.id} 그대로 상담사가 순서대로 연락합니다.`
+          : `연락처 ${josa(masked, '이', '가')} 접수번호 ${ticket.id}에 등록되었습니다.${renumbered} 상담사가 순서대로 연락합니다.`,
       intent: before && before !== contact ? 'contact_updated' : 'contact_captured',
       escalate: false,
       source: 'context',
@@ -808,9 +808,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     const wait = q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '';
     const tail = created
       // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2).
-      ? `\n접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}${contactTail(ticket, ' 연락받으실 전화번호나 이메일을 남겨주시면 순서대로 연락드릴게요. (원치 않으시면 "건너뛰기"라고 입력해 주세요)')}`
+      ? `\n접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}${contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.')}`
       // 「더 빠르게」는 **느린 길이 있다**는 말이다 — 연락처가 없으면 느린 길도 없다 (DS 45-1).
-      : `\n이미 접수된 요청(${ticket.id})이 있어 이어서 도와드릴게요.${wait}${contactTail(ticket, ' 연락받으실 전화번호나 이메일을 남겨주시면 순서대로 연락드릴게요. (건너뛰려면 "건너뛰기")')}`;
+      : `\n기존 접수(${ticket.id})에 이어서 처리합니다.${wait}${contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.')}`;
     return {
       reply: baseReply + tail,
       intent: intentName,
@@ -1050,13 +1050,13 @@ function maybeAutoEscalate(text: string, sessionId: string, result: ChatReply): 
   const wait = q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '';
   const lead = created
     // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2 — escalateWith 와 같은 규칙).
-    ? `제가 계속 정확히 답변드리지 못하고 있어 상담원에게 연결해 드릴게요. 접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}`
-    : `이미 접수된 요청(${ticket.id})으로 상담원이 이어서 도와드릴게요.${wait}`;
+    ? `정확한 답변을 계속 제공하지 못해 상담사 전환으로 접수했습니다. 접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}`
+    : `기존 접수(${ticket.id})로 상담사가 이어서 확인합니다.${wait}`;
   return {
     ...result,
     reply:
-      `${result.reply}\n\n${lead} 지금까지 나눈 대화는 상담원에게 함께 전달됩니다.` +
-      contactTail(ticket, ' 연락받으실 전화번호나 이메일을 남겨주시면 순서대로 연락드릴게요. (원치 않으시면 "건너뛰기")'),
+      `${result.reply}\n\n${lead} 지금까지의 대화는 상담사에게 함께 전달됩니다.` +
+      contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.'),
     escalate: true,
     ticketId: ticket.id,
     handoffReason: 'low_confidence',
