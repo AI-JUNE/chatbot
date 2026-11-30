@@ -67,8 +67,8 @@ export interface DateTimeParts {
    * 고객이 말한 날이 **달력에 없는 날**일 때, 그 날을 고객이 말한 그대로 (DS 68-1).
    *
    * 「못 알아들었다」(둘 다 null)와 다른 사실이다 — 무엇을 말했는지는 알고, 그 날이 없다는
-   * 것까지 안다. 그래서 되묻는 문장도 다르다(「날짜·시간을 알아보지 못했어요」가 아니라
-   * 「2월 31일은 달력에 없는 날이에요」). 이 칸이 있으면 `date` 는 반드시 null 이다 —
+   * 것까지 안다. 그래서 되묻는 문장도 다르다(「날짜·시간을 확인하지 못했습니다」가 아니라
+   * 「2월 31일은 달력에 없는 날입니다」). 이 칸이 있으면 `date` 는 반드시 null 이다 —
    * 없는 날을 **가까운 있는 날로 옮기지 않는다**(그 날은 고객이 말한 날이 아니다).
    */
   impossible?: string;
@@ -301,7 +301,7 @@ function meridiemFor(text: string, from: number, to: number): Meridiem | null {
  * 지원: 오늘/내일/모레(내일모레)/글피 · YYYY-MM-DD · M/D · M월 D일 · HH시(분·반) · 오전·오후 · HH:MM
  *
  * **고객이 말하지 않은 때를 만들지 않는다** (DS 45-3). 이 함수가 돌려준 값은 그대로 되읽히고
- * (「10월 20일, 몇 시가 좋을까요?」) 접수 요약에 적혀 운영자에게 간다 — 틀리게 알아들으면
+ * (「10월 20일, 몇 시로 할지 알려 주세요.」) 접수 요약에 적혀 운영자에게 간다 — 틀리게 알아들으면
  * 고객은 자기가 말한 약속을 확인받았다고 믿은 채 **다른 날**에 기다린다.
  *
  * "오늘"·"내일"·연도 없는 "9/30" 은 **한국 시간 달력**으로 푼다(@/lib/kst) — 서버가 UTC 로 돌면
@@ -454,7 +454,7 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
   const raw = (input || '').trim();
   if (!raw) return { ok: false, message: `${josa(slot.label, '을', '를')} 입력해 주세요. ${slot.hint}` };
   if (raw.length > MAX_SLOT_VALUE_LEN) {
-    return { ok: false, message: `${josa(slot.label, '이', '가')} 너무 길어요(${MAX_SLOT_VALUE_LEN}자 이내). 짧게 다시 알려주세요.` };
+    return { ok: false, message: `${josa(slot.label, '이', '가')} 너무 깁니다(${MAX_SLOT_VALUE_LEN}자 이내). 짧게 다시 알려주세요.` };
   }
 
   if (slot.kind === 'contact') {
@@ -493,7 +493,7 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
       const time = got.time ?? carry?.time ?? null;
       return {
         ok: false,
-        message: `${josa(got.impossible, '은', '는')} 달력에 없는 날이에요. 날짜를 다시 알려주세요. ${slot.hint}`,
+        message: `${josa(got.impossible, '은', '는')} 달력에 없는 날입니다. 날짜를 다시 알려주세요. ${slot.hint}`,
         ...(time ? { parts: { date: null, time } } : {}),
       };
     }
@@ -504,14 +504,14 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
     // 반쪽만으로는 확정하지 않는다 — 「날짜 미정」인 예약 접수는 운영자가 다시 전화해 물어야
     // 하는 일거리이고, 그러면 챗봇이 접수한 의미가 사라진다. 알아들은 쪽은 되읽어 주고
     // 모르는 쪽만 묻는다(처음부터 다시 말하게 하지 않는다).
-    if (date !== null && time === null) return { ok: false, parts: { date, time: null }, message: `${dateWords(date)}, 몇 시가 좋을까요?` };
-    if (date === null && time !== null) return { ok: false, parts: { date: null, time }, message: `${timeWords(time)}, 며칠이 좋을까요?` };
-    if (date === null || time === null) return { ok: false, message: `날짜·시간을 알아보지 못했어요. ${slot.hint}` };
+    if (date !== null && time === null) return { ok: false, parts: { date, time: null }, message: `${dateWords(date)}, 몇 시로 할지 알려 주세요.` };
+    if (date === null && time !== null) return { ok: false, parts: { date: null, time }, message: `${timeWords(time)}, 며칠인지 알려 주세요.` };
+    if (date === null || time === null) return { ok: false, message: `날짜·시간을 확인하지 못했습니다. ${slot.hint}` };
 
     // 지난 때는 받지 않는다. 받아 두면 운영자에게 **이미 끝난 시각**으로 적힌 예약이 가고,
     // 고객은 접수됐다고 믿는다(연도를 적은 날짜는 「지났으면 내년」 보정이 닿지 않는 자리였다).
     if (isPastKst(date, time, now)) {
-      return { ok: false, message: `${josa(`${dateWords(date)} ${timeWords(time)}`, '은', '는')} 이미 지났어요. 앞으로의 날짜·시간으로 알려주세요.` };
+      return { ok: false, message: `${josa(`${dateWords(date)} ${timeWords(time)}`, '은', '는')} 이미 지났습니다. 앞으로의 날짜·시간으로 알려주세요.` };
     }
     return { ok: true, value: `${date} ${time}` };
   }
@@ -522,17 +522,17 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
      * **없는 번호를 「못 알아들었다」고 하지 않는다** (DS 69-1).
      *
      * 선택지가 넷인데 「5번」이라고 답한 고객은 번호로 고르는 길을 **제대로 쓴** 사람이다 —
-     * 그에게 「발생 채널을 알아보지 못했어요」는 사실이 아니고, 무엇이 잘못됐는지도 말해 주지
+     * 그에게 「발생 채널을 확인하지 못했습니다」는 사실이 아니고, 무엇이 잘못됐는지도 말해 주지
      * 않는다(29차의 「거절은 무엇이 틀렸는지 밝힌다」). 알아들은 수를 되읽어 준다.
      */
     const num = pickNumber(raw, choices.length);
     if (num.kind === 'picked') return { ok: true, value: choices[num.number - 1] };
     if (num.kind === 'out_of_range') {
-      return { ok: false, message: `${num.number}번 선택지는 없어요. ${renderChoices(choices)} 중에서 골라주세요.` };
+      return { ok: false, message: `${num.number}번 선택지는 없습니다. ${renderChoices(choices)} 중에서 골라주세요.` };
     }
     const picked = pickChoice(choices, raw);
     if (picked) return { ok: true, value: picked };
-    return { ok: false, message: `${josa(slot.label, '을', '를')} 알아보지 못했어요. ${renderChoices(choices)} 중에서 골라주세요.` };
+    return { ok: false, message: `${josa(slot.label, '을', '를')} 확인하지 못했습니다. ${renderChoices(choices)} 중에서 골라주세요.` };
   }
 
   // text — 의미 없는 한 글자·기호만 입력은 되묻는다.
@@ -619,7 +619,7 @@ export function applyInput(form: FormSpec, state: FormState, text: string, clock
         kind: 'invalid',
         state: { ...state, retries: 0 },
         slot,
-        message: '첫 항목이라 이전으로 돌아갈 수 없어요. 그만두시려면 "취소"라고 입력해 주세요.',
+        message: '첫 항목이라 이전으로 돌아갈 수 없습니다. 그만두시려면 "취소"라고 입력해 주세요.',
       };
     }
     const values = { ...state.values };
@@ -636,7 +636,7 @@ export function applyInput(form: FormSpec, state: FormState, text: string, clock
         kind: 'invalid',
         state: { ...state, retries },
         slot,
-        message: `${josa(slot.label, '은', '는')} 접수에 꼭 필요해서 건너뛸 수 없어요.`,
+        message: `${josa(slot.label, '은', '는')} 접수에 꼭 필요해서 건너뛸 수 없습니다.`,
       };
     }
     return advance(form, { ...state, values: { ...state.values }, retries: 0 }, slot, { skipped: true });

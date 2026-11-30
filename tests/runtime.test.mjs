@@ -1116,7 +1116,7 @@ test('같은 항목을 3번 못 알아들으면 상담원으로 넘긴다(실패
   chat.replyTo('홍길동', sid);
 
   const r1 = chat.replyTo('아무때나요', sid);
-  assert.match(r1.reply, /알아보지 못했어요/, '무엇이 왜 틀렸는지 알려야 한다');
+  assert.match(r1.reply, /확인하지 못했습니다/, '무엇이 왜 틀렸는지 알려야 한다');
   assert.equal(r1.form.step, 2, '같은 항목을 다시 묻는다');
   const r2 = chat.replyTo('그냥 편한 시간', sid);
   assert.equal(r2.form.step, 2);
@@ -2191,7 +2191,7 @@ test('고객에게 되묻는 말에 조사 괄호가 없다 (DS 29-3)', opts, as
 
   const tooLong = S.validateSlot(slot, '가'.repeat(S.MAX_SLOT_VALUE_LEN + 1));
   assert.equal(tooLong.ok, false);
-  assert.ok(tooLong.message.startsWith('이름이 너무 길어요'), tooLong.message);
+  assert.ok(tooLong.message.startsWith('이름이 너무 깁니다'), tooLong.message);
 
   // 받침 없는 라벨도 같은 문을 지난다.
   const badDate = S.validateSlot(dateSlot, '아무때나');
@@ -2236,7 +2236,7 @@ test('지나간 날짜·시각은 예약으로 받지 않는다 (DS 30-1)', opts
   // 연도를 적은 지난 날짜 — 「지났으면 내년」 보정이 닿지 않던 자리다.
   const lastWinter = S.validateSlot(DT_SLOT, '2026-01-05 14:00', FIXED_NOW);
   assert.equal(lastWinter.ok, false);
-  assert.match(lastWinter.message, /1월 5일 오후 2시는 이미 지났어요/, lastWinter.message);
+  assert.match(lastWinter.message, /1월 5일 오후 2시는 이미 지났습니다/, lastWinter.message);
   assert.match(lastWinter.message, /앞으로의 날짜·시간/, '다음에 할 일을 말해야 한다');
   // 지난 때는 반쪽이 아니다 — 들고 있을 값이 없다.
   assert.equal(lastWinter.parts, undefined);
@@ -2244,7 +2244,7 @@ test('지나간 날짜·시각은 예약으로 받지 않는다 (DS 30-1)', opts
   // 오늘의 지난 시각 — 날짜만 비교하면 걸리지 않는 자리(오전 10시에 말한 「오늘 오전 9시」).
   const earlierToday = S.validateSlot(DT_SLOT, '오늘 오전 9시', FIXED_NOW);
   assert.equal(earlierToday.ok, false);
-  assert.match(earlierToday.message, /9월 3일 오전 9시는 이미 지났어요/, earlierToday.message);
+  assert.match(earlierToday.message, /9월 3일 오전 9시는 이미 지났습니다/, earlierToday.message);
   // 분 단위까지 본다.
   assert.equal(S.validateSlot(DT_SLOT, '오늘 09:59', FIXED_NOW).ok, false);
 
@@ -2266,19 +2266,19 @@ test('날짜·시간 반쪽으로는 확정하지 않고 모르는 쪽만 묻는
   // 날짜만 — 알아들은 쪽을 되읽어 주고 시간을 묻는다. 그 반쪽은 돌려받는다.
   const dateOnly = S.validateSlot(DT_SLOT, '내일', FIXED_NOW);
   assert.equal(dateOnly.ok, false);
-  assert.match(dateOnly.message, /^9월 4일, 몇 시가 좋을까요\?$/, dateOnly.message);
+  assert.match(dateOnly.message, /^9월 4일, 몇 시로 할지 알려 주세요\.$/, dateOnly.message);
   assert.deepEqual(dateOnly.parts, { date: '2026-09-04', time: null });
 
   // 시간만 — 같은 방식으로 날짜를 묻는다.
   const timeOnly = S.validateSlot(DT_SLOT, '오후 2시 30분에요', FIXED_NOW);
   assert.equal(timeOnly.ok, false);
-  assert.match(timeOnly.message, /^오후 2시 30분, 며칠이 좋을까요\?$/, timeOnly.message);
+  assert.match(timeOnly.message, /^오후 2시 30분, 며칠인지 알려 주세요\.$/, timeOnly.message);
   assert.deepEqual(timeOnly.parts, { date: null, time: '14:30' });
 
   // 둘 다 못 알아들으면 들고 있을 반쪽이 없다(종전 문구 그대로).
   const neither = S.validateSlot(DT_SLOT, '아무때나요', FIXED_NOW);
   assert.equal(neither.ok, false);
-  assert.match(neither.message, /날짜·시간을 알아보지 못했어요/);
+  assert.match(neither.message, /날짜·시간을 확인하지 못했습니다/);
   assert.equal(neither.parts, undefined);
 
   // 앞 턴의 반쪽과 합쳐 푼다 — 이번 입력에 있는 쪽이 이긴다.
@@ -2328,7 +2328,7 @@ test('나눠 말한 날짜·시간이 한 번에 합쳐져 다음 항목으로 �
   const unclear = S.applyInput(form, half.state, '아무때나요', FIXED_NOW);
   assert.equal(unclear.kind, 'invalid');
   assert.deepEqual(unclear.state.partial, { date: '2026-09-04', time: null });
-  assert.match(unclear.message, /몇 시가 좋을까요/, '아는 쪽을 또 묻지 않는다');
+  assert.match(unclear.message, /몇 시로 할지 알려 주세요/, '아는 쪽을 또 묻지 않는다');
 
   // 합친 결과가 지난 때면 반쪽을 비운다 — 틀린 쪽이 날짜인지 시각인지 알 수 없어서,
   // 한쪽만 남겨 두면 다음 턴에 지난 때가 조용히 확정될 수 있다.
@@ -2336,7 +2336,7 @@ test('나눠 말한 날짜·시간이 한 번에 합쳐져 다음 항목으로 �
   assert.deepEqual(toTime.state.partial, { date: null, time: '14:00' });
   const past = S.applyInput(form, { ...toTime.state, partial: { date: null, time: '09:00' } }, '오늘', FIXED_NOW);
   assert.equal(past.kind, 'invalid');
-  assert.match(past.message, /이미 지났어요/);
+  assert.match(past.message, /이미 지났습니다/);
   assert.equal(past.state.partial, undefined);
 
   // 반쪽만 되풀이해도 무한히 되묻지 않는다 — 한도를 넘으면 상담원에게 넘어간다.
@@ -4021,7 +4021,7 @@ test('중단한 접수에 「저장하지 않았다」고 말하지 않는다 (D
  * ② 분을 숫자로만 봐서 「2시 반」이 **2시 00분**이 됐다(30분 당겨진 약속이 접수된다).
  * ③ 「낼」이 부분 일치라 「보낼게요」의 꼬리가 **오늘**로 읽혔다.
  *
- * 세 값 모두 고객에게 그대로 되읽히고(「10월 20일, 몇 시가 좋을까요?」) 접수 요약에 적혀
+ * 세 값 모두 고객에게 그대로 되읽히고(「10월 20일, 몇 시로 할지 알려 주세요.」) 접수 요약에 적혀
  * 운영자에게 간다 — 고객은 자기가 말한 약속을 확인받았다고 믿은 채 다른 날에 기다린다.
  */
 test('고객이 말한 때를 그대로 알아듣는다 (DS 45-3)', opts, async () => {
@@ -6877,7 +6877,7 @@ test('달력에 없는 날은 다른 날로 옮기지 않고 되묻는다 (DS 68
   // ④ 화면에 뜨는 결과 — 접수되지 않고, 어느 날이 없는 날인지 말한다.
   const refused = S.validateSlot(DT_SLOT, '2월 31일 오후 2시', FIXED_NOW);
   assert.equal(refused.ok, false, '없는 날로 예약이 접수된다');
-  assert.match(refused.message, /^2월 31일은 달력에 없는 날이에요\./, refused.message);
+  assert.match(refused.message, /^2월 31일은 달력에 없는 날입니다\./, refused.message);
   assert.match(refused.message, /날짜를 다시 알려주세요/, '다음에 할 일을 말해야 한다');
   assert.deepEqual(refused.parts, { date: null, time: '14:00' }, '알아들은 시각은 들고 있어야 한다');
   assert.equal(/을\(를\)|이\(가\)|은\(는\)/.test(refused.message), false, '괄호 조사가 남았다');
@@ -7060,10 +7060,10 @@ test('고객이 번호로 고른 것을 알아듣는다 (DS 69-1)', opts, async 
   assert.equal(picked.state.values.channel, '카카오톡');
   assert.equal(picked.state.retries, 0, '고른 번호가 실패로 세어진다 — 세 번이면 상담원으로 넘어간다');
 
-  // ④ 없는 번호에는 **알아들은 수를 되읽어** 거절한다(「알아보지 못했어요」가 아니다).
+  // ④ 없는 번호에는 **알아들은 수를 되읽어** 거절한다(「확인하지 못했습니다」가 아니다).
   const over = S.validateSlot(CH_SLOT, '5번', FIXED_NOW);
   assert.equal(over.ok, false);
-  assert.match(over.message, /^5번 선택지는 없어요\./, '없는 번호를 못 알아들었다고 말한다');
+  assert.match(over.message, /^5번 선택지는 없습니다\./, '없는 번호를 못 알아들었다고 말한다');
   assert.match(over.message, /1\) 웹 챗봇 2\) 카카오톡 3\) 전화 콜봇 4\) 기타/, '무엇을 고를 수 있는지 말하지 않는다');
   // 종전 계약은 그대로다 — `matchChoice` 는 고른 선택지 또는 null 이다.
   assert.equal(S.matchChoice(CH, '5'), null, '범위 밖 번호를 골라 준다');
@@ -7213,7 +7213,7 @@ test('건너뛰기는 그 말만 보냈을 때만 건너뛰기다 (DS 69-3)', op
   // 꼭 필요한 항목은 종전처럼 건너뛸 수 없다고 말한다.
   const needed = S.applyInput(trouble, S.startForm(trouble).state, '아니요', FIXED_NOW);
   assert.equal(needed.kind, 'invalid');
-  assert.match(needed.message, /건너뛸 수 없어요/);
+  assert.match(needed.message, /건너뛸 수 없습니다/);
 });
 
 /* ══════════ 디자인 스프린트 — 67차 재감사 (DS 70-1·70-2·70-3) ══════════ */
@@ -7231,7 +7231,7 @@ const LEGACY_ACCOUNT = /\b\d{2,4}-?\d{2,6}-?\d{2,6}(?:-?\d{2,6})?\b/;
  * 적힌 번호에는 **한 줄도 걸리지 않았다**:
  *  - `０１０－１２３４－５６７８` 은 `hits` 가 비어 있다 — 대화 기록·이관 요약·CSV 를 지나
  *    `scrub` 로 **서버 로그·오류 리포트·외부 LLM 호출 본문**까지 원문으로 간다.
- *  - 같은 번호를 받아 적는 쪽도 못 알아본다 — 접수 폼에서 「형식을 알아보지 못했어요」가
+ *  - 같은 번호를 받아 적는 쪽도 못 알아본다 — 접수 폼에서 「형식을 확인하지 못했습니다」가
  *    돌아오고 세 번이면 상담원 이관이다.
  *  - 섞어 적은 `０１０12345678` 은 뒤쪽만 **계좌 규칙**에 걸려 「계좌번호」로 집계됐다.
  */
@@ -7691,7 +7691,7 @@ test('같은 말이 다시 들어와도 두 번 처리되지 않는다 (DS 72-1)
   assert.equal(first.intent, 'form:reservation:datetime', '재현 전제가 깨졌다 — 폼이 시작되지 않았다');
   const again = replyTo('홍길동', a);
   assert.equal(again.intent, 'form:reservation:datetime:retry', '재현이 깨졌다 — 두 번째가 그냥 넘어갔다');
-  assert.match(again.reply, /날짜·시간을 알아보지 못했어요/, '성함이 날짜 칸의 답으로 들어가지 않는다');
+  assert.match(again.reply, /날짜·시간을 확인하지 못했습니다/, '성함이 날짜 칸의 답으로 들어가지 않는다');
   assert.equal(S.getSession(a).form.retries, 1, '이름을 적은 사람이 날짜를 틀린 것이 된다');
   assert.equal(S.getSession(a).turnTotal, 6, '주고받은 말이 두 마디 늘어난다');
 

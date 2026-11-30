@@ -2804,8 +2804,8 @@ test('예약 일시는 한국 시간으로 앞뒤를 재고, 반쪽을 비우는
   assert.equal((bare.match(/partial: undefined/g) || []).length, 3, '반쪽을 비우는 자리가 셋이 아니다');
 
   // 반쪽만으로는 확정하지 않는다 — 두 거절은 각각 모르는 쪽만 묻는다.
-  assert.match(bare, /parts: \{ date, time: null \}[\s\S]{0,80}몇 시가 좋을까요/, '날짜만 받고 넘어간다');
-  assert.match(bare, /parts: \{ date: null, time \}[\s\S]{0,80}며칠이 좋을까요/, '시간만 받고 넘어간다');
+  assert.match(bare, /parts: \{ date, time: null \}[\s\S]{0,80}몇 시로 할지 알려 주세요/, '날짜만 받고 넘어간다');
+  assert.match(bare, /parts: \{ date: null, time \}[\s\S]{0,80}며칠인지 알려 주세요/, '시간만 받고 넘어간다');
   // 파서는 반쪽 표기를 그대로 둔다(판단은 검증 쪽 몫 — 다른 호출자의 계약을 바꾸지 않는다).
   assert.match(bare, /export function parseDateTimeParts\(/, '반쪽 파서가 없다');
   assert.match(bare, /\(시간 미정\)/, '파서의 반쪽 표기가 사라졌다');
@@ -2988,7 +2988,7 @@ test('받는 말·남기는 말의 상한이 한 곳에서 온다 (DS 38-1·38-3
   // 받아서 자르지 않는다 — 고객이 쓴 말을 줄이면 묻지 않은 질문에 답하는 것이 된다.
   assert.equal(/utterance\.slice\(0, KAKAO_UTTERANCE_LIMIT\)/.test(kakao), false, '긴 발화를 잘라서 받는다');
 
-  // 라우트는 「확인하지 못했어요」와 「너무 길어요」를 구분해 말한다.
+  // 라우트는 「확인하지 못했어요」와 「너무 깁니다」를 구분해 말한다.
   const route = read('src/app/api/kakao/webhook/route.ts');
   assert.match(route, /if \(!parsed\.ok\) \{/, '실패 사유를 값으로 받지 않는다');
   assert.match(route, /KAKAO_TOO_LONG_TEXT/, '긴 발화에 상한을 알리지 않는다');
@@ -4538,7 +4538,7 @@ test('사람이 말한 날은 달력에 있는 날만 받는다 (DS 68-1)', () =
   assert.match(s, /\.filter\(\(y\) => isRealYmd\(y, m, d\)\)/, '연도 미기재 날이 달력을 지나지 않는다');
   // 없는 날은 **옮기지 않는다** — 그 사실을 들고 나가는 칸이 있어야 되묻는 문장이 달라진다.
   assert.match(s, /impossible\?: string/, '「없는 날」과 「못 알아들었다」가 같은 값이 된다');
-  assert.match(read('src/lib/slots.ts'), /달력에 없는 날이에요/, '어느 날이 없는 날인지 말하지 않는다');
+  assert.match(read('src/lib/slots.ts'), /달력에 없는 날입니다/, '어느 날이 없는 날인지 말하지 않는다');
 });
 
 test('시각 판정이 그 수에 딸린 것만 본다 (DS 68-2·68-3)', () => {
