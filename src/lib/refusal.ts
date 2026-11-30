@@ -136,13 +136,13 @@ export function tooLongMessage(field: string, max: number): string {
 export function phoneShapeMessage(issue: 'prefix' | 'digits', head: string, plan: readonly number[], length: number): string {
   if (issue === 'prefix') {
     // 조사는 **앞가지를 읽는 소리**에 맞춘다 — 「010으로」·「012로」(DS 61-2 의 자 그대로).
-    return `${josa(head, '으로', '로')} 시작하는 전화번호는 없어요. 휴대폰(010)·지역번호(02·031)·인터넷전화(070) 중 하나로 알려주세요.`;
+    return `${josa(head, '으로', '로')} 시작하는 전화번호는 없습니다. 휴대폰(010), 지역번호(02, 031), 인터넷전화(070) 중 하나로 입력하세요.`;
   }
-  return `${head} 번호는 ${plan.join('·')}자리인데 ${length}자리로 적어 주셨어요. 번호를 다시 확인해 주세요.`;
+  return `${head} 번호는 ${plan.join(' 또는 ')}자리인데 ${length}자리로 입력했습니다. 번호를 다시 확인하세요.`;
 }
 
 /** 전화번호도 이메일도 찾지 못한 자리 — 무엇을 받는지 먼저 말한다. */
-export const CONTACT_SHAPE_MESSAGE = '연락처 형식을 알아보지 못했어요. 전화번호 또는 이메일로 알려주세요.';
+export const CONTACT_SHAPE_MESSAGE = '연락처 형식을 확인할 수 없습니다. 전화번호 또는 이메일로 입력하세요.';
 
 /** 글자가 아닌 값이 온 자리(정상 화면에서는 생기지 않는다 — 그래도 코드 어휘를 보이지 않는다). */
 export function notTextMessage(field: string): string {

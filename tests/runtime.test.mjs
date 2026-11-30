@@ -4185,7 +4185,7 @@ test('앞 접수가 닫힌 뒤 바뀐 접수번호를 말한다 (DS 50-2)', opts
 
   const r = chat.replyTo('010-9876-5432', sid, null);
   assert.notEqual(r.ticketId, old.id, '닫힌 접수를 그대로 쓴다 — 이 결함의 전제가 사라졌다');
-  assert.ok(r.reply.includes(`앞서 안내드린 접수번호 ${old.id}${eunNeun(old.id)} 더 진행되지 않아`), '앞 번호가 끝난 사실을 말하지 않는다');
+  assert.ok(r.reply.includes(`이전 접수번호 ${old.id}${eunNeun(old.id)} 더 진행되지 않아`), '앞 번호가 끝난 사실을 말하지 않는다');
   assert.ok(r.reply.includes(`새 접수번호는 ${r.ticketId}입니다`), '새 번호를 말하지 않는다');
   assert.equal(r.reply.includes('그대로'), false, '번호가 갈렸는데 「그대로」라고 말한다');
 
@@ -4205,7 +4205,7 @@ test('앞 접수가 닫힌 뒤 바뀐 접수번호를 말한다 (DS 50-2)', opts
   assert.equal(E.updateTicket(old3.id, { status: 'canceled' }).ok, true);
   const r3 = chat.replyTo('010-1111-2222', sid3, null);
   assert.notEqual(r3.ticketId, old3.id);
-  assert.ok(r3.reply.includes(`앞서 안내드린 접수번호 ${old3.id}${eunNeun(old3.id)} 더 진행되지 않아`), '연락처 수집 자리가 바뀐 번호를 말하지 않는다');
+  assert.ok(r3.reply.includes(`이전 접수번호 ${old3.id}${eunNeun(old3.id)} 더 진행되지 않아`), '연락처 수집 자리가 바뀐 번호를 말하지 않는다');
   assert.ok(r3.reply.includes(`접수번호 ${r3.ticketId}`), '새 번호를 말하지 않는다');
 
   // ── ④ 앞서 알려 준 번호가 **없었으면** 아무 말도 보태지 않는다(첫 접수에 지난 번호는 없다).
@@ -5979,7 +5979,7 @@ test('고객에게 되읽어 주는 번호의 조사가 맞는다 (DS 61-2·61-3
   assert.equal(again.ticketId, 'ESC-0002', '재현 조건이 깨졌다 — 번호가 새로 발급되지 않았다');
   // 「…영」이라 「으로」, 앞 번호 「…일」이라 「은」이다.
   assert.ok(again.reply.includes('연락처를 010-****-5670으로 변경했습니다.'), `조사가 틀렸다: ${again.reply}`);
-  assert.ok(again.reply.includes('앞서 안내드린 접수번호 ESC-0001은 더 진행되지 않아 새로 접수했어요.'), `조사가 틀렸다: ${again.reply}`);
+  assert.ok(again.reply.includes('이전 접수번호 ESC-0001은 더 진행되지 않아 새로 접수했습니다.'), `조사가 틀렸다: ${again.reply}`);
 
   // ── ③ 끝 숫자가 「이」인 번호에는 「가」다(한쪽으로 몰아 붙이지 않았다).
   const sid2 = 'rt-ds61-readback-b';
@@ -7374,14 +7374,14 @@ test('닿을 수 없는 전화번호는 받아 적지 않고 까닭을 말한다
   const contactSlot = slotOf(getForm('reservation'), 'contact');
   const short = validateSlot(contactSlot, '010-123-4567');
   assert.equal(short.ok, false);
-  assert.match(short.message, /^010 번호는 11자리인데 10자리로 적어 주셨어요\./, `자리 수를 말하지 않는다: ${short.message}`);
+  assert.match(short.message, /^010 번호는 11자리인데 10자리로 입력했습니다\./, `자리 수를 말하지 않는다: ${short.message}`);
   const unknown = validateSlot(contactSlot, '0123456789');
-  assert.match(unknown.message, /^012로 시작하는 전화번호는 없어요\./, `앞가지를 말하지 않는다: ${unknown.message}`);
+  assert.match(unknown.message, /^012로 시작하는 전화번호는 없습니다\./, `앞가지를 말하지 않는다: ${unknown.message}`);
   assert.equal(/형식을 알아보지 못/.test(short.message + unknown.message), false, '모양을 못 알아들었다고 뭉친다');
   // 모양조차 찾지 못한 자리의 문장은 종전 그대로다 — 가운데 묶음이 세 자리도 못 되는
   // `02-12-3456` 은 모양 자체가 아니라서 이 문장으로 떨어진다(자리 수를 셀 것이 없다).
   for (const s of ['아무개', '02-12-3456']) {
-    assert.match(validateSlot(contactSlot, s).message, /연락처 형식을 알아보지 못했어요/, s);
+    assert.match(validateSlot(contactSlot, s).message, /연락처 형식을 확인할 수 없습니다/, s);
   }
   // 거절 문장에는 번호 전체가 되읽히지 않는다 — 앞가지와 자리 수만 적는다.
   assert.equal(short.message.includes('4567'), false, `거절 문장에 번호가 그대로 실린다: ${short.message}`);

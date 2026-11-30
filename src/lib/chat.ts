@@ -398,7 +398,7 @@ export function noContactLine(): string {
 function renumberedLine(prevId: string | undefined, nextId: string, created: boolean): string {
   if (!created || !prevId || prevId === nextId) return '';
   // 조사는 **번호를 읽는 소리**에 맞춘다 (DS 61-2) — 「ESC-0001은」·「ESC-0002는」.
-  return ` 앞서 안내드린 접수번호 ${josa(prevId, '은', '는')} 더 진행되지 않아 새로 접수했어요.`;
+  return ` 이전 접수번호 ${josa(prevId, '은', '는')} 더 진행되지 않아 새로 접수했습니다.`;
 }
 
 /**
@@ -672,7 +672,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
      */
     if (got.kind === 'phone') {
       return {
-        reply: `${contactRefusal(got)} 다른 연락처로 받으시려면 이메일을 보내 주셔도 돼요. (원치 않으시면 "건너뛰기")`,
+        reply: `${contactRefusal(got)} 이메일로 입력할 수도 있습니다. (입력하지 않으려면 "건너뛰기")`,
         intent: 'contact_shape',
         escalate: false,
         source: 'context',

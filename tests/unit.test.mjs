@@ -3447,7 +3447,7 @@ test('접수번호를 알리는 자리가 모두 바뀐 사실을 말한다 (DS 
 
   assert.match(s, /function renumberedLine\(prevId: string \| undefined, nextId: string, created: boolean\)/, '바뀐 사실을 말하는 한 문장이 없다');
   // 조사는 번호를 읽는 소리에 맞춘다(DS 61-2) — 종전에는 `${prevId}는` 이라 「ESC-0001는」이었다.
-  assert.match(s, /앞서 안내드린 접수번호 \$\{josa\(prevId, '은', '는'\)\} 더 진행되지 않아 새로 접수했어요/, '앞 번호가 끝났다는 사실을 말하지 않는다');
+  assert.match(s, /이전 접수번호 \$\{josa\(prevId, '은', '는'\)\} 더 진행되지 않아 새로 접수했습니다/, '앞 번호가 끝났다는 사실을 말하지 않는다');
   // 까닭은 말하지 않는다 — `created` 만으로는 완료인지 취소인지(또는 복원인지) 알 수 없다.
   // 끊는 자리는 바로 다음 함수의 머리말이다 — 종전에는 「폴백 제안 번호 선택」 주석이었는데,
   // 그 식은 `lib/choice` 로 옮겨 가며 사라졌다(DS 69-1). 못 찾으면 파일 전체를 보게 되므로
@@ -4664,7 +4664,7 @@ test('연락처를 받아 적는 자가 한 벌이다 (DS 70-1·70-2·70-3)', ()
   for (const [name, body] of [['chat', chat], ['slots', slots], ['route', route]]) {
     assert.ok(body.includes('phoneShapeMessage'), `${name} 이 거절 문장을 제 글로 적는다`);
     assert.ok(body.includes('CONTACT_SHAPE_MESSAGE'), `${name} 이 연락처 거절 문장을 제 글로 적는다`);
-    assert.equal(/형식을 알아보지 못했어요/.test(body), false, `${name} 에 거절 문장 사본이 남아 있다`);
+    assert.equal(/형식을 확인할 수 없습니다/.test(body), false, `${name} 에 거절 문장 사본이 남아 있다`);
   }
   // 새 인텐트에도 이름이 있어야 운영자 화면에 코드가 뜨지 않는다(DS 22-x).
   assert.match(read('src/lib/intents.ts'), /contact_shape: '연락처 형식 안내'/, '새 인텐트에 이름이 없다');
