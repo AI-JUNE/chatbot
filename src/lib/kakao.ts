@@ -99,7 +99,7 @@ export const KAKAO_OUTPUT_LIMIT = 3;
 export const KAKAO_LABEL_LEN = 14;
 
 /** 상한을 넘겨 잘렸을 때 붙이는 고지 — 잘렸다는 사실을 삼키지 않는다(QUALITY_BAR §3). */
-const CUT_NOTICE = '\n…(답변이 길어 여기까지만 보냈습니다. 나머지는 "상담원"이라고 입력하면 상담원이 안내합니다.)';
+const CUT_NOTICE = '\n…(답변이 길어 여기까지만 보냈습니다. 나머지는 "상담사"라고 입력하면 상담사가 안내합니다.)';
 
 /**
  * 끊을 자리를 찾는다 — 문단(빈 줄) → 줄바꿈 → 문장 끝 → 공백 순. 모두 너무 앞(절반 미만)이면
@@ -217,9 +217,9 @@ export function toKakaoResponse(result: ChatReply, opts: KakaoRenderOptions = {}
   const already = Boolean(filed) && result.escalate && !result.ticketId;
   const notice = already
     // 조사는 **번호를 읽는 소리**에 맞춘다 (DS 61-2) — 「ESC-0009로」·「ESC-0010으로」.
-    ? `\n\n이미 접수번호 ${josa(filed!.id, '으로', '로')} 접수돼 있어요.` +
+    ? `\n\n이미 접수번호 ${josa(filed!.id, '으로', '로')} 접수되어 있습니다.` +
       (filed!.contactOnFile
-        ? ' 다시 접수하지 않으셔도 상담원이 순서대로 연락드릴게요.'
+        ? ' 다시 접수하지 않아도 상담사가 순서대로 연락합니다.'
         // 연락처가 없는 접수에 회신을 약속하지 않는다 (DS 45-1) — 문장은 엔진과 **한 벌**이다.
         : noContactLine())
     : '';
@@ -249,14 +249,14 @@ export function toKakaoResponse(result: ChatReply, opts: KakaoRenderOptions = {}
   }
   // 이번 턴에서 접수됐거나(ticketId) 이미 접수해 둔 대화면(filed) 중복 접수 유도 방지
   if (result.escalate && !result.ticketId && !filed) {
-    quickReplies.push({ label: '상담원 연결', action: 'message', messageText: '상담원' });
+    quickReplies.push({ label: '상담사 전환', action: 'message', messageText: '상담원' });
   }
   if (quickReplies.length) res.template.quickReplies = quickReplies.slice(0, 10);
   return res;
 }
 
 /** 에러 상황용 안전 응답(카카오는 200 + 정상 스키마를 기대). */
-export function kakaoErrorResponse(text = '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'): KakaoSkillResponse {
+export function kakaoErrorResponse(text = '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.'): KakaoSkillResponse {
   return { version: '2.0', template: { outputs: [{ simpleText: { text } }] } };
 }
 

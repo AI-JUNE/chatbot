@@ -1,0 +1,11 @@
+const fs = require('fs');
+const f = 'tests/runtime.test.mjs';
+let s = fs.readFileSync(f, 'utf8');
+const before = s;
+s = s.replace(/(ESC-\d{4}(?:으로|로)) 접수돼 있어요\.'/g, "$1 접수되어 있습니다.'");
+s = s.split("q.label === '상담원 연결'").join("q.label === '상담사 전환'");
+s = s.split("'다시 접수하지 않으셔도 상담원이 순서대로 연락드릴게요.'").join("'다시 접수하지 않아도 상담사가 순서대로 연락합니다.'");
+s = s.split("assert.equal(texts(closed).includes('연락드릴게요')").join("assert.equal(texts(closed).includes('순서대로 연락합니다')");
+s = s.split("[{ label: '상담원 연결', action: 'message', messageText: '상담원' }]").join("[{ label: '상담사 전환', action: 'message', messageText: '상담원' }]");
+fs.writeFileSync(f, s, 'utf8');
+console.log(before === s ? 'no change' : 'changed');

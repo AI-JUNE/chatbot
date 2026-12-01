@@ -2771,7 +2771,7 @@ test('카카오 응답이 접수한 사실을 알고, 긴 답을 말 중간에�
   const texts = (res) => res.template.outputs.map((o) => o.simpleText.text);
 
   // ① 접수 전에는 종전대로 상담원 연결을 권한다.
-  assert.deepEqual(toKakaoResponse(base).template.quickReplies, [{ label: '상담원 연결', action: 'message', messageText: '상담원' }]);
+  assert.deepEqual(toKakaoResponse(base).template.quickReplies, [{ label: '상담사 전환', action: 'message', messageText: '상담원' }]);
 
   // ② 접수한 뒤에는 권하지 않고 **접수번호를 글자로** 알린다(버튼을 숨길 화면이 없는 창구다).
   //    어댑터가 받는 값은 번호가 아니라 **지금 모습**이다(DS 51-3) — 뜻은 그대로, 모양만 옮겼다.
@@ -2814,7 +2814,7 @@ test('카카오 응답이 접수한 사실을 알고, 긴 답을 말 중간에�
   assert.equal(big.length, KAKAO_OUTPUT_LIMIT);
   for (const t of big) assert.ok(t.length <= KAKAO_TEXT_LIMIT, `말풍선이 상한을 넘었다(${t.length}자)`);
   assert.match(big[big.length - 2], /답변이 길어/, '잘렸는데 아무 말도 하지 않는다');
-  assert.match(big[big.length - 2], /상담원/, '이 창구에는 「더 보기」가 없다 — 다음 길을 주어야 한다');
+  assert.match(big[big.length - 2], /상담사/, '이 창구에는 「더 보기」가 없다 — 다음 길을 주어야 한다');
   assert.equal(big[big.length - 1], '근거: 요금 안내', '잘릴 때 근거부터 버린다');
 
   // ⑦ 나누는 규칙 자체 — 끊을 자리가 없어도 상한을 넘기지 않고, 짧은 글은 그대로 한 칸이다.
@@ -4377,8 +4377,8 @@ test('카카오가 끝난 접수를 현재형으로 말하지 않는다 (DS 51-3
   const engine = await importLib('chat', ['escalation', 'handoff', 'storage', 'refusal']);
   const base = { reply: '그 부분은 제가 정확히 답하기 어려워요.', intent: 'fallback', source: 'fallback', escalate: true, confidence: 0.1 };
   const texts = (res) => res.template.outputs.map((o) => o.simpleText.text).join('\n');
-  const agentReply = (res) => (res.template.quickReplies ?? []).some((q) => q.label === '상담원 연결');
-  const PROMISE = '다시 접수하지 않으셔도 상담원이 순서대로 연락드릴게요.';
+  const agentReply = (res) => (res.template.quickReplies ?? []).some((q) => q.label === '상담사 전환');
+  const PROMISE = '다시 접수하지 않아도 상담사가 순서대로 연락합니다.';
 
   // ── ① 종전 식이 넘기던 값을 그대로 둬 본다 — 접수가 끝난 뒤에도 **번호는 그대로 남는다.**
   const sid = 'kakao:u-ds51';
@@ -4396,7 +4396,7 @@ test('카카오가 끝난 접수를 현재형으로 말하지 않는다 (DS 51-3
     filedTicket: { id: t.id, closed: E.isClosedStatus(closedNow.status), contactOnFile: Boolean(closedNow.contact) },
   });
   assert.equal(texts(closed).includes('이미 접수번호'), false, '끝난 접수를 현재형으로 말한다');
-  assert.equal(texts(closed).includes('연락드릴게요'), false, '지킬 길 없는 약속을 한다');
+  assert.equal(texts(closed).includes('순서대로 연락합니다'), false, '지킬 길 없는 약속을 한다');
   assert.equal(agentReply(closed), true, '끝난 접수가 상담원을 다시 부를 길을 막는다');
 
   // ── ③ 취소된 접수도 같다(상태 **코드**로 가른다 — 라벨은 바뀌는 말이다).
@@ -4410,14 +4410,14 @@ test('카카오가 끝난 접수를 현재형으로 말하지 않는다 (DS 51-3
 
   // ── ④ 진행 중이고 **연락처가 있는** 접수에는 종전 말 그대로다(멀쩡한 문장을 바꾸지 않는다).
   const open = K.toKakaoResponse(base, { filedTicket: { id: 'ESC-0009', closed: false, contactOnFile: true } });
-  assert.ok(texts(open).includes('이미 접수번호 ESC-0009로 접수돼 있어요.'), '접수한 사실을 알리지 않는다');
+  assert.ok(texts(open).includes('이미 접수번호 ESC-0009로 접수되어 있습니다.'), '접수한 사실을 알리지 않는다');
   assert.ok(texts(open).includes(PROMISE), '회신 안내가 사라졌다');
   assert.equal(agentReply(open), false, '접수한 사람에게 접수를 다시 권한다');
 
   // ── ⑤ 진행 중이지만 **연락처가 없는** 접수에는 회신을 약속하지 않는다 (DS 45-1 과 같은 문장).
   const noContact = K.toKakaoResponse(base, { filedTicket: { id: 'ESC-0010', closed: false, contactOnFile: false } });
   // 「ESC-0010」은 「…영」으로 읽히므로 「으로」다 (DS 61-2) — 종전에는 이 줄이 「ESC-0010로」였다.
-  assert.ok(texts(noContact).includes('이미 접수번호 ESC-0010으로 접수돼 있어요.'), '접수한 사실을 알리지 않는다');
+  assert.ok(texts(noContact).includes('이미 접수번호 ESC-0010으로 접수되어 있습니다.'), '접수한 사실을 알리지 않는다');
   assert.equal(texts(noContact).includes(PROMISE), false, '연락처가 없는데 연락을 약속한다');
   assert.ok(texts(noContact).includes(engine.noContactLine().trim()), '엔진과 다른 말로 안내한다');
   assert.equal(agentReply(noContact), false, '접수한 사람에게 접수를 다시 권한다');
@@ -5931,17 +5931,17 @@ test('접수번호의 조사가 번호를 읽는 소리에 맞는다 (DS 61-2)',
 
   // 「…영」·「…삼」·「…육」은 「으로」, 나머지 일곱 숫자는 「로」다.
   for (const [id, want] of [
-    ['ESC-0010', '이미 접수번호 ESC-0010으로 접수돼 있어요.'],
-    ['ESC-0003', '이미 접수번호 ESC-0003으로 접수돼 있어요.'],
-    ['ESC-0006', '이미 접수번호 ESC-0006으로 접수돼 있어요.'],
-    ['ESC-0001', '이미 접수번호 ESC-0001로 접수돼 있어요.'],
-    ['ESC-0007', '이미 접수번호 ESC-0007로 접수돼 있어요.'],
-    ['ESC-0009', '이미 접수번호 ESC-0009로 접수돼 있어요.'],
+    ['ESC-0010', '이미 접수번호 ESC-0010으로 접수되어 있습니다.'],
+    ['ESC-0003', '이미 접수번호 ESC-0003으로 접수되어 있습니다.'],
+    ['ESC-0006', '이미 접수번호 ESC-0006으로 접수되어 있습니다.'],
+    ['ESC-0001', '이미 접수번호 ESC-0001로 접수되어 있습니다.'],
+    ['ESC-0007', '이미 접수번호 ESC-0007로 접수되어 있습니다.'],
+    ['ESC-0009', '이미 접수번호 ESC-0009로 접수되어 있습니다.'],
   ]) {
     assert.ok(say(id).includes(want), `카카오가 적는 조사가 틀렸다: ${say(id)}`);
   }
   // 조사만 바꿨다 — 문장의 나머지(회신 안내)는 종전 그대로다.
-  assert.ok(say('ESC-0010').includes('다시 접수하지 않으셔도 상담원이 순서대로 연락드릴게요.'), '다른 말까지 바뀌었다');
+  assert.ok(say('ESC-0010').includes('다시 접수하지 않아도 상담사가 순서대로 연락합니다.'), '다른 말까지 바뀌었다');
 });
 
 /**
