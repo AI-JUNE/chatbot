@@ -1,36 +1,24 @@
 const fs = require('fs');
-const path = require('path');
-const root = path.join(__dirname, '..');
-const files = [
-  'src/lib/slots.ts',
-  'tests/unit.test.mjs',
-  'tests/runtime.test.mjs',
-  'tests/widget.test.mjs',
-  'tests/console.test.mjs',
-  'tests/aicc.test.mjs',
-];
+const f = 'src/lib/slots.ts';
+let s = fs.readFileSync(f, 'utf8');
 const pairs = [
-  ['몇 시가 좋을까요?', '몇 시로 할지 알려 주세요.'],
-  ['며칠이 좋을까요?', '며칠인지 알려 주세요.'],
-  ['몇 시가 좋을까요', '몇 시로 할지 알려 주세요'],
-  ['며칠이 좋을까요', '며칠인지 알려 주세요'],
-  ['너무 길어요', '너무 깁니다'],
-  ['달력에 없는 날이에요', '달력에 없는 날입니다'],
-  ['이미 지났어요', '이미 지났습니다'],
-  ['알아보지 못했어요', '확인하지 못했습니다'],
-  ['번 선택지는 없어요', '번 선택지는 없습니다'],
-  ['건너뛸 수 없어요', '건너뛸 수 없습니다'],
-  ['돌아갈 수 없어요', '돌아갈 수 없습니다'],
+  ["'예약 요청을 접수했어요.'", "'예약 요청을 접수했습니다.'"],
+  ["'예약자 성함을 알려주세요.'", "'예약자 성함을 입력해 주세요.'"],
+  ["'희망하시는 날짜와 시간을 알려주세요.'", "'희망 날짜와 시간을 입력해 주세요.'"],
+  ["'예: 내일 오후 2시 · 9월 10일 14시 · 2026-09-10 14:30'", "'예: 내일 오후 2시, 9월 10일 14시, 2026-09-10 14:30'"],
+  ["'연락받으실 전화번호나 이메일을 알려주세요.'", "'연락받을 전화번호나 이메일을 입력해 주세요.'"],
+  ["'예: 010-1234-5678 · hong@example.com'", "'예: 010-1234-5678, hong@example.com'"],
+  ["'장애 신고를 접수했어요.'", "'장애 신고를 접수했습니다.'"],
+  ["'어떤 증상인지 한 줄로 알려주세요.'", "'증상을 한 줄로 입력해 주세요.'"],
+  ["'예: 위젯이 열리지 않아요 / 전송 버튼이 눌리지 않아요'", "'예: 위젯이 열리지 않음, 전송 버튼이 눌리지 않음'"],
+  ["'어느 채널에서 발생했나요?'", "'발생 채널을 선택해 주세요.'"],
+  ["'번호(1~4)로 답하셔도 돼요'", "'번호(1~4)로 답해도 됩니다.'"],
+  ["'확인 결과를 받아보실 연락처를 알려주세요.'", "'확인 결과를 받을 연락처를 입력해 주세요.'"],
+  ["'예: 010-1234-5678 · 필요 없으시면 \"건너뛰기\"'", "'예: 010-1234-5678, 필요 없으면 \"건너뛰기\"'"],
 ];
-for (const f of files) {
-  const p = path.join(root, f);
-  let s = fs.readFileSync(p, 'utf8');
-  let n = 0;
-  for (const [a, b] of pairs) {
-    const parts = s.split(a);
-    n += parts.length - 1;
-    s = parts.join(b);
-  }
-  fs.writeFileSync(p, s, 'utf8');
-  console.log(f, n);
+for (const [a, b] of pairs) {
+  if (!s.includes(a)) { console.log('MISSING', a); continue; }
+  s = s.split(a).join(b);
 }
+fs.writeFileSync(f, s, 'utf8');
+console.log('done');
