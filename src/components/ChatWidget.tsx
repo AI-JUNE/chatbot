@@ -464,9 +464,9 @@ export function contactError(v: string): string {
     const bad = phoneIssue(t);
     if (bad?.issue === 'prefix') {
       // 조사는 앞가지를 읽는 소리에 맞춘다 — 「010으로」·「012로」(`josa` 사본 · DS 61-2).
-      return `${josa(bad.head, '으로', '로')} 시작하는 전화번호는 없습니다. 휴대폰(010)·지역번호(02·031)·인터넷전화(070) 중 하나로 입력해 주세요.`;
+      return `${josa(bad.head, '으로', '로')} 시작하는 전화번호는 없습니다. 휴대폰(010), 지역번호(02, 031), 인터넷전화(070) 중 하나로 입력해 주세요.`;
     }
-    if (bad) return `${bad.head} 번호는 ${bad.plan.join('·')}자리입니다. 010-0000-0000 처럼 자리 수를 확인해 주세요.`;
+    if (bad) return `${bad.head} 번호는 ${bad.plan.join(' 또는 ')}자리입니다. 010-0000-0000 처럼 자리 수를 확인해 주세요.`;
   }
   if (/\d/.test(t)) return '전화번호 자릿수가 맞지 않습니다. 010-0000-0000 처럼 입력해 주세요.';
   return '전화번호(010-0000-0000) 또는 이메일(name@example.com) 형식으로 입력해 주세요.';
@@ -566,7 +566,7 @@ export function clock(ms: number): string {
  * 서버는 이미 주민등록번호·카드번호를 **저장 전에 가리지만**(`lib/pii`), 그것은 들어온 뒤의
  * 일이다. 안내는 **보내기 전에** 보여야 한다 — 보낸 뒤에 가려 봤자 고객은 자기가 보낸 줄 안다.
  */
-const SENSITIVE_INPUT_NOTICE = '주민등록번호·카드번호 등 민감정보는 입력하지 마세요';
+const SENSITIVE_INPUT_NOTICE = '주민등록번호, 카드번호 등 민감정보는 입력하지 마세요';
 
 let msgSeq = 0;
 function nextKey(): number { msgSeq += 1; return msgSeq; }
@@ -1085,7 +1085,7 @@ export default function ChatWidget({
   // 해서 일반 지식으로 채우면 다른 브랜드 문구가 섞여 나간다(이음 프리셋 격리, DS 19-1).
   fallbackStarters,
 }: { embedded?: boolean; tenant?: WidgetTenant; defaultOpen?: boolean; fallbackStarters?: string[] }) {
-  const greeting = tenant?.greeting || '안녕하세요! 저는 인공지능(AI) 상담 챗봇입니다. 무엇을 도와드릴까요?';
+  const greeting = tenant?.greeting || '안녕하세요. 인공지능(AI) 상담 챗봇입니다. 문의하실 내용을 입력해 주세요.';
   const [open, setOpen] = useState(defaultOpen);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);

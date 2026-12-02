@@ -1338,11 +1338,11 @@ test('연락처 없이 접수한 카드가 올 수 없는 답을 약속하지 �
 test('입력창이 민감정보를 적지 말라고 안내한다 (DS 45-2)', opts, async () => {
   const html = await render({ tenant: TENANT });
 
-  assert.ok(html.includes('주민등록번호·카드번호 등 민감정보는 입력하지 마세요'), '방침이 약속한 안내가 화면에 없다');
+  assert.ok(html.includes('주민등록번호, 카드번호 등 민감정보는 입력하지 마세요'), '방침이 약속한 안내가 화면에 없다');
   // 테넌트가 바꿀 수 없는 자리다 — 고원이 방침으로 한 약속이지 고객사 문구가 아니다.
   assert.ok(html.includes(TENANT.aiNotice), 'AI 고지가 밀려났다');
   const tenantless = await render({});
-  assert.ok(tenantless.includes('주민등록번호·카드번호 등 민감정보는 입력하지 마세요'), '기본 위젯에는 안내가 없다');
+  assert.ok(tenantless.includes('주민등록번호, 카드번호 등 민감정보는 입력하지 마세요'), '기본 위젯에는 안내가 없다');
 
   // 화면을 보지 않는 사람에게도 **칸에 들어온 순간** 읽힌다.
   assert.match(html, /aria-label="메시지 입력"[^>]*aria-describedby="gw-pii"/, '입력칸이 그 안내를 가리키지 않는다');
