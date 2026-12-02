@@ -1909,13 +1909,13 @@ export default function ChatWidget({
                     {m.queue && (
                       <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--brand-600)', background: 'var(--brand-50)', borderRadius: 10, padding: '7px 11px', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <WIcon name="clock" size={13} />
-                        <span>상담 접수 대기 중 · 접수 순번 {m.queue.position}번 (대기 {m.queue.waiting}건)</span>
+                        <span>상담 접수 대기 중, 접수 순번 {m.queue.position}번 (대기 {m.queue.waiting}건)</span>
                       </div>
                     )}
 
                     {m.citation && (
                       <div style={{ fontSize: 11.5, lineHeight: 1.55, color: 'var(--sub)', background: 'var(--surface)', border: '1px solid var(--line)', borderLeft: '3px solid var(--brand)', borderRadius: 10, padding: '8px 10px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 11 }}>근거 · {m.citation.source}</div>
+                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 11 }}>근거: {m.citation.source}</div>
                         <div style={{ marginTop: 3, wordBreak: 'break-word' }}>“{m.citation.snippet}”</div>
                       </div>
                     )}
@@ -2087,7 +2087,7 @@ export default function ChatWidget({
                             </div>
                             <div style={{ fontSize: 12.5, color: 'var(--ink)', marginTop: 6 }}>
                               접수번호 <strong>{handoff.ticket.id}</strong>
-                              {view.status ? ` · ${view.status}` : ''}
+                              {view.status ? `, ${view.status}` : ''}
                             </div>
                             {/* 되살린 카드는 처리 상태를 **아직 모른다** — 모르는 것을 모른다고 적는다. */}
                             {view.checking && (
@@ -2266,7 +2266,7 @@ export default function ChatWidget({
             </div>
           )}
           <div style={{ padding: '0 14px 10px', background: 'var(--surface)', fontSize: 10.5, lineHeight: 1.45, color: 'var(--mut)', textAlign: 'center' }}>
-            <p style={{ margin: 0 }}>{tenant?.aiNotice || 'AI 자동응답 · 정확한 확인이 필요하면 상담사를 연결해 주세요'}</p>
+            <p style={{ margin: 0 }}>{tenant?.aiNotice || 'AI 자동응답입니다. 정확한 확인이 필요하면 상담사 전환을 요청해 주세요.'}</p>
             {/* 테넌트가 바꿀 수 없는 자리에 둔다 — 고원이 방침으로 한 약속이지 고객사 문구가 아니다. */}
             <p id="gw-pii" style={{ margin: '3px 0 0' }}>{SENSITIVE_INPUT_NOTICE}</p>
           </div>
