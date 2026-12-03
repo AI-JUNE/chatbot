@@ -1567,7 +1567,9 @@ test('데이터 표의 머리칸이 정렬되는 머리칸이다 — 방향은 �
   //    수만큼(현재 둘)이고 서버가 이미 대화 많은 곳부터 내려보낸다 — DS 31-1 이 고친 문제
   //    (「행이 많아지면 원하는 값을 찾기 어렵다」)가 생기지 않는 표다.
   const lines = src.split('\n');
-  const skip = new Set(['설치 선택 옵션', '고객사별 현황']);
+  //    「채널별 현황」(PolyFlow 챗봇 1)도 같은 까닭이다: 채널은 홈페이지, 카카오톡, 전화 셋뿐이고
+  //    서버가 대화 많은 채널부터 내려보내며 합계 행이 붙은 고정 표다.
+  const skip = new Set(['설치 선택 옵션', '고객사별 현황', '채널별 현황']);
   let checked = 0;
   lines.forEach((ln, i) => {
     if (!ln.includes('<table className="ac-table">')) return;

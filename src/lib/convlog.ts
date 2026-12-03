@@ -411,6 +411,8 @@ export interface ConvStats {
   sessions: number;
   bySource: Record<string, number>;
   byChannel: Record<string, number>;
+  /** 채널별 표 — 대화 많은 채널이 앞이다. */
+  channelRows: ChannelBucket[];
   /**
    * 고객사(테넌트)별 집계 — 대화 많은 쪽이 앞이다 (DS 36-1).
    * 종전에는 모든 고객사를 하나로 합쳐 세어, 이음에 줄 수 있는 수치가 한 줄도 없었다.
@@ -454,6 +456,18 @@ export interface ConvStats {
   avgLatencyMs: number | null;
   /** 평균에 들어간 턴 수(표본 크기). */
   latencySamples: number;
+}
+
+/**
+ * 채널별 집계 한 줄 (PolyFlow 챗봇 1) — 콜봇 통계와 같은 열 구조(대화, 응답, 응답률, 상담 전환, 전환율).
+ * `answered` 는 규칙이나 지식으로 바로 답한 턴, `escalated` 는 상담사 전환을 제안한 턴이다.
+ */
+export interface ChannelBucket {
+  channel: string;
+  turns: number;
+  sessions: number;
+  answered: number;
+  escalated: number;
 }
 
 export interface TenantBucket {
@@ -521,6 +535,7 @@ export function convStats(intentLabels?: Record<string, string>): ConvStats {
   const bySource: Record<string, number> = {};
   const byChannel: Record<string, number> = {};
   const byIntent: Record<string, number> = {};
+  const byChannelMap = new Map<string, { channel: string; turns: number; sessions: Set<string>; answered: number; escalated: number }>();
   /**
    * 주제는 **이름으로** 묶는다 (DS 73-1).
    *
@@ -548,6 +563,15 @@ export function convStats(intentLabels?: Record<string, string>): ConvStats {
     }
     bySource[l.source] = (bySource[l.source] || 0) + 1;
     byChannel[l.channel] = (byChannel[l.channel] || 0) + 1;
+    let ch = byChannelMap.get(l.channel);
+    if (!ch) {
+      ch = { channel: l.channel, turns: 0, sessions: new Set<string>(), answered: 0, escalated: 0 };
+      byChannelMap.set(l.channel, ch);
+    }
+    ch.turns += 1;
+    ch.sessions.add(l.sessionId);
+    if (l.source === 'rule' || l.source === 'kb') ch.answered += 1;
+    if (l.escalate) ch.escalated += 1;
     const codeCount = (byIntent[l.intent] = (byIntent[l.intent] || 0) + 1);
     // 이름으로 묶고, 대표 코드는 그 안에서 가장 많이 나온 코드로 둔다 (DS 73-1).
     const topicLabel = intentLabel(l.intent, intentLabels);
@@ -608,6 +632,9 @@ export function convStats(intentLabels?: Record<string, string>): ConvStats {
     sessions: sessions.size,
     bySource,
     byChannel,
+    channelRows: [...byChannelMap.values()]
+      .map((c) => ({ channel: c.channel, turns: c.turns, sessions: c.sessions.size, answered: c.answered, escalated: c.escalated }))
+      .sort((a, b) => b.turns - a.turns || compareText(a.channel, b.channel)),
     byTenant: [...byTenantMap.values()]
       .map((b) => ({ tenant: b.tenant, turns: b.turns, sessions: b.sessions.size, escalated: b.escalated }))
       // 대화 많은 쪽이 앞. 같으면 이름순으로 둔다(순서가 실행마다 흔들리지 않게).

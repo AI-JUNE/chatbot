@@ -362,6 +362,8 @@ interface OpsStats {
     sessions: number;
     bySource: Record<string, number>;
     byChannel: Record<string, number>;
+    /** 채널별 표 — 옛 응답에는 없다(없으면 표를 그리지 않는다). */
+    channelRows?: { channel: string; turns: number; sessions: number; answered: number; escalated: number }[];
     /** `label` 은 서버가 붙인 주제 표시명이다(`@/lib/intents`) — 화면은 코드를 그리지 않는다. */
     topIntents: { intent: string; count: number; label?: string }[];
     /**
@@ -5310,6 +5312,81 @@ export default function AdminPage() {
               </ScrollX>
             </section>
           )}
+
+          {/* ── 채널별 현황 (PolyFlow 챗봇 1): 콜봇 통계와 같은 열 구조, 합계 행, 칸 안 막대 ── */}
+          {stats && (stats.conversation.channelRows?.length ?? 0) > 0 && (() => {
+            const rows = stats.conversation.channelRows ?? [];
+            const sum = rows.reduce(
+              (a, r) => ({ turns: a.turns + r.turns, sessions: a.sessions + r.sessions, answered: a.answered + r.answered, escalated: a.escalated + r.escalated }),
+              { turns: 0, sessions: 0, answered: 0, escalated: 0 },
+            );
+            const cell = { fontVariantNumeric: 'tabular-nums' as const, textAlign: 'right' as const };
+            const rateCell = (part: number, whole: number) => {
+              const label = percentLabel(part, whole);
+              const w = whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
+              return (
+                <td style={cell}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
+                    <span aria-hidden="true" style={{ width: 48, height: 4, background: 'var(--line)', borderRadius: 2, display: 'inline-block' }}>
+                      <span style={{ display: 'block', width: `${w}%`, height: 4, background: 'var(--sub)', borderRadius: 2 }} />
+                    </span>
+                    {label ?? MEASURING}
+                  </span>
+                </td>
+              );
+            };
+            return (
+              <section style={S.card}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <h2 style={S.h2}>채널별 현황</h2>
+                  <span style={S.tag}>보관 중인 기록 기준, 대화 많은 채널부터</span>
+                </div>
+                <ScrollX label="채널별 현황">
+                  <table className="ac-table">
+                    <caption className="ac-srhide">채널별 현황</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">채널</th>
+                        <th scope="col" style={cell}>대화</th>
+                        <th scope="col" style={cell}>대화 단위 사람 수</th>
+                        <th scope="col" style={cell}>응답</th>
+                        <th scope="col" style={cell}>응답률</th>
+                        <th scope="col" style={cell}>상담 전환</th>
+                        <th scope="col" style={cell}>상담 전환율</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((r) => (
+                        <tr key={r.channel}>
+                          <th scope="row" style={{ fontWeight: 700 }}>{CHANNEL_LABELS[r.channel] || r.channel}</th>
+                          <td style={cell}>{comma(r.turns)}건</td>
+                          <td style={cell}>{comma(r.sessions)}</td>
+                          <td style={cell}>{comma(r.answered)}건</td>
+                          {rateCell(r.answered, r.turns)}
+                          <td style={cell}>{comma(r.escalated)}건</td>
+                          {rateCell(r.escalated, r.turns)}
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <th scope="row">합계</th>
+                        <td style={cell}>{comma(sum.turns)}건</td>
+                        <td style={cell}>{comma(sum.sessions)}</td>
+                        <td style={cell}>{comma(sum.answered)}건</td>
+                        {rateCell(sum.answered, sum.turns)}
+                        <td style={cell}>{comma(sum.escalated)}건</td>
+                        {rateCell(sum.escalated, sum.turns)}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </ScrollX>
+                <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 10 }}>
+                  응답은 등록된 규칙이나 안내 자료로 바로 답한 대화, 상담 전환은 상담사 전환을 제안한 대화입니다.
+                </p>
+              </section>
+            );
+          })()}
 
           {/* ── 무엇을 많이 묻는가 ── */}
           {stats && (
