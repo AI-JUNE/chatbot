@@ -1829,7 +1829,7 @@ test('대화·접수·내려받기가 어느 고객사에서 왔는지 말한다
   assert.match(esc, /tenant: \(t: TicketView\) => t\.tenantLabel \|\| ''/, '고객사 열로 정렬할 수 없다');
   assert.match(esc, /t\.tenantLabel \?\? '',/, '고객사 이름으로 검색되지 않는다');
   const ticket = src.slice(src.indexOf('function TicketDrawer('), src.indexOf('/** 고객사 상세 서랍'));
-  assert.match(ticket, /고객사 · \{t\.tenantLabel \|\| UNNAMED_TENANT\}/, '접수 상세에 고객사가 없다');
+  assert.match(ticket, /고객사: \{t\.tenantLabel \|\| UNNAMED_TENANT\}/, '접수 상세에 고객사가 없다');
 
   // ⑤ 「못 답한 질문」은 고칠 자료가 있는 곳으로만 데려간다 — 고객사 자료는 파일이 원본이라
   //    콘솔에서 고칠 수 없다. 섞어 두면 운영자가 엉뚱한 자료에 적어 넣고도 그 위젯은 그대로다.
@@ -1878,7 +1878,7 @@ test('응답 테스트가 어느 고객사 기준인지 고르고 그 기준으�
   assert.match(src, /const sel = testTenant \? tenantList\.find\(\(t\) => t\.id === testTenant\) : undefined;/, '미리보기가 고른 고객사를 모른다');
   assert.match(src, /\{sel\?\.badge \|\| 'G'\}/, '미리보기 아바타가 고정이다');
   assert.match(src, /sel\?\.brandColor \? \(\{ '--brand': sel\.brandColor \}/, '미리보기가 고객사 색을 쓰지 않는다');
-  assert.match(src, /미리보기 · \{testTenantName\} 기준/, '무엇을 기준으로 보여 주는지 밝히지 않는다');
+  assert.match(src, /미리보기, \{testTenantName\} 기준/, '무엇을 기준으로 보여 주는지 밝히지 않는다');
   // 공개 설정값(색·한 글자)을 서버가 실제로 내려보낸다 — 화면이 지어내면 실제 위젯과 달라진다.
   assert.match(tenantKB, /brandColor: preset\.brandColor,\n\s*badge: preset\.badge,/, '목록 응답에 공개 설정값이 없다');
 
@@ -1903,7 +1903,7 @@ test('가린 개인정보를 화면이 말한다 (DS 39-1·39-2)', opts, async (
 
   // ① 한 줄 만드는 자리는 한 곳이고, 가린 것이 없으면 아무것도 그리지 않는다.
   assert.match(src, /function piiNotice\(labels: string\[\] \| undefined\): string/, '가림 안내를 만드는 자리가 없다');
-  assert.match(src, /return list\.length \? `개인정보 가림 · \$\{list\.join\(', '\)\}` : '';/, '가린 것이 없는데 말한다');
+  assert.match(src, /return list\.length \? `개인정보 가림: \$\{list\.join\(', '\)\}` : '';/, '가린 것이 없는데 말한다');
   // 코드 어휘(`rrn`·`phone`)를 화면이 번역하지 않는다 — 사전을 들면 종류가 늘 때 어긋난다(DS 22-x).
   assert.equal(/rrn: '주민등록번호'/.test(src), false, '콘솔이 마스킹 사전을 따로 들고 있다');
 

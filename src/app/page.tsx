@@ -383,7 +383,7 @@ export default function Home() {
           <div id="demo" className="lp-panel lp-demo" style={{ padding: '30px 26px' }}>
             <div className="lp-sech" data-size="sm">
               <span className="lp-kicker">체험</span>
-              <h2 id="demo-h">지금 바로 물어보세요</h2>
+              <h2 id="demo-h">체험 대화</h2>
               <p>이 페이지에 떠 있는 상담창은 실제 제품 화면입니다. 답변에 붙는 근거 표시와 상담사 전환까지 직접 확인하실 수 있습니다.</p>
             </div>
             {/* 「오른쪽 아래를 보세요」는 화면을 보는 사람에게만 닿는 안내였다(WCAG 1.3.3) — 누를 수 있는

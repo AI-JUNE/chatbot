@@ -517,7 +517,7 @@ function maskContact(raw: string): string {
  */
 function piiNotice(labels: string[] | undefined): string {
   const list = (labels ?? []).filter((v) => typeof v === 'string' && v.trim());
-  return list.length ? `개인정보 가림 · ${list.join(', ')}` : '';
+  return list.length ? `개인정보 가림: ${list.join(', ')}` : '';
 }
 
 /** 상태 톤 — 「배경 틴트 + 본문색」 짝. 콘솔의 모든 상태 pill·배너가 여기만 참조한다.
@@ -1078,7 +1078,7 @@ function TicketDrawer({
             </p>
             {/* 전화를 걸기 전에 가장 먼저 알아야 하는 값 — 어느 회사 손님인가(DS 36-2). */}
             <p style={{ fontSize: 12, color: 'var(--sub)', marginTop: 2, fontWeight: 700 }}>
-              고객사 · {t.tenantLabel || UNNAMED_TENANT}
+              고객사: {t.tenantLabel || UNNAMED_TENANT}
             </p>
           </div>
           <button ref={closeRef} type="button" className="ac-iconbtn" onClick={onClose} aria-label="상세 닫기">
@@ -1088,7 +1088,7 @@ function TicketDrawer({
 
         <div className="ac-drawer-meta">
           <span className="ac-pill" style={TICKET_STATUS_TONE[t.status]}>{TICKET_STATUS_LABELS[t.status]}</span>
-          <span className="ac-pill">사유 · {reasonLabel}</span>
+          <span className="ac-pill">사유: {reasonLabel}</span>
           {t.contact
             ? <span className="ac-pill">연락처 남김</span>
             : <span className="ac-pill" style={TONE.mute}>{t.contactPurgedAt ? '연락처 파기됨' : '연락처 없음'}</span>}
@@ -5685,7 +5685,7 @@ export default function AdminPage() {
                             <td style={{ minWidth: 220 }}>
                               <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{e.question}</div>
                               <div className="ac-clamp" style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 3 }}>{e.answer}</div>
-                              {e.source && <div style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 3 }}>출처 · {e.source}</div>}
+                              {e.source && <div style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 3 }}>출처: {e.source}</div>}
                             </td>
                             <td className="ac-col-wide" style={{ fontSize: 12, color: 'var(--sub)' }}>{e.keywords.join(', ')}</td>
                             <td>
@@ -7396,7 +7396,7 @@ export default function AdminPage() {
               {storage && (
                 <>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12 }}>
-                    <span className="ac-pill">저장 방식 · {storage.driver === 'file' ? '파일' : '메모리'}</span>
+                    <span className="ac-pill">저장 방식: {storage.driver === 'file' ? '파일' : '메모리'}</span>
                     <span className="ac-pill" style={storage.piiApproved ? TONE.ok : TONE.warn}>
                       개인정보 저장 {storage.piiApproved ? '승인됨' : '미승인'}
                     </span>
@@ -7591,7 +7591,7 @@ export default function AdminPage() {
                 <span className="ac-preview-avatar" aria-hidden="true">{sel?.badge || 'G'}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 800 }}>{sel ? `${sel.name} 안내 챗봇` : 'GOWON Chat'}</span>
-                  <span style={{ display: 'block', fontSize: 10.5, opacity: .88 }}>미리보기 · {testTenantName} 기준</span>
+                  <span style={{ display: 'block', fontSize: 10.5, opacity: .88 }}>미리보기, {testTenantName} 기준</span>
                 </span>
                 <span className="ac-preview-ai"><span aria-hidden="true">●</span> AI가 응대합니다</span>
               </div>
@@ -7602,7 +7602,7 @@ export default function AdminPage() {
                     <div className="ac-pv-user">{t.q}</div>
                     <div className="ac-pv-bot">
                       {t.reply}
-                      {t.citation && <span className="ac-pv-cite">근거 · {t.citation.source}</span>}
+                      {t.citation && <span className="ac-pv-cite">근거: {t.citation.source}</span>}
                     </div>
                   </div>
                 ))}
