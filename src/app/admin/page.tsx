@@ -974,8 +974,8 @@ function ConversationDrawer({
             <h2 id="ac-drawer-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>대화 상세</h2>
             {/* 토막만 들고 있으면 시각 앞에 「…」를 세운다 — 그 시각은 대화가 시작된 때가 아니다(DS 71-3). */}
             <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
-              대화 {shortSession(sessionId)} · {tenantName} · {CHANNEL_LABELS[channel] || channel || '채널 미상'}
-              {first && last ? ` · ${partial ? '…' : ''}${timeLabel(first)}${first !== last ? ` ~ ${timeLabel(last)}` : ''}` : ''}
+              대화 {shortSession(sessionId)}, {tenantName}, {CHANNEL_LABELS[channel] || channel || '채널 미상'}
+              {first && last ? `, ${partial ? '…' : ''}${timeLabel(first)}${first !== last ? ` ~ ${timeLabel(last)}` : ''}` : ''}
             </p>
           </div>
           <button ref={closeRef} type="button" className="ac-iconbtn" onClick={onClose} aria-label="상세 닫기">
@@ -985,7 +985,7 @@ function ConversationDrawer({
 
         <div className="ac-drawer-meta">
           {/* 보여 준 수를 대화 전체라고 말하지 않는다 (DS 71-3). */}
-          <span className="ac-pill">{partial ? `최근 ${turns.length}쌍 · 보관 ${kept}쌍` : `주고받은 메시지 ${turns.length}쌍`}</span>
+          <span className="ac-pill">{partial ? `최근 ${turns.length}쌍, 보관 ${kept}쌍` : `주고받은 메시지 ${turns.length}쌍`}</span>
           <span className="ac-pill" style={escalated ? TONE.warn : TONE.ok}>
             {escalated ? '상담사 전환 제안됨' : '자동 응대로 완료'}
           </span>
@@ -1076,7 +1076,7 @@ function TicketDrawer({
               상담사 전환 요청 <span title={t.id} style={{ fontWeight: 600, color: 'var(--sub)' }}>{shortTicket(t.id)}</span>
             </h2>
             <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
-              접수 {timeLabel(t.createdAt)} · 마지막 변경 {timeLabel(t.updatedAt)} · 대화 {shortSession(t.sessionId)}
+              접수 {timeLabel(t.createdAt)}, 마지막 변경 {timeLabel(t.updatedAt)}, 대화 {shortSession(t.sessionId)}
             </p>
             {/* 전화를 걸기 전에 가장 먼저 알아야 하는 값 — 어느 회사 손님인가(DS 36-2). */}
             <p style={{ fontSize: 12, color: 'var(--sub)', marginTop: 2, fontWeight: 700 }}>
@@ -1223,7 +1223,7 @@ function AccountDrawer({
           <div style={{ minWidth: 0 }}>
             <h2 id="ac-account-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>{a.name}</h2>
             <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
-              {a.partnerId ? `${partnerName(a.partnerId)} 귀속` : '직접 계약'} · {SOURCE_LABELS[a.source] ?? '미확인'}
+              {a.partnerId ? `${partnerName(a.partnerId)} 귀속` : '직접 계약'}, {SOURCE_LABELS[a.source] ?? '미확인'}
             </p>
           </div>
           <button ref={closeRef} type="button" className="ac-iconbtn" onClick={onClose} aria-label="상세 닫기">
@@ -1245,7 +1245,7 @@ function AccountDrawer({
             <dt>귀속</dt><dd>{partnerName(a.partnerId)}</dd>
             <dt>유입 경로</dt><dd>{SOURCE_LABELS[a.source] ?? '미확인'}</dd>
             <dt>고원 담당</dt><dd>{a.ownerName || <span style={{ color: 'var(--mut)' }}>미지정</span>}</dd>
-            <dt>월 이용료</dt><dd>{wonLabel(a.monthlyFeeKrw)}{typeof a.monthlyFeeKrw !== 'number' && <span style={{ color: 'var(--mut)' }}> — 정산 합계에서 제외됩니다</span>}</dd>
+            <dt>월 이용료</dt><dd>{wonLabel(a.monthlyFeeKrw)}{typeof a.monthlyFeeKrw !== 'number' && <span style={{ color: 'var(--mut)' }}> (정산 합계에서 제외됩니다)</span>}</dd>
             {a.memo && <><dt>메모</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{a.memo}</dd></>}
           </dl>
 
@@ -1547,7 +1547,7 @@ function SyncStatus({ at, onRefresh }: { at: number; onRefresh: () => void }) {
           * 「09:11 기준」 아래에 「2026-10-23 18:11」 이 적히는 화면이 됐다. 「AM/PM」도 같은 까닭으로
           * 런타임에 맡기지 않는다(ICU 판본에 따라 영문이 섞인다). */}
         {at > 0 ? `${timeLabel(new Date(at).toISOString()).slice(11)} 기준` : '확인 전'}
-        {` · ${Math.round(OPS_POLL_MS / 1000)}초마다 자동 확인`}
+        {`, ${Math.round(OPS_POLL_MS / 1000)}초마다 자동 확인`}
       </span>
       <button type="button" style={S.btnGhost} onClick={onRefresh}>새로고침</button>
     </>

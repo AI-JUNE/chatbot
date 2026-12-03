@@ -1822,7 +1822,7 @@ test('대화·접수·내려받기가 어느 고객사에서 왔는지 말한다
   assert.match(dash, /<span className="ac-pill">\{t\.tenantLabel \|\| UNNAMED_TENANT\}<\/span>/, '최근 대화 줄에 고객사가 없다');
   const drawer = src.slice(src.indexOf('function ConversationDrawer('), src.indexOf('function TicketDrawer('));
   assert.match(drawer, /const tenantName = turns\[0\]\?\.tenantLabel \|\| UNNAMED_TENANT/, '대화 상세가 고객사를 읽지 않는다');
-  assert.match(drawer, /\{tenantName\} · \{CHANNEL_LABELS\[channel\]/, '대화 상세 제목에 고객사가 없다');
+  assert.match(drawer, /\{tenantName\}, \{CHANNEL_LABELS\[channel\]/, '대화 상세 제목에 고객사가 없다');
 
   // ④ 접수 큐(열) + 접수 상세(줄) + 검색·정렬.
   const esc = src.slice(src.indexOf("{tab === 'esc' &&"), src.indexOf("{tab === 'partner' &&"));
@@ -4020,7 +4020,7 @@ test('대화 상세가 받아 온 토막을 대화 전체라고 적지 않는다
   assert.match(drawer, /const partial = kept > turns\.length;/, '토막인지 가리지 않는다');
 
   // ② 수를 적는 자리가 셋 모두 그 판정을 지난다 — 알약·머리글 시각·본문 고지.
-  assert.match(drawer, /\{partial \? `최근 \$\{turns\.length\}쌍 · 보관 \$\{kept\}쌍` : `주고받은 메시지 \$\{turns\.length\}쌍`\}/, '알약이 토막을 전체라고 적는다');
+  assert.match(drawer, /\{partial \? `최근 \$\{turns\.length\}쌍, 보관 \$\{kept\}쌍` : `주고받은 메시지 \$\{turns\.length\}쌍`\}/, '알약이 토막을 전체라고 적는다');
   assert.match(drawer, /\$\{partial \? '…' : ''\}\$\{timeLabel\(first\)\}/, '토막의 첫 시각을 대화가 시작된 때처럼 적는다');
   assert.ok(drawer.includes('이 화면에는 최근 {turns.length}쌍만 들어 있습니다.'), '빠진 대화가 있다는 사실을 적지 않는다');
 

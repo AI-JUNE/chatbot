@@ -4757,7 +4757,7 @@ test('대화 기록 창구와 화면이 보여 준 수를 전체라고 말하지
   // 빈 중괄호는 `stripComments` 가 걷어 간다(JSX 주석 자리) — 앞머리만 본다.
   assert.match(page, /setSessionTurns\(data\.sessionTurns \|\| /, '콘솔이 대화별 보관 수를 받지 않는다');
   assert.match(page, /const partial = kept > turns\.length;/, '토막인지 가리지 않는다');
-  assert.match(page, /partial \? `최근 \$\{turns\.length\}쌍 · 보관 \$\{kept\}쌍` : `주고받은 메시지 \$\{turns\.length\}쌍`/, '토막을 전체라고 적는다');
+  assert.match(page, /partial \? `최근 \$\{turns\.length\}쌍, 보관 \$\{kept\}쌍` : `주고받은 메시지 \$\{turns\.length\}쌍`/, '토막을 전체라고 적는다');
   assert.ok(page.includes('이 화면에는 최근 {turns.length}쌍만 들어 있습니다.'), '빠진 대화가 있다는 사실을 적지 않는다');
   // 지킬 수 없는 약속을 버튼 이름에 적지 않는다 — 콘솔은 대화 「전체」를 들고 있지 않다.
   assert.equal(page.includes('대화 전체 보기'), false, '「전체」라고 적은 버튼이 남아 있다');
