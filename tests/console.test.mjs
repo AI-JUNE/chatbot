@@ -1600,7 +1600,7 @@ test('표가 길어지면 장을 나누고 「몇 건 중 어디인가」를 말
   assert.match(comp, /if \(info\.pages <= 1\) return null;/, '장이 하나면 페이저를 그리지 않는다');
   // 총 건수·보고 있는 범위·장 번호를 모두 말한다(「n건」만 말하면 어디까지 보여 주는지 알 수 없다).
   // 끊어 적는 자는 한 벌이다 — 종전에는 총계만 `toLocaleString` 이라 한 문장 안에서 갈렸다(DS 60-3).
-  assert.match(comp, /총 \{comma\(info\.total\)\}\{unit\} 중 \{comma\(info\.from\)\}–\{comma\(info\.to\)\}번째 · \{comma\(info\.page\)\}\/\{comma\(info\.pages\)\} 페이지/, '페이저 문구');
+  assert.match(comp, /총 \{comma\(info\.total\)\}\{unit\} 중 \{comma\(info\.from\)\}–\{comma\(info\.to\)\}번째, \{comma\(info\.page\)\}\/\{comma\(info\.pages\)\} 페이지/, '페이저 문구');
   assert.match(comp, /role="status" aria-live="polite"/, '장을 넘기면 바뀐 범위를 읽어 준다');
   assert.match(comp, /<nav className="ac-pager" aria-label=\{`\$\{label\} 페이지 이동`\}/, '페이저에 이름이 있어야 어느 표의 것인지 안다');
   // 끝에서 `disabled` 를 쓰지 않는다(DS 8-1) — 누른 버튼이 비활성이 되면 초점이 본문 밖으로 떨어진다.
@@ -1917,7 +1917,7 @@ test('가린 개인정보를 화면이 말한다 (DS 39-1·39-2)', opts, async (
   // ③ 접수 상세 — 「고객이 마지막으로 한 말」 바로 아래. 연락처는 아래 칸에서 따로 다룬다.
   const ticket = src.slice(src.indexOf('function TicketDrawer('), src.indexOf('/** 고객사 상세 서랍'));
   assert.match(ticket, /\{piiNotice\(t\.piiLabels\) && \(/, '접수 본문이 가린 사실을 말하지 않는다');
-  assert.match(ticket, /연락처는 아래 칸에서 확인하세요/, '가린 뒤 어디를 보라는 말이 없다');
+  assert.match(ticket, /연락처는 아래 칸에서 확인합니다/, '가린 뒤 어디를 보라는 말이 없다');
 
   // ④ 뷰 타입에 칸이 있어야 서버가 보낸 값이 화면까지 온다(옛 응답에는 없으므로 optional).
   assert.match(src, /\/\*\* 이 턴에서 가린 개인정보의 표시명\(서버가 `@\/lib\/pii` 로 붙인다 — DS 39-1\)\. \*\/\n\s*piiLabels\?: string\[\];/, '대화 뷰에 가린 종류 칸이 없다');

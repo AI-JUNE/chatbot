@@ -1105,7 +1105,7 @@ function TicketDrawer({
               {/* 본문은 저장될 때 가려진다 — 그 사실을 말하지 않으면 `***` 를 고객이 쓴 줄 안다(DS 39-2). */}
               {piiNotice(t.piiLabels) && (
                 <p style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 6 }}>
-                  {piiNotice(t.piiLabels)} · 연락처는 아래 칸에서 확인하세요.
+                  {piiNotice(t.piiLabels)} 연락처는 아래 칸에서 확인합니다.
                 </p>
               )}
             </div>
@@ -1446,7 +1446,7 @@ function Pager({ info, label, unit = '건', onPage }: { info: PageInfo; label: s
         {/* 한 문장 안에서 자가 갈리지 않게 한다 (DS 60-3) — 종전에는 총계만 천 단위로 끊어
           * 「총 1,234건 중 1001–1050번째」였다. 쪽수(`page/pages`)는 세 자리를 넘지 않는 작은 수라
           * 끊어도 달라지지 않지만 같은 자를 쓴다. */}
-        총 {comma(info.total)}{unit} 중 {comma(info.from)}–{comma(info.to)}번째 · {comma(info.page)}/{comma(info.pages)} 페이지
+        총 {comma(info.total)}{unit} 중 {comma(info.from)}–{comma(info.to)}번째, {comma(info.page)}/{comma(info.pages)} 페이지
       </span>
       <button
         type="button"
