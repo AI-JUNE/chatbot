@@ -2736,7 +2736,7 @@ function shouldPoll(visibility: string, online: boolean, busy: boolean): boolean
  */
 function newRequestNotice(prev: number | null, next: number): string {
   if (prev === null || next <= prev) return '';
-  return `새 상담사 전환 요청 ${next - prev}건 — 「상담사 전환 요청」에서 확인해 주세요.`;
+  return `새 상담사 전환 요청 ${next - prev}건. 「상담사 전환 요청」에서 확인해 주세요.`;
 }
 
 /** 사이드바 배지 글자 — 세 자리를 넘으면 메뉴 이름을 밀어내므로 줄인다(뜻은 .ac-srhide 가 전한다). */
@@ -3151,14 +3151,14 @@ export default function AdminPage() {
         setImpDropped(dropped);
         loadImpForm(EMPTY_IMPORT);
         await loadKB();
-        const done = `문서 등록 완료: 신규 ${data.created} · 갱신 ${data.updated}${data.errors?.length ? ` · 실패 ${data.errors.length}` : ''}`;
+        const done = `문서 등록 완료: 신규 ${data.created}, 갱신 ${data.updated}${data.errors?.length ? `, 실패 ${data.errors.length}` : ''}`;
         // 보관되지 않았다는 사실은 「남는 조각」 안내와 **함께** 적는다 — 둘 중 하나만 말하면
         // 운영자는 나머지를 영영 못 본다(토스트는 한 번에 하나다 · DS 29-2).
         const warn = savedWarning(data.saved as SavedView | undefined);
         // 빠진 조각도 한 문장 안에서 말한다 — 토스트가 하나이므로 셋을 나눠 띄울 수 없다.
-        const left = dropped.length ? ` · 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다 — 아래에서 확인해 주세요.` : '';
+        const left = dropped.length ? ` 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다. 아래에서 확인해 주세요.` : '';
         if ((overlap && overlap.stale.length > 0) || dropped.length) {
-          const stale = overlap && overlap.stale.length > 0 ? ` · 지난 등록분 ${overlap.stale.length}건이 남았습니다 — 아래에서 확인해 주세요.` : '';
+          const stale = overlap && overlap.stale.length > 0 ? ` 지난 등록분 ${overlap.stale.length}건이 남았습니다. 아래에서 확인해 주세요.` : '';
           notify(`${done}${stale}${left}${warn ? ` ${warn}` : ''}`, 'fail');
         } else {
           flashSaved(done, data.saved as SavedView | undefined);
@@ -4665,13 +4665,13 @@ export default function AdminPage() {
        * 파일에 네 줄이 있었다는 사실이 어디에도 남지 않는다.
        */
       const dupes = typeof data.duplicateEntries === 'number' ? data.duplicateEntries : 0;
-      const done = `복원 완료: 안내 자료 ${data.kb}건 · 규칙 ${data.customRules}건 · 기본 규칙 답변 수정 ${data.overrides}건`
-        + (added > 0 ? ` · 변경 이력 ${added}건 추가` : '');
+      const done = `복원 완료: 안내 자료 ${data.kb}건, 규칙 ${data.customRules}건, 기본 규칙 답변 수정 ${data.overrides}건`
+        + (added > 0 ? `, 변경 이력 ${added}건 추가` : '');
       const issues: string[] = [];
       if (orphans > 0) {
         issues.push(
           `고객사 ${orphans}곳은 귀속 파트너가 이 파일에 없어 귀속을 그대로 두었습니다.`
-            + ' 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다 — 파트너를 다시 등록하거나 귀속을 옮겨 주세요.',
+            + ' 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다. 파트너를 다시 등록하거나 귀속을 옮겨 주세요.',
         );
       }
       if (dupes > 0) {
@@ -4684,7 +4684,7 @@ export default function AdminPage() {
         // 운영자가 **읽고 손을 써야 하는** 사실이라 2.5초 뒤 사라지는 알림으로 띄우지 않는다
         // (저장 실패 안내와 같은 자리 · 닫기 버튼이 있고 스스로 사라지지 않는다).
         const warn = savedWarning(data.saved as SavedView | undefined);
-        notify(`${done} · ${issues.join(' ')}${warn ? ` ${warn}` : ''}`, 'fail');
+        notify(`${done}. ${issues.join(' ')}${warn ? ` ${warn}` : ''}`, 'fail');
       } else {
         flashSaved(done, data.saved as SavedView | undefined);
       }
