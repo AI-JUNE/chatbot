@@ -2491,7 +2491,7 @@ function GlobalSearch({ search, onFirstOpen }: { search: (term: string, raw: str
       <span role="status" aria-live="polite" className="ac-srhide">
         {open && term
           ? foundTotal > shownTotal
-            ? `검색 결과 ${foundTotal}건 — 종류별 상위 ${SEARCH_PER_KIND}건을 보여 줍니다. 나머지는 「모두 보기」로 엽니다.`
+            ? `검색 결과 ${foundTotal}건, 종류별 상위 ${SEARCH_PER_KIND}건을 보여 줍니다. 나머지는 「모두 보기」로 엽니다.`
             : `검색 결과 ${foundTotal}건`
           : ''}
       </span>
@@ -4724,7 +4724,7 @@ export default function AdminPage() {
         await loadEsc();
         // 파기는 조용히 하지 않는다 — 무엇이 사라졌는지 운영자가 알아야 한다.
         const purged = (status === 'resolved' || status === 'canceled') && Boolean(target?.contact);
-        flash(`접수 ${shortTicket(id)} → ${TICKET_STATUS_LABELS[status]}${purged ? ' · 연락처 파기' : ''}`);
+        flash(`접수 ${shortTicket(id)} → ${TICKET_STATUS_LABELS[status]}${purged ? ', 연락처 파기' : ''}`);
       } else if (data.conflict) {
         /**
          * 그 사이 다른 화면에서 바뀐 접수 (DS 46-2) — **바꾸지 않았다**는 사실과 지금 무엇인지를
@@ -4732,7 +4732,7 @@ export default function AdminPage() {
          * 연락처가 파기된 접수를 묵은 화면이 「상담 시작」으로 되돌릴 수 있었다.
          */
         await loadEsc();
-        notify(`접수 ${shortTicket(id)} — ${data.message || data.error} 이번 변경은 적용되지 않았습니다.`, 'fail');
+        notify(`접수 ${shortTicket(id)}: ${data.message || data.error} 이번 변경은 적용되지 않았습니다.`, 'fail');
       } else {
         failed('상태를 바꾸지 못했습니다', data.message || data.error);
       }
@@ -4956,7 +4956,7 @@ export default function AdminPage() {
       .map((t) => ({
         key: `ticket:${t.id}`,
         kind: '상담사 전환 요청' as const,
-        title: `${shortTicket(t.id)} · ${TICKET_STATUS_LABELS[t.status]}`,
+        title: `${shortTicket(t.id)}, ${TICKET_STATUS_LABELS[t.status]}`,
         detail: clip(t.message),
         run: (from: HTMLElement | null) => { goTab('esc'); setEscFilter('all'); setEscQuery(''); openTicket(t.id, from); },
       })), () => { goTab('esc'); setEscFilter('all'); setEscQuery(word); });
@@ -4967,7 +4967,7 @@ export default function AdminPage() {
         key: `turn:${t.id}`,
         kind: '최근 대화' as const,
         title: clip(t.message, 48),
-        detail: `${timeLabel(t.at)} · 대화 ${shortSession(t.sessionId)} · ${t.escalate ? '상담사 전환 제안' : '자동 응대'}`,
+        detail: `${timeLabel(t.at)}, 대화 ${shortSession(t.sessionId)}, ${t.escalate ? '상담사 전환 제안' : '자동 응대'}`,
         run: (from: HTMLElement | null) => { goTab('dash'); openDrawer(t.sessionId, from); },
       })), () => goTab('dash'));
 
@@ -4977,7 +4977,7 @@ export default function AdminPage() {
         key: `kb:${e.id}`,
         kind: '답변 지식' as const,
         title: clip(e.question, 48),
-        detail: `${e.category || '분류 없음'} · ${clip(e.answer, 56)}`,
+        detail: `${e.category || '분류 없음'}: ${clip(e.answer, 56)}`,
         run: () => { goTab('kb'); setKbCat(''); setKbQuery(e.question); },
       })), () => { goTab('kb'); setKbCat(''); setKbQuery(word); });
 
@@ -4988,7 +4988,7 @@ export default function AdminPage() {
           key: `rule:${r.intent}`,
           kind: '시나리오' as const,
           title: r.label,
-          detail: `내가 만든 규칙 · ${r.keywords.slice(0, 4).join(', ')}`,
+          detail: `내가 만든 규칙: ${r.keywords.slice(0, 4).join(', ')}`,
           run: () => { goTab('rules'); setRuleQuery(r.label); },
         })),
       ...rules
@@ -4997,7 +4997,7 @@ export default function AdminPage() {
           key: `builtin:${r.intent}`,
           kind: '시나리오' as const,
           title: r.label,
-          detail: `기본 규칙 · ${ruleExamples(r).slice(0, 4).join(', ')}`,
+          detail: `기본 규칙: ${ruleExamples(r).slice(0, 4).join(', ')}`,
           run: () => { goTab('rules'); setRuleQuery(r.label); },
         })),
     ], () => { goTab('rules'); setRuleQuery(word); });
@@ -5008,7 +5008,7 @@ export default function AdminPage() {
         key: `account:${a.id}`,
         kind: '고객사' as const,
         title: a.name,
-        detail: `${ACCOUNT_STATUS_LABELS[a.status]} · ${a.partnerId ? `${partners.find((p) => p.id === a.partnerId)?.name ?? missingPartnerName(a.partnerId)} 귀속` : '직접 계약'}`,
+        detail: `${ACCOUNT_STATUS_LABELS[a.status]}, ${a.partnerId ? `${partners.find((p) => p.id === a.partnerId)?.name ?? missingPartnerName(a.partnerId)} 귀속` : '직접 계약'}`,
         run: () => { goTab('partner'); setAccountQuery(a.name); },
       })), () => { goTab('partner'); setAccountQuery(word); });
 
@@ -5018,7 +5018,7 @@ export default function AdminPage() {
         key: `partner:${p.id}`,
         kind: '파트너' as const,
         title: p.name,
-        detail: `파트너 · ${p.status === 'active' ? '운영 중' : '일시 중지'}${p.managerName ? ` · 담당 ${p.managerName}` : ''}`,
+        detail: `파트너, ${p.status === 'active' ? '운영 중' : '일시 중지'}${p.managerName ? `, 담당 ${p.managerName}` : ''}`,
         run: () => { goTab('partner'); setAccountQuery(''); setPartnerFormKind('partner'); },
       })), () => { goTab('partner'); setAccountQuery(''); setPartnerFormKind('partner'); });
 

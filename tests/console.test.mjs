@@ -1700,7 +1700,7 @@ test('전역 검색이 보여 준 수가 아니라 찾은 수를 말하고 전�
   const comp = src.slice(src.indexOf('function GlobalSearch('), src.indexOf('관리 토큰 보관함'));
   assert.match(comp, /const foundTotal = Object\.values\(result\.found\)\.reduce/, '건수는 찾은 수의 합이다');
   assert.match(comp, /const shownTotal = hits\.filter\(\(h\) => !h\.more\)\.length;/, '「모두 보기」 줄은 결과 수에서 뺀다');
-  assert.match(comp, /검색 결과 \$\{foundTotal\}건 — 종류별 상위 \$\{SEARCH_PER_KIND\}건을 보여 줍니다/, '잘렸으면 잘렸다고 읽어 준다');
+  assert.match(comp, /검색 결과 \$\{foundTotal\}건, 종류별 상위 \$\{SEARCH_PER_KIND\}건을 보여 줍니다/, '잘렸으면 잘렸다고 읽어 준다');
   assert.match(comp, /const count = total > shown \? `\$\{total\}건 중 \$\{shown\}건` : `\$\{total\}건`;/, '머리줄에 「n건 중 m건」');
   assert.match(comp, /aria-label=\{`\$\{g\.kind\} \$\{count\}`\}/, '그룹 이름에도 같은 수를 담는다(머리줄은 장식이다)');
   assert.match(comp, /data-more=\{h\.more \? 'true' : undefined\}/, '「모두 보기」 줄을 구분해 둔다');
@@ -4205,7 +4205,7 @@ test('기본 규칙 카드가 조건을 정규식에서 되짐작하지 않는�
   assert.equal(/r\.pattern/.test(page), false, '화면이 아직 정규식 원문을 읽는다');
 
   // ── ③ 칩·팔레트 두 자리가 **같은 자**를 지난다(한쪽만 고치면 설명 줄이 다시 갈라진다).
-  assert.match(page, /detail: `기본 규칙 · \$\{ruleExamples\(r\)\.slice\(0, 4\)\.join\(', '\)\}`/, '명령 팔레트가 다른 자를 쓴다');
+  assert.match(page, /detail: `기본 규칙: \$\{ruleExamples\(r\)\.slice\(0, 4\)\.join\(', '\)\}`/, '명령 팔레트가 다른 자를 쓴다');
   assert.match(page, /const ex = ruleExamples\(r\);/, '규칙 카드가 다른 자를 쓴다');
   // 「…」은 **잘린 때만** 뜬다 — 상한을 한 곳에 두고 같은 값으로 가린다(DS 48-1 과 같은 규칙).
   assert.match(page, /\{ex\.length === RULE_EXAMPLE_CAP &&/, '잘렸는지를 다른 수로 가린다');
