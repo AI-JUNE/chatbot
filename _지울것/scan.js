@@ -1,9 +1,11 @@
 const fs = require('fs');
-const f = process.argv[2];
-const re = /(·|—|→|!['"`]|!<|지금 바로|상담원|내려받|한눈에|손쉽게|해 드|해 줍)/;
-fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+const lines = fs.readFileSync('src/app/admin/page.tsx', 'utf8').split('\n');
+let inBlock = false;
+lines.forEach((l, i) => {
   const t = l.trim();
-  if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
-  const code = l.replace(/\s\/\/.*$/, '');
-  if (re.test(code)) console.log((i + 1) + ': ' + l.trim().slice(0, 200));
+  if (inBlock) { if (t.includes('*/')) inBlock = false; return; }
+  if (t.startsWith('/*')) { if (!t.includes('*/')) inBlock = true; return; }
+  if (t.startsWith('//') || t.startsWith('{/*')) return;
+  const code = l.replace(/\/\/.*$/, '');
+  if (/[—]/.test(code)) console.log(i + 1 + ': ' + t.slice(0, 220));
 });
