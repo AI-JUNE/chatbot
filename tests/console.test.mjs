@@ -501,7 +501,7 @@ test('테넌트 지식이 요약 카드+FAQ 표로 렌더되고 편집 UI 가 �
   const t = src.slice(src.indexOf("{tab === 'tenant' &&"), src.indexOf("{tab === 'audit' &&"));
   assert.match(t, /className="ac-statgrid"/, '요약 카드');
   for (const k of ['상담창 이름', '적재된 FAQ', '신청 버튼 주소', 'AI 고지 문구']) assert.ok(t.includes(k), `요약 누락: ${k}`);
-  assert.match(t, /배포 설정 적용됨[\s\S]*기본값 — 배포 설정 미등록/, 'CTA 출처를 사람 말로');
+  assert.match(t, /배포 설정 적용됨[\s\S]*기본값, 배포 설정 미등록/, 'CTA 출처를 사람 말로');
   assert.match(t, /<table className="ac-table">/, 'FAQ 표');
   // 머리칸은 정렬되는 머리칸(SortTh)으로 바뀌었다(DS 31-1) — scope 는 SortTh 가 붙인다.
   assert.match(t, /<SortTh label="근거" col="citation"/, '근거 라벨 열');
@@ -583,7 +583,7 @@ test('정산 리포트가 조건 툴바·요약 KPI·합계/근거 표·빈 상�
   for (const k of ['대상 고객사', '산출 완료', '미산출', '수수료 합계']) assert.ok(t.includes(k), `요약 누락: ${k}`);
   assert.match(t, /value=\{r \? String\(r\.totals\.accounts\) : MEASURING\}/, '리포트 전에는 「측정 중」');
   assert.match(t, /empty=\{feeEmpty\}/, '산출 건이 없으면 합계를 0원으로 보이지 않는다');
-  assert.match(t, /'확정 금액 아님 — 미산출 건 제외'/, '부분 합계는 확정 금액이 아님을 밝힌다');
+  assert.match(t, /'확정 금액 아님, 미산출 건 제외'/, '부분 합계는 확정 금액이 아님을 밝힌다');
   assert.match(t, /이 합계는 확정 금액이 아닙니다/, '경고 문구');
   assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '파트너별 합계·고객사별 근거 표');
   assert.match(t, /ISSUE_LABELS\[row\.issue\]/, '미산출 사유 pill');

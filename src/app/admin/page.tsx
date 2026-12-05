@@ -5422,7 +5422,7 @@ export default function AdminPage() {
                   );
                 })
               ) : (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>{MEASURING} — 아직 집계할 대화가 없습니다.</p>
+                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>{MEASURING}: 아직 집계할 대화가 없습니다.</p>
               )}
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                 {Object.entries(stats.conversation.bySource).map(([k, v]) => (
@@ -5625,7 +5625,7 @@ export default function AdminPage() {
                 </>
               ) : (
                 <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
-                  {MEASURING} — 아직 평가가 없습니다. 상담창의 답변 아래 「도움이 됐나요」를 고객이 누르면 여기에 모입니다.
+                  {MEASURING}: 아직 평가가 없습니다. 상담창의 답변 아래 「도움이 됐나요」를 고객이 누르면 여기에 모입니다.
                 </p>
               )}
               <p style={{ ...S.tag, marginTop: 12 }}>
@@ -7081,7 +7081,7 @@ export default function AdminPage() {
               <KpiCard label="대상 고객사" value={r ? String(r.totals.accounts) : MEASURING} empty={!r} note={r ? `${monthLabel} 기준 계약 중` : '리포트를 불러오는 중'} />
               <KpiCard label="산출 완료" value={r ? String(r.totals.billable) : MEASURING} empty={!r} note="월 이용료·수수료율이 모두 있는 건" />
               <KpiCard label="미산출" value={r ? String(r.totals.incomplete) : MEASURING} empty={!r} note={r && r.totals.incomplete > 0 ? '근거가 부족해 합계에서 뺐습니다' : '근거 부족 건 없음'} />
-              <KpiCard label="수수료 합계" value={feeTotal} empty={feeEmpty} note={r && r.totals.partial ? '확정 금액 아님 — 미산출 건 제외' : r && r.totals.billable > 0 ? `기준금액 ${won(r.totals.baseAmountKrw)}` : '산출된 건이 없습니다'} />
+              <KpiCard label="수수료 합계" value={feeTotal} empty={feeEmpty} note={r && r.totals.partial ? '확정 금액 아님, 미산출 건 제외' : r && r.totals.billable > 0 ? `기준금액 ${won(r.totals.baseAmountKrw)}` : '산출된 건이 없습니다'} />
             </div>
 
             {r && r.totals.partial && (
@@ -7256,7 +7256,7 @@ export default function AdminPage() {
                     <div className="ac-statvalue">
                       <ExternalLink href={tenantView.status.ctaUrl} label={tenantView.status.ctaUrl} />
                       <span className="ac-pill" style={{ marginLeft: 6, ...(tenantView.status.ctaFromEnv ? TONE.ok : TONE.warn) }}>
-                        {tenantView.status.ctaFromEnv ? '배포 설정 적용됨' : '기본값 — 배포 설정 미등록'}
+                        {tenantView.status.ctaFromEnv ? '배포 설정 적용됨' : '기본값, 배포 설정 미등록'}
                       </span>
                     </div>
                   </div>
@@ -7365,7 +7365,7 @@ export default function AdminPage() {
                       들고 있는 기록 사이가 비어 있을 수 있고, 그 구간은 「변경 없음」이 아니다. */}
                   {auditRange?.mergedFrom && (
                     <p style={{ ...S.tag, marginTop: 2 }}>
-                      {`${timeLabel(auditRange.mergedFrom)}~${timeLabel(auditRange.knownFrom)} 사이에는 올린 백업에 적혀 있던 기록만 있습니다 — 그 사이가 비어 있는 것은 「변경 없음」이 아니라 「기록 없음」입니다.`}
+                      {`${timeLabel(auditRange.mergedFrom)}~${timeLabel(auditRange.knownFrom)} 사이에는 올린 백업에 적혀 있던 기록만 있습니다. 그 사이가 비어 있는 것은 「변경 없음」이 아니라 「기록 없음」입니다.`}
                     </p>
                   )}
                 </div>
@@ -7545,7 +7545,7 @@ export default function AdminPage() {
                     )}
                     {monitor.enabled && monitor.reports && monitor.reports.failed === 0 && monitor.reports.sent === 0 && (
                       <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10, lineHeight: 1.6 }}>
-                        아직 전달된 리포트가 없습니다 — 오류가 나지 않았다는 뜻입니다.
+                        아직 전달된 리포트가 없습니다. 오류가 나지 않았다는 뜻입니다.
                       </p>
                     )}
                     {monitor.enabled && !monitor.reports && (
