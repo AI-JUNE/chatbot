@@ -2942,7 +2942,7 @@ test('변경 이력이 자기 보관 상태를 말한다 (DS 48-2)', opts, async
   assert.match(src, /const auditHealth = storage\?\.namespaces\.find\(\(n\) => n\.ns === 'audit'\)\?\.health \?\? null;/, '변경 이력 탭이 사유를 읽지 않는다');
   assert.match(src, /auditHealth !== 'ok' && auditHealth !== 'empty'/, '보관되는 상태에도 경고를 띄운다');
   assert.match(src, /STORAGE_HEALTH\[auditHealth\]\.hint/, '사유 문장을 베껴 적었다');
-  assert.ok(src.includes('이 기록은 지금 서버에 보관되지 않습니다 — 재시작하면 사라집니다.'), '보관되지 않는다는 사실을 말하지 않는다');
+  assert.ok(src.includes('이 기록은 지금 서버에 보관되지 않습니다. 재시작하면 사라집니다.'), '보관되지 않는다는 사실을 말하지 않는다');
 
   // ③ 그 값은 **탭을 열 때** 다시 읽는다 — 로그인할 때 한 번 받은 값으로는 계속 괜찮다고 말한다.
   assert.match(src, /if \(tab !== 'audit' \|\| !authInfo\?\.allowed\) return;\n\s*loadAudit\(true\);\n\s*loadStorage\(\);/, '보관 상태를 묵은 값으로 말한다');

@@ -4373,7 +4373,7 @@ export default function AdminPage() {
          */
         const label = rules.find((r) => r.intent === intent)?.label ?? '';
         if (data.current) setRules((prev) => prev.map((r) => (r.intent === intent ? (data.current as RuleView) : r)));
-        notify(`${label ? `「${label}」 — ` : ''}${data.message || data.error} 입력칸의 글은 그대로 있습니다.`, 'fail');
+        notify(`${label ? `「${label}」: ` : ''}${data.message || data.error} 입력칸의 글은 그대로 있습니다.`, 'fail');
       } else {
         failed('저장하지 못했습니다', data.message || data.error);
       }
@@ -4456,7 +4456,7 @@ export default function AdminPage() {
         notify(
           // 운영자가 적은 키워드·규칙 이름에 조사를 **손으로** 붙이지 않는다 (DS 61-3) —
           // 「「환불」는」·「「요금 안내」이」가 운영자가 저장할 때 보는 첫 문장이었다.
-          `규칙을 저장했지만 상담창에서는 쓰이지 않습니다 — 「${shadow.keyword}」${particle(shadow.keyword, '은', '는')}${shadow.kind === 'builtin' ? ' 기본 규칙' : ' 먼저 만든 규칙'} 「${shadow.label}」${particle(shadow.label, '이', '가')} 먼저 답합니다. 목록에서 다음에 할 일을 확인해 주세요.${savedWarn ? ` ${savedWarn}` : ''}`,
+          `규칙을 저장했지만 상담창에서는 쓰이지 않습니다. 「${shadow.keyword}」${particle(shadow.keyword, '은', '는')}${shadow.kind === 'builtin' ? ' 기본 규칙' : ' 먼저 만든 규칙'} 「${shadow.label}」${particle(shadow.label, '이', '가')} 먼저 답합니다. 목록에서 다음에 할 일을 확인해 주세요.${savedWarn ? ` ${savedWarn}` : ''}`,
           'fail',
         );
       } else {
@@ -5270,8 +5270,8 @@ export default function AdminPage() {
                 <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
                   {/* 기록이 밀려나 비어 있는 것을 「대화가 없었다」고 말하지 않는다 (DS 43-1). */}
                   {stats.conversation.daily?.some((d) => d.coverage === 'none')
-                    ? `${MEASURING} — 보관된 기록 안에는 대화가 없습니다. 그 앞의 날은 보관 한도에 밀려 기록이 남지 않았습니다(대화 0건이라는 뜻이 아닙니다).`
-                    : `${MEASURING} — 최근 7일 안에 기록된 대화가 없습니다. 위젯이나 「응답 테스트」에서 대화하면 여기에 쌓입니다.`}
+                    ? `${MEASURING}: 보관된 기록 안에는 대화가 없습니다. 그 앞의 날은 보관 한도에 밀려 기록이 남지 않았습니다(대화 0건이라는 뜻이 아닙니다).`
+                    : `${MEASURING}: 최근 7일 안에 기록된 대화가 없습니다. 위젯이나 「응답 테스트」에서 대화하면 여기에 쌓입니다.`}
                 </p>
               )}
             </section>
@@ -5877,13 +5877,13 @@ export default function AdminPage() {
                 )}
                 {impOverlap.otherTitles.length > 0 && (
                   <p className="ac-err">
-                    이 자리에는 다른 문서(「{impOverlap.otherTitles.join('」·「')}」)의 자료가 들어 있습니다 — 문서명이 달라도 띄어쓰기·문장부호를 뺀 이름이 같으면 같은 자리를 씁니다. 등록하면 그 자료를 덮어씁니다.
+                    이 자리에는 다른 문서(「{impOverlap.otherTitles.join('」·「')}」)의 자료가 들어 있습니다. 문서명이 달라도 띄어쓰기·문장부호를 뺀 이름이 같으면 같은 자리를 씁니다. 등록하면 그 자료를 덮어씁니다.
                   </p>
                 )}
                 {impOverlap.stale.length > 0 && (
                   <>
                     <p className="ac-err">
-                      지난 등록분 {impOverlap.stale.length}건은 이번 문서에 없습니다 — 등록해도 지워지지 않고 남아, 챗봇이 지난 판과 새 판을 함께 근거로 씁니다.
+                      지난 등록분 {impOverlap.stale.length}건은 이번 문서에 없습니다. 등록해도 지워지지 않고 남아, 챗봇이 지난 판과 새 판을 함께 근거로 씁니다.
                     </p>
                     <ul className="ac-rulehint" style={{ margin: '4px 0 8px 18px' }}>
                       {impOverlap.stale.slice(0, 5).map((s) => (
@@ -5908,7 +5908,7 @@ export default function AdminPage() {
             {impDropped.length > 0 && (
               <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
                 <p className="ac-err">
-                  검색어를 찾지 못해 <strong>{impDropped.length}조각</strong>은 등록되지 않습니다 — 그 대목을 물어 오면 챗봇은 기본 안내로 답합니다. 두 글자 이상인 낱말이 하나는 있어야 합니다(숫자·기호·한 글자만 있는 표가 여기 걸립니다).
+                  검색어를 찾지 못해 <strong>{impDropped.length}조각</strong>은 등록되지 않습니다. 그 대목을 물어 오면 챗봇은 기본 안내로 답합니다. 두 글자 이상인 낱말이 하나는 있어야 합니다(숫자·기호·한 글자만 있는 표가 여기 걸립니다).
                 </p>
                 <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
                   {impDropped.slice(0, 5).map((d) => (
@@ -6837,7 +6837,7 @@ export default function AdminPage() {
                 </section>
                 {missingRollups.length > 0 && (
                   <p role="note" style={{ ...S.card, fontSize: 13, padding: '12px 16px' }}>
-                    <b>찾을 수 없는 귀속</b>이 있습니다. 고객사가 가리키는 파트너가 지금 등록 목록에 없어 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다. 같은 식별자로 파트너를 다시 등록하거나, 고객사의 귀속을 옮겨 주세요 — 귀속을 옮기면 그 사유가 이력에 남습니다.
+                    <b>찾을 수 없는 귀속</b>이 있습니다. 고객사가 가리키는 파트너가 지금 등록 목록에 없어 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다. 같은 식별자로 파트너를 다시 등록하거나, 고객사의 귀속을 옮겨 주세요. 귀속을 옮기면 그 사유가 이력에 남습니다.
                   </p>
                 )}
                 <p style={S.tag}>
@@ -7441,7 +7441,7 @@ export default function AdminPage() {
                 말하지 않는다 — 문장 자체가 일어난 일과 할 일을 적는다. */}
             {auditWarn && (
               <p style={{ ...S.tag, marginTop: -6 }}>
-                이 기록은 지금 서버에 보관되지 않습니다 — 재시작하면 사라집니다. {auditWarn}
+                이 기록은 지금 서버에 보관되지 않습니다. 재시작하면 사라집니다. {auditWarn}
               </p>
             )}
 
