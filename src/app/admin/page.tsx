@@ -3172,8 +3172,8 @@ export default function AdminPage() {
         // 함께 적고, 빠진 것이 있으면 그 수를 말한다(목록은 아래에 남는다).
         flash(
           dropped.length
-            ? `미리보기 ${data.count}개 — ${data.chunks ?? data.count}조각 중 ${dropped.length}조각은 검색어가 없어 등록되지 않습니다. 아래에서 확인한 뒤 「등록」을 누르세요.`
-            : `미리보기 ${data.count}개 — 확인한 뒤 「등록」을 누르세요.`,
+            ? `미리보기 ${data.count}개, ${data.chunks ?? data.count}조각 중 ${dropped.length}조각은 검색어가 없어 등록되지 않습니다. 아래에서 확인한 뒤 「등록」을 누르세요.`
+            : `미리보기 ${data.count}개. 확인한 뒤 「등록」을 누르세요.`,
         );
       }
     } catch {
@@ -4057,7 +4057,7 @@ export default function AdminPage() {
     return askConfirm({
       title: '적던 내용을 버릴까요?',
       target: what,
-      body: '이 폼에 저장하지 않은 내용이 있습니다. 계속하면 적던 내용은 사라집니다 — 먼저 저장하려면 「취소」를 누르세요.',
+      body: '이 폼에 저장하지 않은 내용이 있습니다. 계속하면 적던 내용은 사라집니다. 먼저 저장하려면 「취소」를 누르세요.',
       confirmLabel: '버리고 계속',
     });
   }, [askConfirm]);
@@ -5594,7 +5594,7 @@ export default function AdminPage() {
                                       {gone
                                         ? '지금은 없는 자료입니다(지워졌습니다). 같은 질문이 또 오면 새로 등록해 주세요.'
                                         : lost
-                                          ? '백업에서 되살린 평가입니다. 근거를 들고 답한 평가이지만 어느 자료였는지는 남아 있지 않습니다 — 이 수만으로 고칠 자료를 고르지 마세요.'
+                                          ? '백업에서 되살린 평가입니다. 근거를 들고 답한 평가이지만 어느 자료였는지는 남아 있지 않습니다. 이 수만으로 고칠 자료를 고르지 마세요.'
                                           : '등록된 자료 없이 답한 답변입니다. 위의 「미응답 질문」부터 채워 주세요.'}
                                     </span>
                                   </span>
@@ -6130,7 +6130,7 @@ export default function AdminPage() {
                       {/* 저장은 됐지만 **쓰이지 않는** 규칙 — 그 사실과 다음에 할 일을 함께 적는다(DS 44-3). */}
                       {r.shadowedBy && (
                         <p className="ac-err" style={{ margin: '0 0 6px' }}>
-                          「{r.shadowedBy.keyword}」{particle(r.shadowedBy.keyword, '은', '는')}{r.shadowedBy.kind === 'builtin' ? ' 기본 규칙' : ' 먼저 만든 규칙'} 「{r.shadowedBy.label}」{particle(r.shadowedBy.label, '이', '가')} 먼저 답합니다 — 이 규칙은 상담창에서 쓰이지 않습니다.{' '}
+                          「{r.shadowedBy.keyword}」{particle(r.shadowedBy.keyword, '은', '는')}{r.shadowedBy.kind === 'builtin' ? ' 기본 규칙' : ' 먼저 만든 규칙'} 「{r.shadowedBy.label}」{particle(r.shadowedBy.label, '이', '가')} 먼저 답합니다. 이 규칙은 상담창에서 쓰이지 않습니다.{' '}
                           {r.shadowedBy.kind === 'builtin' ? (
                             <button type="button" className="ac-linkbtn" onClick={() => goToBuiltinRule(r.shadowedBy!.intent)}>
                               「{r.shadowedBy.label}」 기본 규칙 열기
@@ -6489,7 +6489,7 @@ export default function AdminPage() {
                 <p className="ac-rulehint" style={{ margin: '0 16px 12px' }}>
                   대기·상담 중 요청은 모두 들어 있고, 완료·취소는 최신 것부터 채웁니다.
                   {ticketLimit >= TICKET_PAGE_MAX
-                    ? ` 한 번에 불러오는 상한(${comma(TICKET_PAGE_MAX)}건)에 닿았습니다 — 그보다 오래된 완료·취소 요청은 이 화면에서 볼 수 없습니다.`
+                    ? ` 한 번에 불러오는 상한(${comma(TICKET_PAGE_MAX)}건)에 닿았습니다. 그보다 오래된 완료와 취소 요청은 이 화면에서 볼 수 없습니다.`
                     : ' 더 오래된 완료·취소 요청은 「더 불러오기」를 눌러 주세요.'}
                 </p>
               )}

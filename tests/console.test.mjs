@@ -2345,7 +2345,7 @@ test('가려져 쓰이지 않는 규칙을 화면이 말하고 다음에 할 일
   const t = src.slice(src.indexOf("{tab === 'rules' &&"), src.indexOf("{tab === 'esc' &&"));
   assert.ok(t.includes('가려짐'), '가려진 규칙에 표시가 없다');
   // 조사는 규칙 이름의 받침에 맞춰 붙는다(DS 61-3) — 문장의 나머지는 종전 그대로다.
-  assert.ok(t.includes(" 먼저 답합니다 — 이 규칙은 상담창에서 쓰이지 않습니다"), '쓰이지 않는다는 사실을 말하지 않는다');
+  assert.ok(t.includes(" 먼저 답합니다. 이 규칙은 상담창에서 쓰이지 않습니다"), '쓰이지 않는다는 사실을 말하지 않는다');
   assert.ok(t.includes('기본 규칙 열기'), '먼저 답하는 기본 규칙으로 데려가지 않는다');
   assert.ok(t.includes('그 규칙의 표현을 좁히거나'), '먼저 만든 내 규칙일 때 할 일을 말하지 않는다');
   assert.match(src, /const goToBuiltinRule = \(intent: string\) => \{\n\s*setRuleQuery\(''\);/, '검색에 가려진 규칙으로 데려가다 길을 잃는다');
