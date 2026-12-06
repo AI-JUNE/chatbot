@@ -2381,7 +2381,7 @@ function clip(v: string, n = 64): string {
   return ellipsize(v.replace(/\s+/g, ' ').trim(), n);
 }
 
-function GlobalSearch({ search, onFirstOpen }: { search: (term: string, raw: string) => SearchResult; onFirstOpen?: () => void }) {
+function GlobalSearch({ search, onFirstOpen, onHelpKey }: { search: (term: string, raw: string) => SearchResult; onFirstOpen?: () => void; onHelpKey?: (close: boolean) => void }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -2400,6 +2400,13 @@ function GlobalSearch({ search, onFirstOpen }: { search: (term: string, raw: str
       const target = e.target as HTMLElement | null;
       const editing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable);
       const isSlash = e.key === '/' && !editing && !e.ctrlKey && !e.metaKey && !e.altKey;
+      // 단축키 안내(DS 6단계): Shift+/ 가 「?」 키다. Esc 는 안내만 닫고 다른 일은 하지 않는다.
+      if (e.code === 'Slash' && e.shiftKey && !editing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        onHelpKey?.(false);
+        return;
+      }
+      if (e.key === 'Escape') onHelpKey?.(true);
       if (isK || isSlash) {
         e.preventDefault();
         inputRef.current?.focus();
@@ -2408,6 +2415,7 @@ function GlobalSearch({ search, onFirstOpen }: { search: (term: string, raw: str
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const term = searchNorm(q);
@@ -2970,6 +2978,8 @@ export default function AdminPage() {
   // 배율은 CSS 한 곳(globals.css 의 body[data-view-scale="big"])에만 있다 — 여기서는 켜짐/꺼짐만 말한다.
   // 서버 렌더에는 넣지 않는다(저장된 설정을 서버는 모른다 — 넣으면 하이드레이션이 어긋난다).
   const [bigText, setBigText] = useState(false);
+  // 단축키 안내(DS 6단계): "?" 키 또는 상단 「단축키」 단추로 열고 Esc 로 닫는다.
+  const [keysOpen, setKeysOpen] = useState(false);
   useEffect(() => { setBigText(readBigText()); }, []);
   useEffect(() => {
     const body = typeof document === 'undefined' ? null : document.body;
@@ -5089,6 +5099,7 @@ export default function AdminPage() {
           </nav>
           <GlobalSearch
             search={searchAll}
+            onHelpKey={(close) => setKeysOpen((v) => (close ? false : !v))}
             // 고객사·파트너는 탭을 열기 전엔 비어 있으므로, 검색을 처음 열 때 한 번 채운다
             onFirstOpen={() => { if (!partnerLoaded && !partnerBusy) loadPartners(''); }}
           />
@@ -5104,6 +5115,15 @@ export default function AdminPage() {
             >
               <span aria-hidden="true" style={{ fontSize: 15, fontWeight: 800, lineHeight: 1 }}>가</span>
               큰 글씨
+            </button>
+            <button
+              type="button"
+              className="ac-viewbtn"
+              aria-expanded={keysOpen}
+              aria-controls="ac-keys"
+              onClick={() => setKeysOpen((v) => !v)}
+            >
+              단축키
             </button>
             {authInfo && (
               <span
@@ -5133,6 +5153,20 @@ export default function AdminPage() {
             )}
           </div>
         </header>
+        {keysOpen && (
+          <section
+            id="ac-keys"
+            aria-label="단축키"
+            style={{ margin: '12px 24px 0', padding: '12px 16px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', fontSize: 13, lineHeight: 1.7 }}
+          >
+            <strong>단축키</strong>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+              <li>/ 또는 Ctrl+K: 전체 검색 열기</li>
+              <li>?: 이 안내 열기와 닫기</li>
+              <li>Esc: 안내, 서랍, 대화상자 닫기</li>
+            </ul>
+          </section>
+        )}
         {offline && (
           <div className="ac-offline" role="status" aria-live="assertive">
             <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 2l20 20" /><path d="M8.5 16.4a5 5 0 0 1 7 0" /><path d="M5 12.9a10 10 0 0 1 4.2-2.5" /><path d="M12 8a14 14 0 0 1 10 4.1" /><circle cx="12" cy="20" r=".8" /></svg>
