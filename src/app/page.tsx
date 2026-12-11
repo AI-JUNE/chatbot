@@ -61,34 +61,34 @@ function Icon({ name, size = 16 }: { name: IconKey; size?: number }) {
 const TRUST = [
   {
     icon: 'cite' as IconKey,
-    title: '답변마다 근거를 붙입니다',
-    body: '등록한 안내 자료의 어느 항목에서 나온 답인지 문장 그대로 함께 보여 줍니다. 고객이 답의 출처를 직접 확인할 수 있습니다.',
+    title: '답변 근거 표시',
+    body: '답변마다 출처가 된 안내 자료 항목과 원문 문장을 함께 표시합니다. 고객은 답변의 출처를 화면에서 바로 확인합니다.',
   },
   {
     icon: 'guard' as IconKey,
-    title: '모르면 지어내지 않습니다',
-    body: '등록된 자료에 없는 질문에는 추측 대신 “확인이 필요합니다”라고 답하고 담당자 연결로 넘깁니다.',
+    title: '등록 범위 밖 질문 처리',
+    body: '등록된 자료에 근거가 없는 질문에는 추측성 답변 대신 확인이 필요하다고 안내하고 담당자 연결로 전환합니다.',
   },
   {
     icon: 'handoff' as IconKey,
-    title: '필요할 때 사람에게 넘깁니다',
-    body: '전환 요청, 불만, 긴급 문의는 지금까지의 대화 요약과 함께 상담사에게 접수됩니다. 고객이 같은 말을 두 번 하지 않습니다.',
+    title: '상담사 이관',
+    body: '상담사 연결 요청, 불만, 긴급 문의는 이전 대화 요약과 함께 상담사에게 이관합니다. 고객이 같은 내용을 다시 설명하지 않아도 됩니다.',
   },
 ] as const;
 
 const SCENES = [
-  { src: '/img/landing/night-office.webp', alt: '야간 사무실에서 문의 화면을 확인하는 모습', title: '야간과 주말 문의', body: '상담사이 없는 시간에 들어온 문의를 먼저 받아 접수하고, 연결이 필요한 건은 다음 근무 시간에 넘깁니다.' },
-  { src: '/img/landing/ops-team.webp', alt: '운영팀이 함께 상담 현황을 보는 모습', title: '운영팀의 자료 관리', body: '자주 묻는 질문과 안내문을 운영팀이 직접 고치고, 고친 내용은 다음 답변부터 바뀝니다.' },
-  { src: '/img/landing/hero-agent.webp', alt: '헤드셋을 쓰고 고객을 응대하는 상담사', title: '상담사 전환', body: '상담사에게 넘길 때 대화 요약과 접수번호를 함께 전달해 고객이 같은 말을 되풀이하지 않습니다.' },
+  { src: '/img/landing/night-office.webp', alt: '야간 사무실에서 문의 화면을 확인하는 모습', title: '야간과 주말 문의', body: '상담사가 없는 시간대의 문의를 1차 응대하고 접수합니다. 상담 연결이 필요한 건은 다음 근무 시간에 이관합니다.' },
+  { src: '/img/landing/ops-team.webp', alt: '운영팀이 함께 상담 현황을 보는 모습', title: '지식 관리', body: '운영 담당자가 FAQ와 안내문을 관리 콘솔에서 직접 수정하며, 수정 내용은 다음 응답부터 반영됩니다.' },
+  { src: '/img/landing/hero-agent.webp', alt: '헤드셋을 쓰고 고객을 응대하는 상담사', title: '상담사 연결', body: '상담사에게 연결할 때 대화 요약과 접수번호를 함께 전달합니다.' },
 ] as const;
 
 const FEATURES = [
-  { icon: 'library' as IconKey, title: '자료 등록만으로 시작', body: '쓰던 FAQ와 안내문을 그대로 올리면 바로 답합니다. 시나리오를 항목별로 따로 만들 필요가 없습니다.' },
-  { icon: 'checklist' as IconKey, title: '정해진 안내는 항상 같게', body: '영업시간, 환불처럼 답이 정해진 문의는 규칙으로 고정해 매번 같은 문장으로 답합니다.' },
-  { icon: 'form' as IconKey, title: '접수도 대화로', body: '예약, 장애 신고처럼 받을 항목이 많은 문의는 몇 단계인지 알려 주며 차례로 묻습니다.' },
-  { icon: 'swap' as IconKey, title: '전환하면 순번까지', body: '상담사으로 넘길 때 접수번호와 접수 순번을 알려 줍니다. 없는 예상 대기시간은 만들지 않습니다.' },
-  { icon: 'rating' as IconKey, title: '평가가 곧 보완 목록', body: '고객이 남긴 「도움됐어요 / 아쉬워요」가 어떤 자료를 손봐야 하는지 알려 줍니다.' },
-  { icon: 'lock' as IconKey, title: '연락처는 가려서 기록합니다', body: '연락처와 대화 내용은 로그와 오류 기록에서 가려집니다. 관리 기능은 권한을 확인한 뒤 열립니다.' },
+  { icon: 'library' as IconKey, title: '지식 등록', body: '기존 FAQ와 안내문을 등록하면 해당 자료를 근거로 응답합니다. 문항별 시나리오를 따로 설계하지 않습니다.' },
+  { icon: 'checklist' as IconKey, title: '고정 응답 규칙', body: '영업시간, 환불 기준처럼 답이 정해진 문의는 규칙으로 고정해 동일한 문구로 응답합니다.' },
+  { icon: 'form' as IconKey, title: '대화형 접수', body: '예약, 장애 신고처럼 입력 항목이 많은 문의는 진행 단계를 표시하며 항목을 순서대로 받습니다.' },
+  { icon: 'swap' as IconKey, title: '이관 접수와 대기 순번', body: '상담사 이관 시 접수번호와 대기 순번을 안내합니다. 산출 근거가 없는 예상 대기시간은 표시하지 않습니다.' },
+  { icon: 'rating' as IconKey, title: '응답 평가', body: '고객이 남긴 「도움됐어요」, 「아쉬워요」 평가를 집계해 보완이 필요한 자료를 표시합니다.' },
+  { icon: 'lock' as IconKey, title: '개인정보 마스킹', body: '연락처와 대화 내용은 로그와 오류 기록에서 마스킹합니다. 관리 기능은 권한 확인 후에 열립니다.' },
 ] as const;
 
 /* `tone` 은 콘솔 상태 배지(`.ac-badge[data-tone]`)와 **같은 짝**이다 — 기준 원본 랜딩도
@@ -96,15 +96,15 @@ const FEATURES = [
  * 종전에는 세 상태가 전부 같은 브랜드 틴트 하나여서, **지금 쓸 수 있는 채널과 아직 못 쓰는
  * 채널이 화면에서 구분되지 않았다**. 뜻은 글자가 말하고(색을 못 보는 사람에게도 같다) 색은 거든다. */
 const CHANNELS = [
-  { icon: 'chat' as IconKey, title: '웹 채팅', body: '홈페이지 오른쪽 아래에 상담창이 뜹니다. 모바일에서는 전체 화면으로 열립니다.', state: '운영 중', tone: 'on' },
-  { icon: 'kakao' as IconKey, title: '카카오톡 채널', body: '웹 채팅과 같은 자료, 같은 규칙으로 카카오톡 문의에 응답합니다.', state: '연동 준비 중. 채널 승인 후 사용', tone: 'wait' },
-  { icon: 'call' as IconKey, title: '콜봇 연계', body: 'AICC 콜봇과 같은 자료, 같은 상담사 전환 규칙을 함께 씁니다.', state: '연계 설계 완료', tone: 'plan' },
+  { icon: 'chat' as IconKey, title: '웹 채팅', body: '홈페이지 오른쪽 아래에 상담창을 표시하며, 모바일에서는 전체 화면으로 열립니다.', state: '운영 중', tone: 'on' },
+  { icon: 'kakao' as IconKey, title: '카카오톡 채널', body: '웹 채팅과 동일한 자료와 응답 규칙으로 카카오톡 문의에 응답합니다.', state: '연동 준비 중. 채널 승인 후 사용', tone: 'wait' },
+  { icon: 'call' as IconKey, title: '콜봇 연계', body: 'AICC 콜봇과 지식 자료, 상담사 이관 규칙을 공유합니다.', state: '연계 설계 완료', tone: 'plan' },
 ] as const;
 
 const STEPS = [
-  { n: '1', title: '안내 자료 등록', body: '기존 FAQ와 안내문을 관리 콘솔에 붙여 넣습니다. 항목마다 근거 라벨이 자동으로 붙습니다.' },
-  { n: '2', title: '규칙과 전환 기준 확인', body: '고정 안내와 상담사 전환 조건을 확인합니다. 응답 테스트에서 실제 답을 미리 봅니다.' },
-  { n: '3', title: '설치 후 오픈', body: '관리 콘솔에서 발급되는 설치 코드를 사이트에 넣으면 오픈됩니다. 별도 개발 작업은 필요하지 않습니다.' },
+  { n: '1', title: '안내 자료 등록', body: '기존 FAQ와 안내문을 관리 콘솔에 등록합니다. 항목마다 근거 라벨이 자동으로 부여됩니다.' },
+  { n: '2', title: '응답 규칙과 이관 기준 설정', body: '고정 응답과 상담사 이관 조건을 설정하고, 응답 테스트로 실제 답변을 사전 검증합니다.' },
+  { n: '3', title: '설치 및 오픈', body: '관리 콘솔에서 발급한 설치 코드를 홈페이지에 삽입하면 서비스가 시작됩니다. 별도 개발 작업은 필요하지 않습니다.' },
 ] as const;
 
 const CONSOLE_KPI = [
@@ -117,27 +117,27 @@ const CONSOLE_KPI = [
 const FAQ = [
   {
     q: '학습(파인튜닝)이 필요한가요?',
-    a: '필요하지 않습니다. 등록한 안내 자료에서 답을 찾아 근거와 함께 보여 주는 방식이라, 자료를 고치면 답도 바로 바뀝니다.',
+    a: '필요하지 않습니다. 등록한 안내 자료에서 답을 검색해 근거와 함께 제시하는 방식으로, 자료를 수정하면 응답에 바로 반영됩니다.',
   },
   {
-    q: '엉뚱한 답을 하면 어떻게 하나요?',
-    a: '답변마다 근거가 표시되므로 어떤 자료에서 나온 답인지 바로 확인할 수 있습니다. 고객이 남긴 「아쉬워요」 평가는 관리 콘솔에서 어떤 자료를 고쳐야 하는지 알려 줍니다.',
+    q: '잘못된 답변은 어떻게 확인하나요?',
+    a: '답변마다 근거 자료가 표시되어 출처를 바로 확인할 수 있습니다. 고객의 「아쉬워요」 평가는 관리 콘솔에서 보완 대상 자료로 집계됩니다.',
   },
   {
     q: '상담사 연결은 어떻게 되나요?',
-    a: '고객이 요청하거나 불만이나 긴급 문의로 판단되면 접수번호를 발급하고 대화 요약을 함께 넘깁니다. 실제 상담사 알림 연동은 고객사 환경에 맞춰 연결합니다.',
+    a: '고객이 요청하거나 불만, 긴급 문의로 분류되면 접수번호를 발급하고 대화 요약과 함께 이관합니다. 상담사 알림 연동은 고객사 환경에 맞춰 구성합니다.',
   },
   {
     q: '개인정보는 어떻게 다루나요?',
-    a: '연락처는 접수에 필요한 경우에만 받고, 로그와 오류 기록에서는 가려집니다. 대화 본문의 영구 저장은 고객사 승인 후에만 켭니다.',
+    a: '연락처는 접수에 필요한 경우에만 수집하며, 로그와 오류 기록에서는 마스킹합니다. 대화 본문의 영구 저장은 고객사 승인 후에만 활성화합니다.',
   },
   {
     q: '카카오톡에서도 같은 답을 하나요?',
-    a: '같은 자료와 같은 규칙을 씁니다. 채널이 달라도 답과 전환 기준이 달라지지 않습니다.',
+    a: '동일한 자료와 응답 규칙을 사용합니다. 채널에 따라 답변 내용과 이관 기준이 달라지지 않습니다.',
   },
   {
-    q: '효과는 얼마나 되나요?',
-    a: '도입 전 실측 없이 수치를 말씀드리지 않습니다. 운영 콘솔이 봇 처리율과 상담사 전환율을 집계하므로, 시범 운영 기간의 실제 데이터로 판단하시길 권합니다.',
+    q: '도입 효과는 어떻게 확인하나요?',
+    a: '실측 전에는 효과 수치를 제시하지 않습니다. 운영 콘솔이 봇 처리율과 상담사 전환율을 집계하며, 시범 운영 기간의 실제 데이터로 효과를 판단합니다.',
   },
 ] as const;
 
@@ -195,20 +195,20 @@ export default function Home() {
               등록한 자료를 <span style={{ color: 'var(--brand)' }}>근거로</span> 답하는<br />상담 챗봇
             </h1>
             <p className="lp-lead">
-              FAQ와 안내문을 등록해 두면 챗봇이 1차 응대를 맡고, 답변마다 어느 자료에서 나왔는지 함께 보여 줍니다.
-              확인이 필요한 문의는 대화 요약과 함께 상담사에게 넘깁니다.
+              FAQ와 안내문을 등록하면 챗봇이 1차 응대를 수행하고, 답변마다 근거 자료를 함께 표시합니다.
+              확인이 필요한 문의는 대화 요약과 함께 상담사에게 이관합니다.
             </p>
             <div className="lp-cta">
               {/* 적힌 대로 **상담창을 연다**(DS 12-3). `href` 는 그대로 둬 스크립트가 죽어도 체험 섹션으로는 간다. */}
               <a href="#demo" data-gowon-open className="lp-btn lp-btn-main lp-btn-lg">
-                상담창 열어보기
+                데모 체험
               </a>
               <a href="#contact" className="lp-btn lp-btn-lg">
                 도입 상담 요청
               </a>
             </div>
             <p className="lp-note">
-              설치 코드를 홈페이지에 붙이면 됩니다. 별도 개발 작업은 필요하지 않습니다.
+              홈페이지에 설치 코드를 삽입하는 방식으로, 별도 개발 작업이 필요하지 않습니다.
             </p>
           </div>
 
@@ -251,8 +251,8 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="trust" className="lp-sech">
             <span className="lp-kicker">동작 방식</span>
-            <h2 id="trust-h">등록한 자료에 있는 내용만 안내합니다</h2>
-            <p>챗봇은 답하기 전에 등록된 자료에서 해당 항목을 먼저 찾습니다. 찾지 못한 문의는 임의로 답하지 않고 담당자에게 넘깁니다.</p>
+            <h2 id="trust-h">자료 기반 응답</h2>
+            <p>챗봇은 등록된 자료에서 해당 항목을 검색한 뒤 응답합니다. 근거를 찾지 못한 문의는 임의로 답하지 않고 담당자에게 이관합니다.</p>
           </div>
           <div className="lp-grid">
             {TRUST.map((t) => (
@@ -272,8 +272,8 @@ export default function Home() {
       <section className="lp-sec" aria-labelledby="scenes-h">
         <div className="lp-wrap">
           <div id="scenes" className="lp-sech">
-            <span className="lp-kicker">활용 장면</span>
-            <h2 id="scenes-h">문의가 몰리는 시간에 먼저 받습니다</h2>
+            <span className="lp-kicker">적용 업무</span>
+            <h2 id="scenes-h">고객센터 1차 응대와 문의 접수</h2>
           </div>
           <div className="lp-grid">
             {SCENES.map((s) => (
@@ -294,7 +294,7 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="features" className="lp-sech">
             <span className="lp-kicker">기능</span>
-            <h2 id="features-h">상담 운영에서 실제로 쓰는 것만</h2>
+            <h2 id="features-h">주요 기능</h2>
           </div>
           <div className="lp-grid">
             {FEATURES.map((f) => (
@@ -317,7 +317,7 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="channels" className="lp-sech">
             <span className="lp-kicker">채널</span>
-            <h2 id="channels-h">고객이 있는 곳에서 같은 답을</h2>
+            <h2 id="channels-h">지원 채널</h2>
           </div>
           <div className="lp-grid">
             {CHANNELS.map((c) => (
@@ -339,7 +339,7 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="steps" className="lp-sech">
             <span className="lp-kicker">도입</span>
-            <h2 id="steps-h">오픈까지 세 단계</h2>
+            <h2 id="steps-h">도입 절차</h2>
           </div>
           <div className="lp-grid">
             {STEPS.map((s) => (
@@ -358,8 +358,8 @@ export default function Home() {
         <div className="lp-wrap">
           <div className="lp-sech">
             <span className="lp-kicker">운영</span>
-            <h2 id="metrics-h">무엇이 자동으로 끝났는지 확인합니다</h2>
-            <p>운영 콘솔이 대화량, 봇 처리율, 상담사 전환율을 집계합니다. 아직 측정되지 않은 값은 「측정 중」으로 표시합니다.</p>
+            <h2 id="metrics-h">운영 지표</h2>
+            <p>운영 콘솔에서 대화량, 봇 처리율, 상담사 전환율을 집계합니다. 측정 전인 지표는 「측정 중」으로 표시합니다.</p>
           </div>
           <div className="lp-panel" style={{ padding: 20 }}>
             <div className="lp-kpi">
@@ -371,7 +371,7 @@ export default function Home() {
               ))}
             </div>
             <p className="lp-note">
-              운영을 시작하면 이 자리에 실제 집계값이 들어갑니다.
+              운영을 시작하면 실제 집계값이 표시됩니다.
             </p>
           </div>
         </div>
@@ -382,9 +382,9 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="demo" className="lp-panel lp-demo" style={{ padding: '30px 26px' }}>
             <div className="lp-sech" data-size="sm">
-              <span className="lp-kicker">체험</span>
-              <h2 id="demo-h">체험 대화</h2>
-              <p>이 페이지에 떠 있는 상담창은 실제 제품 화면입니다. 답변에 붙는 근거 표시와 상담사 전환까지 직접 확인하실 수 있습니다.</p>
+              <span className="lp-kicker">데모</span>
+              <h2 id="demo-h">상담창 데모</h2>
+              <p>이 페이지의 상담창은 실제 제품 화면입니다. 답변 근거 표시와 상담사 연결 절차를 확인할 수 있습니다.</p>
             </div>
             {/* 「오른쪽 아래를 보세요」는 화면을 보는 사람에게만 닿는 안내였다(WCAG 1.3.3) — 누를 수 있는
               * 단추로 바꿔 위치를 몰라도 시작할 수 있게 한다. 누르면 상담창이 열리고 입력창으로 초점이 간다. */}
@@ -400,7 +400,7 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="faq" className="lp-sech">
             <span className="lp-kicker">자주 묻는 질문</span>
-            <h2 id="faq-h">도입 전에 많이 받는 질문</h2>
+            <h2 id="faq-h">도입 관련 문의</h2>
           </div>
           <div className="lp-faqlist">
             {FAQ.map((f) => (
@@ -419,14 +419,14 @@ export default function Home() {
       <section className="lp-sec" data-face="brand" aria-labelledby="contact-h">
         <div className="lp-wrap">
           <div id="contact" className="lp-sech">
-            <h2 id="contact-h">보유하신 FAQ로 먼저 확인하실 수 있습니다</h2>
-            <p>운영 중인 안내 자료를 그대로 등록해 실제 문의에 대한 답변을 확인할 수 있습니다. 시범 운영 기간의 집계값으로 도입 여부를 판단할 수 있습니다.</p>
+            <h2 id="contact-h">도입 문의</h2>
+            <p>운영 중인 안내 자료를 등록해 실제 문의 기준으로 응답 품질을 검증합니다. 도입 여부는 시범 운영 기간의 집계값으로 판단합니다.</p>
           </div>
           {/* 주소·제목은 `lib/site` 한 곳에서 온다 — 푸터도 같은 값을 본다(사본이 없으면 갈라지지 않는다). */}
           <a href={CONTACT_MAILTO} className="lp-btn lp-btn-lg lp-btn-ondark">
             도입 문의 보내기
           </a>
-          <p className="lp-note">체험 화면입니다. 도입 후에는 고객사 안내 자료와 담당 창구로 연결됩니다.</p>
+          <p className="lp-note">현재 화면은 데모입니다. 도입 후에는 고객사 안내 자료와 상담 창구로 연결됩니다.</p>
         </div>
       </section>
       </main>

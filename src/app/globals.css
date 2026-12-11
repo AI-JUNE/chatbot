@@ -492,7 +492,7 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .lp-footbrand{display:inline-flex;align-items:center;gap:9px;min-height:44px;
   font-weight:700;font-size:16px;letter-spacing:-.02em;color:var(--ink)}
 .lp-footabout{margin-top:4px;max-width:34em}
-.lp-footmail{color:var(--brand-600);font-weight:600;word-break:break-all}
+.lp-footmail{color:var(--brand-600);font-weight:600;overflow-wrap:anywhere}
 /* 묶음 제목 — 기준 원본 `.foot h4{font-size:14px;color:var(--ink)}`. 제목 요소가 아니라 문단이다:
  * 랜딩의 제목 단계(h1 하나 + 섹션 h2 여덟)에 푸터 묶음 셋을 끼워 넣지 않는다. 대신 이 글이
  * 묶음(nav)의 **접근 이름**이 된다(`aria-labelledby` — 이름을 따로 적으면 같은 말이 두 번 읽힌다). */

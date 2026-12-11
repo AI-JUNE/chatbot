@@ -509,7 +509,7 @@ test('호스트 화면의 「상담창 열기」가 실제로 상담창을 연�
   assert.equal(/preventDefault/.test(body), false, '기본 이동을 막으면 스크립트가 죽었을 때 갈 곳이 없다');
 
   // 랜딩: 히어로 CTA 는 링크를 유지한 채(스크립트 없이도 섹션으로 간다) 상담창을 연다.
-  const hero = land.slice(land.indexOf('상담창 열어보기') - 400, land.indexOf('상담창 열어보기'));
+  const hero = land.slice(land.indexOf('데모 체험') - 400, land.indexOf('데모 체험'));
   assert.match(hero, /<a href="#demo" data-gowon-open/, '히어로 CTA 가 적힌 대로 동작한다');
 
   // 체험 섹션: 「오른쪽 아래」 같은 위치 안내만으로 시작하게 두지 않는다(WCAG 1.3.3).
