@@ -8,6 +8,7 @@
 //   - message : error와 동일(신규 소비자용 명시적 필드)
 import { NextRequest, NextResponse } from 'next/server';
 import { safeEqual } from '@/lib/webhookAuth';
+import { adminAccess, adminAuthRequired } from '@/lib/adminGate';
 import { resolvePrincipal, canWrite, type Principal } from '@/lib/rbac';
 import { requiredMessage, tooLongMessage, notTextMessage } from '@/lib/refusal';
 import { cleanText } from '@/lib/text';
@@ -196,10 +197,14 @@ export function intQuery(req: NextRequest, name: string, def: number, min: numbe
 
 /**
  * ADMIN_AUTH_REQUIRED=true 이면 ADMIN_TOKEN이 반드시 설정되어야 하고 모든 관리 API에 토큰을 요구한다.
- * 기본값 false(플래그 OFF) — 현재 동작(토큰 미설정 시 개방)을 그대로 유지한다.
- * [승인 필요] 운영에서 ADMIN_AUTH_REQUIRED=true 전환(관리 콘솔 로그인 UX 확정 후).
+ * 운영 서버(NODE_ENV=production + CHAT_DATA_DIR 지정)도 같은 규칙을 따른다(`lib/adminGate`).
+ * 그 밖의 경우(체험 사이트·개발)는 종전 동작(토큰 미설정 시 개방)을 그대로 유지한다.
+ *
+ * 값은 요청 때마다 읽는다 — 모듈을 읽는 순간(빌드 시점일 수 있다)의 환경으로 굳히지 않는다.
  */
-export const ADMIN_AUTH_REQUIRED = process.env.ADMIN_AUTH_REQUIRED === 'true';
+export function isAdminAuthRequired(): boolean {
+  return adminAuthRequired(process.env);
+}
 
 function presentedToken(req: NextRequest, allowQueryToken: boolean): string | null {
   return req.headers.get('x-admin-token') || (allowQueryToken ? req.nextUrl.searchParams.get('token') : null);
@@ -219,17 +224,14 @@ export function isAdminAuthed(req: NextRequest, allowQueryToken = false): boolea
  */
 export function requireAdmin(req: NextRequest, opts?: { allowQueryToken?: boolean }): NextResponse | null {
   const allowQueryToken = opts?.allowQueryToken === true;
-  const token = process.env.ADMIN_TOKEN;
-  if (!token) {
-    if (!ADMIN_AUTH_REQUIRED) return null;
+  // 토큰 비교는 상수 시간으로 한다(문자 단위 비교는 타이밍으로 값이 새어 나갈 수 있다).
+  const access = adminAccess(presentedToken(req, allowQueryToken), process.env);
+  if (access === 'open' || access === 'authed') return null;
+  if (access === 'unconfigured') {
     // 어느 환경변수가 비었는지는 화면이 아니라 RUNBOOK·서버 로그가 말한다(DS 29-3).
     return fail('unauthorized', '관리자 인증 설정이 끝나지 않았습니다. 서버 설정을 확인해 주세요.');
   }
-  // 토큰 비교는 상수 시간으로 한다(문자 단위 비교는 타이밍으로 값이 새어 나갈 수 있다).
-  if (!safeEqual(presentedToken(req, allowQueryToken) ?? '', token)) {
-    return fail('unauthorized', '관리 토큰이 필요합니다. 다시 로그인해 주세요.');
-  }
-  return null;
+  return fail('unauthorized', '관리 토큰이 필요합니다. 다시 로그인해 주세요.');
 }
 
 
@@ -244,7 +246,7 @@ export type PrincipalResult = { ok: true; principal: Principal } | { ok: false; 
  */
 export function requirePrincipal(req: NextRequest, opts?: { allowQueryToken?: boolean }): PrincipalResult {
   const presented = presentedToken(req, opts?.allowQueryToken === true);
-  const principal = resolvePrincipal(presented, { adminAuthRequired: ADMIN_AUTH_REQUIRED });
+  const principal = resolvePrincipal(presented, { adminAuthRequired: isAdminAuthRequired() });
   if (!principal) {
     return { ok: false, res: fail('unauthorized', '관리 토큰이 필요합니다. 다시 로그인해 주세요.') };
   }

@@ -13,7 +13,7 @@
 // 관리 콘솔의 저장소 상태 패널이 읽는 자리이고, 「문이 잠겼는가」와는 다른 종류의 값이다.
 import { NextRequest } from 'next/server';
 import { KAKAO_LIVE } from '@/lib/kakao';
-import { ok, isAdminAuthed, ADMIN_AUTH_REQUIRED } from '@/lib/http';
+import { ok, isAdminAuthed, isAdminAuthRequired } from '@/lib/http';
 import { MONITORING_ENABLED, monitoringState } from '@/lib/monitoring';
 import { storageStatus } from '@/lib/storage';
 import { rbacStatus } from '@/lib/rbac';
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
               lastStatus: reports.lastStatus,
               lastFailure: reports.lastFailure,
             },
-            adminAuthRequired: ADMIN_AUTH_REQUIRED, // [승인 필요] 전까지 false
+            adminAuthRequired: isAdminAuthRequired(), // [승인 필요] 전까지 false
             adminTokenConfigured: Boolean(process.env.ADMIN_TOKEN), // 값은 노출하지 않음
             // 파트너 담당자 로그인(partner_admin). [승인 필요] 전까지 false이며,
             // 등록된 자격 "개수"만 노출한다(토큰 값·파트너 id는 노출하지 않음).

@@ -2,7 +2,7 @@
 // 항상 200 + 상태 플래그로 응답한다(콘솔이 오류 분기 없이 상태를 그리기 위함).
 // 민감정보 없음: 토큰 값은 반환하지 않고 설정 여부·일치 여부만 알린다.
 import { NextRequest } from 'next/server';
-import { ok, requireAdmin, isAdminAuthed, ADMIN_AUTH_REQUIRED } from '@/lib/http';
+import { ok, requireAdmin, isAdminAuthed, isAdminAuthRequired } from '@/lib/http';
 import { rateGuard } from '@/lib/ratelimit';
 import { clientKey } from '@/lib/clientKey';
 import { lockoutStatus, recordAttempt } from '@/lib/adminAuth';
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const locked = lockoutStatus(key);
   if (locked.locked) {
     return ok({
-      authRequired: ADMIN_AUTH_REQUIRED,
+      authRequired: isAdminAuthRequired(),
       tokenConfigured,
       allowed: false,
       authed: false,
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
   }
 
   return ok({
-    authRequired: ADMIN_AUTH_REQUIRED,
+    authRequired: isAdminAuthRequired(),
     tokenConfigured,
     allowed: !denied,
     authed: isAdminAuthed(req),

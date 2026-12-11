@@ -1,7 +1,8 @@
 'use client';
 
 // 관리 콘솔(MVP): 답변 지식(FAQ) CRUD · 시나리오 편집 · 응답 테스트.
-// 저장은 인메모리 스텁 — [승인 필요] DB 영구 저장·관리자 인증(현재 ADMIN_TOKEN 미설정 시 개방).
+// 저장은 lib/storage 파일 드라이버(운영은 CHAT_DATA_DIR, 빌드 폴더 밖, docs/STORAGE.md). 관리자 인증은 lib/adminGate
+// (체험 사이트는 ADMIN_TOKEN 미설정 시 개방, 운영 서버는 토큰 없으면 차단).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 /** 브랜드 마크는 공용 컴포넌트 한 곳에서 온다 — 종전에는 이 파일과 랜딩이 각자 경로 데이터의 사본을 들고 있었다. */
 import BrandMark from '@/components/BrandMark';
@@ -4623,6 +4624,8 @@ export default function AdminPage() {
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
 
   const downloadBackup = () => downloadFile('/api/admin/backup', '백업', 'chatbot-admin-backup.json');
+  /** 고객사 서버로 옮길 때 쓰는 파일 — 안내 자료와 규칙만 담는다(파트너 정산 정보, 변경 이력 제외). */
+  const downloadContent = () => downloadFile('/api/admin/backup?scope=content', '이관 파일', 'chatbot-content.json');
 
   /**
    * 백업 복원 — 지금 등록된 안내 자료·규칙을 파일 내용으로 **덮어쓴다**. 되돌릴 수 없다.
@@ -5189,6 +5192,14 @@ export default function AdminPage() {
             </button>
             <button type="button" {...busyBtn(dlBusy === '백업', dlBusy !== '')} onClick={downloadBackup}>
               {dlBusy === '백업' ? '다운로드 중…' : '백업 다운로드'}
+            </button>
+            <button
+              type="button"
+              {...busyBtn(dlBusy === '이관 파일', dlBusy !== '')}
+              onClick={downloadContent}
+              title="안내 자료와 규칙만 담습니다. 파트너 정산 정보와 변경 이력은 넣지 않습니다."
+            >
+              {dlBusy === '이관 파일' ? '다운로드 중…' : '이관 파일 다운로드'}
             </button>
             <button
               type="button"

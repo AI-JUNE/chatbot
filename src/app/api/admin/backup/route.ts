@@ -2,7 +2,7 @@
 // 파트너 스냅샷은 `partners` 키에 통째로 담는다. 이 키가 없는 예전 백업도 그대로 복원되며(하위 호환),
 // 그 경우 기존 파트너 데이터를 지우지 않는다 — 복원이 조용한 데이터 삭제가 되면 안 된다.
 // GET: JSON 스냅샷 다운로드(x-admin-token 헤더 또는 ?token= 쿼리 — 브라우저 다운로드 지원).
-// POST: 스냅샷 업로드로 전체 교체(무효 항목은 건너뜀). ADMIN_TOKEN 미설정 시 개방(게이트 OFF 기준).
+// POST: 스냅샷 업로드로 전체 교체(무효 항목은 건너뜀). 인증 규칙은 lib/adminGate(운영 서버는 토큰 필수).
 import { NextRequest, NextResponse } from 'next/server';
 import { exportSnapshot, importSnapshot } from '@/lib/adminStore';
 import { exportPartners, importPartners } from '@/lib/partners';
@@ -20,6 +20,25 @@ export async function GET(req: NextRequest) {
   // 운영자는 이 파일들을 이름순으로 정리한다(백업은 날짜가 곧 식별자다).
   const date = kstStamp();
   const snapshot = exportSnapshot();
+  /**
+   * `?scope=content` — 고객사 서버로 옮길 **이관 파일**. 안내 자료와 규칙만 담는다.
+   * 파트너·귀속(고원 내부 정산 정보)과 변경 이력은 고객사에 넘기지 않는다.
+   * 이 파일은 같은 POST 로 가져온다(`partners`·`audit` 키가 없으면 기존 값을 건드리지 않는다).
+   */
+  if (req.nextUrl.searchParams.get('scope') === 'content') {
+    logAudit({
+      action: 'backup.export',
+      detail: `이관 파일 내려받기(안내 자료 ${snapshot.kb.length}건, 규칙 ${snapshot.customRules.length}건)`,
+      authed: isAdminAuthed(req, true),
+    });
+    return new NextResponse(JSON.stringify(snapshot, null, 2), {
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': `attachment; filename="chatbot-content-${date}.json"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
   const partners = exportPartners();
   // 되돌린 일(`backup.restore`)만 남기고 **꺼내 간 일**은 남기지 않았다 (DS 40-3) — 이 파일
   // 하나로 배포 전체를 다른 곳에 세울 수 있다(안내 자료·규칙·파트너·고객사 계약 귀속).

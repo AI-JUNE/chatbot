@@ -42,6 +42,9 @@ SMOKE_BASE_URL=https://<미리보기>.vercel.app npm run smoke   # 배포 직후
 
 저장은 `src/lib/storage.ts` 어댑터가 담당한다(드라이버 `memory` | `file`, 네임스페이스별 파일 `<STORAGE_DIR>/<ns>.json`).
 
+> 단일 서버 운영(JUNE, 고객사 서버)은 **`CHAT_DATA_DIR`(빌드 폴더 밖)** 을 반드시 설정한다. 설정, 손상 복구, 백업, 고객사 이관은 [docs/STORAGE.md](docs/STORAGE.md).
+> 운영 서버(`NODE_ENV=production` + `CHAT_DATA_DIR`)는 `ADMIN_TOKEN` 이 없으면 관리 API 를 전부 막는다.
+
 | 데이터 | 네임스페이스 | 저장 여부 | 백업 방법 | 개인정보 |
 |---|---|---|---|---|
 | KB(지식), 룰 오버라이드, 커스텀 룰 | `admin` | 저장(파일 드라이버) | `/api/admin/backup` GET | 없음 |

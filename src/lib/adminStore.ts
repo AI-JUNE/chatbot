@@ -316,7 +316,7 @@ export function overrideConflict(intent: string, baseRev?: string): 'changed' | 
 }
 
 // ---- 커스텀 시나리오 룰(키워드 기반) — 관리 콘솔에서 추가/수정/삭제 ----
-// 내장 룰(정규식)과 달리 운영자가 안전하게 키워드로 정의한다. 인메모리 스텁 — [승인 필요] DB 영구 저장.
+// 내장 룰(정규식)과 달리 운영자가 안전하게 키워드로 정의한다. 저장은 admin 네임스페이스(lib/storage)에 함께 들어간다.
 export interface CustomRule {
   intent: string; // "cr_..." 자동 부여(또는 지정)
   label: string; // 관리 콘솔 표시용

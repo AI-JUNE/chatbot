@@ -12,7 +12,10 @@
  *
  * 환경변수
  * - `STORAGE_DRIVER`  memory | file (기본 file)
- * - `STORAGE_DIR`     파일 드라이버 저장 디렉터리(기본 `<cwd>/data`)
+ * - `CHAT_DATA_DIR`   운영 데이터 폴더(빌드 폴더 **밖**). 설정되면 `STORAGE_DIR` 보다 우선한다.
+ *                     배포는 빌드 폴더를 통째로 갈아 끼우므로, 이 값이 없으면 `<cwd>/data` 에 쓴 자료는
+ *                     다음 배포 때 함께 치워진다(docs/STORAGE.md).
+ * - `STORAGE_DIR`     파일 드라이버 저장 디렉터리(하위 호환, 기본 `<cwd>/data`)
  * - `PERSIST_PII`     true일 때만 개인정보 포함 네임스페이스 영속화 [승인 필요]
  * - `ADMIN_PERSIST=false`     전체 영속화 비활성(하위 호환)
  * - `ADMIN_PERSIST_FILE`      admin 네임스페이스 파일 경로 지정(하위 호환)
@@ -30,6 +33,10 @@ export interface StorageDriver {
   read(ns: string): string | null;
   write(ns: string, payload: string): void;
   remove(ns: string): void;
+  /** 직전에 성공한 저장본(한 벌). 손상 복구에 쓴다. 없는 드라이버는 복구를 하지 않는다. */
+  readBackup?(ns: string): string | null;
+  /** 읽지 못한 파일을 지우지 않고 옆으로 옮긴다(다음 저장이 증거를 덮지 않게). 옮긴 파일 이름을 돌려준다. */
+  quarantine?(ns: string): string | null;
 }
 
 // ---- 네임스페이스 등록 ----
@@ -70,7 +77,14 @@ export function piiPersistApproved(): boolean {
   return process.env.PERSIST_PII === 'true';
 }
 
+/** 운영 데이터 폴더가 지정되었는가 — 지정되면 빌드 폴더 밖에 보관한다는 뜻이다. */
+export function dataDirConfigured(): boolean {
+  return Boolean((process.env.CHAT_DATA_DIR || '').trim());
+}
+
 function baseDir(): string {
+  const chat = (process.env.CHAT_DATA_DIR || '').trim();
+  if (chat) return chat;
   return process.env.STORAGE_DIR || path.join(process.cwd(), 'data');
 }
 
@@ -96,25 +110,105 @@ class MemoryDriver implements StorageDriver {
   }
 }
 
+/** Windows 에서 다른 프로세스(백신·색인·동시 쓰기)가 잠시 쥔 파일은 rename 이 EPERM/EBUSY 로 실패한다. */
+const RETRY_CODES = new Set(['EPERM', 'EBUSY', 'EACCES']);
+const RETRY_DELAYS_MS = [5, 15, 40, 80, 160, 300];
+
+function sleepSync(ms: number): void {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      /* 대기 */
+    }
+  }
+}
+
+/** 잠깐 잠긴 파일 때문에 나는 실패만 몇 번 다시 해 본다. 그 밖의 오류는 바로 올린다. */
+function withRetry<T>(fn: () => T): T {
+  for (let i = 0; ; i++) {
+    try {
+      return fn();
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException | null)?.code;
+      if (process.platform !== 'win32' || i >= RETRY_DELAYS_MS.length || typeof code !== 'string' || !RETRY_CODES.has(code)) throw e;
+      sleepSync(RETRY_DELAYS_MS[i]);
+    }
+  }
+}
+
+function readIfExists(p: string): string | null {
+  try {
+    return withRetry(() => fs.readFileSync(p, 'utf8'));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+let tmpSeq = 0;
+
+/** 직전 저장본 경로 — 본 파일 옆에 한 벌만 둔다. */
+export function backupPathFor(ns: string): string {
+  return `${filePathFor(ns)}.bak`;
+}
+
 class FileDriver implements StorageDriver {
   readonly name: DriverName = 'file';
   read(ns: string): string | null {
+    return readIfExists(filePathFor(ns));
+  }
+  readBackup(ns: string): string | null {
+    return readIfExists(backupPathFor(ns));
+  }
+  quarantine(ns: string): string | null {
     const p = filePathFor(ns);
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const dest = `${p}.corrupt-${stamp}`;
     try {
-      return fs.readFileSync(p, 'utf8');
+      withRetry(() => fs.renameSync(p, dest));
+      return path.basename(dest);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
       throw e;
     }
   }
-  /** 임시 파일에 쓰고 rename — 쓰는 도중 죽어도 반쪽 파일이 남지 않는다. */
+  /**
+   * 임시 파일에 쓰고 rename — 쓰는 도중 죽어도 반쪽 파일이 남지 않는다.
+   * 바꾸기 전에 지금 파일을 `.bak` 로 한 벌 복사해 둔다(손상 복구용).
+   *
+   * 쓰기 직렬화: 이 함수는 동기 함수라 한 프로세스 안에서는 두 쓰기가 겹치지 않는다
+   * (Node 이벤트 루프가 한 번에 하나만 실행한다). 임시 파일 이름에 프로세스 번호와 순번을 넣어
+   * 다른 프로세스가 같은 폴더를 써도 임시 파일끼리 부딪히지 않는다.
+   */
   write(ns: string, payload: string): void {
     const p = filePathFor(ns);
     fs.mkdirSync(path.dirname(p), { recursive: true });
-    const tmp = `${p}.${process.pid}.${Date.now().toString(36)}.tmp`;
+    tmpSeq += 1;
+    const tmp = `${p}.${process.pid}.${Date.now().toString(36)}${tmpSeq.toString(36)}.tmp`;
     try {
-      fs.writeFileSync(tmp, payload, 'utf8');
-      fs.renameSync(tmp, p);
+      // 디스크까지 내려보낸 뒤 이름을 바꾼다 — 전원이 나가도 「이름만 바뀌고 내용은 빈」 파일이 남지 않게.
+      const fd = fs.openSync(tmp, 'w');
+      try {
+        fs.writeFileSync(fd, payload, 'utf8');
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      try {
+        withRetry(() => fs.copyFileSync(p, backupPathFor(ns)));
+      } catch (e) {
+        // 처음 쓰는 파일이면 복사할 것이 없다. 그 밖의 실패도 본 저장을 막지 않는다(사본은 보조 수단).
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+          try {
+            log('warn', 'storage', { ns, op: 'backup-copy', error: describeError(e) });
+          } catch {
+            /* 로깅 실패 무시 */
+          }
+        }
+      }
+      withRetry(() => fs.renameSync(tmp, p));
     } catch (e) {
       try {
         fs.unlinkSync(tmp);
@@ -125,10 +219,13 @@ class FileDriver implements StorageDriver {
     }
   }
   remove(ns: string): void {
-    try {
-      fs.unlinkSync(filePathFor(ns));
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    // 사본도 함께 지운다 — 남겨 두면 다음 기동 때 「본 파일 없음」을 「쓰다 멈춤」으로 읽어 되살린다.
+    for (const p of [filePathFor(ns), backupPathFor(ns)]) {
+      try {
+        fs.unlinkSync(p);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      }
     }
   }
 }
@@ -166,6 +263,11 @@ export interface NsStatus {
   lastError: string | null;
   lastErrorAt: string | null;
   bytes: number;
+  /**
+   * 본 파일을 읽지 못해 직전 저장본(`.bak`)으로 되살린 시각(ISO). 없으면 이 칸이 없다.
+   * 읽지 못한 본 파일은 지우지 않고 `.corrupt-<시각>` 이름으로 옆에 남는다.
+   */
+  recoveredAt?: string;
 }
 
 const status = new Map<string, NsStatus>();
@@ -246,21 +348,79 @@ export function loadJson(ns: string): LoadResult {
     return { ok: false, reason: blocked };
   }
   const s = getStatus(ns);
+  let raw: string | null;
   try {
-    const raw = driver.read(ns);
-    if (raw === null || raw.trim() === '') {
-      s.health = 'empty';
-      return { ok: false, reason: 'empty' };
-    }
-    const data = JSON.parse(raw) as unknown;
-    s.bytes = raw.length;
-    s.health = 'ok';
-    s.persisted = true;
-    return { ok: true, data };
+    raw = driver.read(ns);
   } catch (e) {
     recordFailure(ns, e, 'load');
     return { ok: false, reason: 'error', error: describeError(e) };
   }
+  let mainError: unknown = null;
+  if (raw !== null && raw.trim() !== '') {
+    try {
+      const data = JSON.parse(raw) as unknown;
+      s.bytes = raw.length;
+      s.health = 'ok';
+      s.persisted = true;
+      return { ok: true, data };
+    } catch (e) {
+      mainError = e;
+    }
+  }
+  // 본 파일이 없거나(쓰다 멈춤) 읽을 수 없다 — 직전 저장본이 있으면 그것으로 되살린다.
+  const recovered = recoverFromBackup(ns, mainError !== null);
+  if (recovered) return recovered;
+  if (mainError === null) {
+    s.health = 'empty';
+    return { ok: false, reason: 'empty' };
+  }
+  // 되살릴 사본도 없다. 손상된 파일은 지우지 않고 옆으로 옮겨 다음 저장이 덮지 않게 한다.
+  let moved: string | null = null;
+  try {
+    moved = driver.quarantine ? driver.quarantine(ns) : null;
+  } catch {
+    /* 옮기지 못해도 오류 기록은 남긴다 */
+  }
+  const err = new Error(`저장 파일이 손상되어 읽지 못했습니다${moved ? ` (원본은 ${moved} 로 보관)` : ''}: ${describeError(mainError)}`);
+  recordFailure(ns, err, 'load');
+  return { ok: false, reason: 'error', error: describeError(err) };
+}
+
+/** 직전 저장본으로 되살리기. 성공하면 결과를, 사본이 없거나 사본도 깨졌으면 null. */
+function recoverFromBackup(ns: string, mainCorrupt: boolean): LoadResult | null {
+  if (!driver.readBackup) return null;
+  let bak: string | null;
+  try {
+    bak = driver.readBackup(ns);
+  } catch {
+    return null;
+  }
+  if (bak === null || bak.trim() === '') return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(bak) as unknown;
+  } catch {
+    return null;
+  }
+  const s = getStatus(ns);
+  let moved: string | null = null;
+  if (mainCorrupt && driver.quarantine) {
+    try {
+      moved = driver.quarantine(ns);
+    } catch {
+      /* 옮기지 못해도 복구는 진행한다 */
+    }
+  }
+  s.bytes = bak.length;
+  s.health = 'ok';
+  s.persisted = true;
+  s.recoveredAt = new Date().toISOString();
+  try {
+    log('warn', 'storage', { ns, op: 'recover', driver: driver.name, from: 'backup', ...(moved ? { quarantined: moved } : {}) });
+  } catch {
+    /* 로깅 실패 무시 */
+  }
+  return { ok: true, data };
 }
 
 export type SaveResult =

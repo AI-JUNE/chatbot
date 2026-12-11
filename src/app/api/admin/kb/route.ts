@@ -1,4 +1,4 @@
-// 관리 콘솔 KB API. 인메모리 스토어(스텁) — [승인 필요] DB 영구 저장.
+// 관리 콘솔 KB API. 저장은 lib/adminStore → lib/storage(파일, CHAT_DATA_DIR).
 // 인증: lib/http requireAdmin(ADMIN_TOKEN + ADMIN_AUTH_REQUIRED 게이트). 시크릿은 Vercel 환경변수로만.
 import { NextRequest } from 'next/server';
 import { listKB, upsertKB, deleteKB, resetKB, kbRev, saveAdminNow, type KBUpsertInput } from '@/lib/adminStore';
