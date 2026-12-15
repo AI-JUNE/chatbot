@@ -2,7 +2,8 @@
 // 영속화는 `@/lib/storage`의 `tickets` 네임스페이스에 위임한다. 티켓은 연락처·문의 내용을 담는
 // **개인정보 포함 데이터**이므로 `PERSIST_PII=true` **[승인 필요]** 전까지 디스크에 쓰지 않는다
 // (코드는 완성, 스위치만 잠금). 승인 전에는 기존과 동일하게 서버 메모리에만 유지된다.
-// [승인 필요] 실제 상담원 알림(SMS/슬랙 등) 연동.
+// 담당자 메일 알림은 `@/lib/notify` — 기본 꺼짐(`NOTIFY_EMAIL_ENABLED`), 실발송은 [승인 필요].
+// [승인 필요] SMS/슬랙 등 그 밖의 상담원 알림 연동.
 // 이관 사유 코드(reasonCode)와 요약(summary)은 AICC-Core `src/core/handoffSummary.ts` 어휘를 따른다.
 import { isHandoffReason, type HandoffReason } from '@/lib/handoff';
 import { maskPii, mergeKinds } from '@/lib/pii';
@@ -11,6 +12,7 @@ import { isReadableInstant, readInstant } from '@/lib/kst';
 import { loadJson, scheduleSave } from '@/lib/storage';
 import { isSharedSessionKey } from '@/lib/session';
 import { revOf } from '@/lib/rev';
+import { notifyTicketCreated } from '@/lib/notify';
 import { safeEqual } from '@/lib/webhookAuth';
 import { BAD_STATUS_MESSAGE, RESTORE_FORMAT_MESSAGE, STALE_TARGET_MESSAGE, changedStatusMessage } from '@/lib/refusal';
 
@@ -305,6 +307,13 @@ export function createTicket(input: {
   };
   tickets.push(ticket);
   persist();
+  /**
+   * 담당자 메일 알림 — 접수가 **저장된 뒤에** 보낸다(채널톡 벤치마킹 1순위).
+   * 스위치(`NOTIFY_EMAIL_ENABLED`)가 꺼져 있으면 아무것도 호출하지 않고, 켜져 있어도 발송이
+   * 실패하면 결과로만 남는다 — 접수는 영향받지 않는다. 기다리지 않는다(응답 시간에 얹지 않는다).
+   * 세션당 열린 접수를 재사용하는 경로(위)에서는 보내지 않는다: 같은 대화에 메일이 거듭 가지 않는다.
+   */
+  void notifyTicketCreated(ticket).catch(() => undefined);
   return { ticket: { ...ticket }, created: true };
 }
 
