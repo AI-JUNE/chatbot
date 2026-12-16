@@ -5,6 +5,7 @@ import { createTicket, getTicketForSession, queuePosition, toReasonCode, STATUS_
 import { buildHandoffSummary } from '@/lib/handoff';
 import { intentLabelMap } from '@/lib/intents';
 import { tenantLabel } from '@/lib/tenants';
+import { hoursStatus } from '@/lib/hours';
 import { listCustomRules } from '@/lib/adminStore';
 import { getSession, updateSession, isSharedSessionKey, newVisitorSessionId } from '@/lib/session';
 import { rateGuard } from '@/lib/ratelimit';
@@ -153,6 +154,7 @@ export async function POST(req: NextRequest) {
   });
 
   const q = queuePosition(ticket.id);
+  const hours = hoursStatus(tenant);
   rl.end({
     status: created ? 201 : 200,
     channel: 'web',
@@ -191,6 +193,8 @@ export async function POST(req: NextRequest) {
           contactOnFile: Boolean(ticket.contact),
         },
         ...(q ? { queue: q } : {}),
+        // 운영시간 설정이 있고 지금이 그 밖일 때만 싣는다 — 접수는 그대로 저장된다.
+        ...(hours && !hours.open ? { hours } : {}),
       },
       created ? 201 : 200,
     ),

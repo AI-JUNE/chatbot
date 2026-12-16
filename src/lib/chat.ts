@@ -15,6 +15,7 @@ import { intentLabelMap } from '@/lib/intents';
 import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
 import { appendTurn, getSession, setSlot, updateSession } from '@/lib/session';
 import { createTicket, queuePosition } from '@/lib/escalation';
+import { afterHoursLine } from '@/lib/hours';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
 import { findContact, takeContact, takeContactOnly, type ContactTake } from '@/lib/pii';
 import { clamp, envNumber } from '@/lib/num';
@@ -557,6 +558,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
             // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2).
             renumberedLine(ctx.ticketId, ticket.id, created) +
             (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
+            afterHoursLine(tenantOf(sessionId)) +
             ' 지금까지 입력한 내용은 상담사에게 함께 전달됩니다.' +
             contactTail(ticket, hasContact ? '' : ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.'),
           intent: `form:${form.id}:max_retry`,
@@ -610,6 +612,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2).
           renumberedLine(ctx.ticketId, ticket.id, created) +
           (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
+            afterHoursLine(tenantOf(sessionId)) +
           `\n${renderCollected(form, values)}\n` +
           (created ? '' : '기존 접수에 이어서 기록했습니다. ') +
           // 연락처를 건너뛴 접수(장애 신고의 연락처는 선택 항목이다)에 「연락드릴게요」라고
@@ -652,6 +655,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           renumberedLine(ctx.ticketId, ticket.id, created) +
           ' 상담사가 순서대로 연락합니다.' +
           (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
+            afterHoursLine(tenantOf(sessionId)) +
           ' 다른 문의는 이어서 입력할 수 있습니다.',
         intent: 'contact_captured',
         escalate: false,
@@ -805,7 +809,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       lowConfidenceStreak: 0,
     });
     const q = queuePosition(ticket.id);
-    const wait = q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '';
+    const wait = (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') + afterHoursLine(tenantOf(sessionId));
     const tail = created
       // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2).
       ? `\n접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}${contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.')}`
@@ -1047,7 +1051,7 @@ function maybeAutoEscalate(text: string, sessionId: string, result: ChatReply): 
     lowConfidenceStreak: 0,
   });
   const q = queuePosition(ticket.id);
-  const wait = q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '';
+  const wait = (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') + afterHoursLine(tenantOf(sessionId));
   const lead = created
     // 앞서 알려 준 번호가 있었다면 바뀐 사실을 함께 적는다 (DS 50-2 — escalateWith 와 같은 규칙).
     ? `정확한 답변을 계속 제공하지 못해 상담사 전환으로 접수했습니다. 접수번호는 ${ticket.id}입니다.${renumberedLine(ctx.ticketId, ticket.id, created)}${wait}`
