@@ -42,7 +42,9 @@ async function loadConsole() {
   // 공용 BrandMark 는 별도 파일이라 단독 컴파일에서 `@/` 별칭을 풀지 못한다 — 그 한 줄을 컴포넌트 본문으로 바꿔 끼운다.
   const mark = readFileSync(path.join(REPO, 'src', 'components', 'BrandMark.tsx'), 'utf8').replace('export default function', 'function');
   const page = readFileSync(path.join(REPO, 'src', 'app', 'admin', 'page.tsx'), 'utf8')
-    .replace("import BrandMark from '@/components/BrandMark';", () => mark);
+    .replace("import BrandMark from '@/components/BrandMark';", () => mark)
+    // 「월간 보고서」 패널도 별도 파일이다 — 이 화면 테스트는 그 안을 보지 않으므로 빈 컴포넌트로 세운다(집계는 ops-report.test.mjs).
+    .replace("import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';", 'const MonthlyReportPanel = (_props: any) => null;');
   writeFileSync(path.join(dir, 'AdminPage.tsx'), page);
   linkNodeModules(dir);
   writeFileSync(
@@ -119,7 +121,7 @@ test('콘솔 셸이 사이드바·현재 탭 강조·상단 헤더로 렌더된�
   assert.match(html, /class="ac-top"/, '상단 헤더');
   assert.match(html, /<svg[^>]*aria-hidden="true"/, '메뉴 아이콘은 장식이므로 숨겨야 한다');
   // 모든 탭이 메뉴에 있다
-  for (const label of ['운영 현황', '상담사 전환 요청', '테넌트 지식', '답변 지식', '시나리오', '응답 테스트', '파트너 귀속', '정산 리포트', '설치', '감사 로그']) {
+  for (const label of ['운영 현황', '월간 보고서', '상담사 전환 요청', '테넌트 지식', '답변 지식', '시나리오', '응답 테스트', '파트너 귀속', '정산 리포트', '설치', '감사 로그']) {
     assert.ok(html.includes(label), `메뉴 누락: ${label}`);
   }
   // 관리 토큰 입력은 헤더가 아니라 로그인 화면에 있다(DS 2-8) — 헤더에는 로그인/로그아웃 진입만 남긴다
@@ -714,7 +716,7 @@ test('탭마다 브라우저 제목이 달라진다 — 북마크·방문 기록
   const keys = (src.match(/^type TabKey = (.+);$/m) || [])[1];
   assert.ok(keys, 'TabKey 정의를 찾지 못했다');
   const tabKeys = keys.split('|').map((s) => s.trim().replace(/'/g, ''));
-  assert.equal(tabKeys.length, 10, '탭 수');
+  assert.equal(tabKeys.length, 11, '탭 수');
   const groups = src.slice(src.indexOf('const TAB_GROUPS'), src.indexOf('/** 주소(해시)에 쓰는 탭 이름'));
   const labelled = new Map((groups.match(/\['(\w+)', '([^']+)'\]/g) || []).map((p) => {
     const [, k, v] = p.match(/\['(\w+)', '([^']+)'\]/);

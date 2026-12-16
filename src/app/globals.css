@@ -726,7 +726,7 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
   .ac-shell{display:block;min-height:0}
   /* 종이에서 누를 수 없는 것들 */
   .ac-side,.ac-gsearch,.ac-toast,.ac-offline,.skip-link,.ac-drawer-root,.ac-modal-root,
-  .ac-skelrows,.ac-skelchart,.ac-sticky,.ac-top .ac-linkbtn,.ac-top .ac-badge,.ac-viewbtn{display:none}
+  .ac-noprint,.ac-skelrows,.ac-skelchart,.ac-sticky,.ac-top .ac-linkbtn,.ac-top .ac-badge,.ac-viewbtn{display:none}
   .ac-top{position:static;padding:0 0 10px}
   .ac-body{padding:0;max-width:none}
   .ac-split,.ac-split-test{grid-template-columns:minmax(0,1fr)}

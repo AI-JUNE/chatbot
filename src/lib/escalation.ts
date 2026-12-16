@@ -13,6 +13,7 @@ import { loadJson, scheduleSave } from '@/lib/storage';
 import { isSharedSessionKey } from '@/lib/session';
 import { revOf } from '@/lib/rev';
 import { notifyTicketCreated } from '@/lib/notify';
+import { recordTicket } from '@/lib/opsReport';
 import { safeEqual } from '@/lib/webhookAuth';
 import { BAD_STATUS_MESSAGE, RESTORE_FORMAT_MESSAGE, STALE_TARGET_MESSAGE, changedStatusMessage } from '@/lib/refusal';
 
@@ -287,6 +288,7 @@ export function createTicket(input: {
   }
   seq += 1;
   const reason = (input.reason || 'user_request').trim() || 'user_request';
+  recordTicket(input.tenant || null, input.reasonCode ?? toReasonCode(reason));
   // **가린 뒤에 자른다** (DS 39-1·39-2) — 먼저 자르면 상한 경계에 걸친 번호가 쪼개져 규칙에
   // 걸리지 않는다. 접수를 만드는 자리가 엔진·라우트에 걸쳐 일곱 곳이라, 가리는 몫은 그 자리마다
   // 적지 않고 **이 함수 하나**가 진다(고객사를 필수 인자로 둔 것과 같은 이유).

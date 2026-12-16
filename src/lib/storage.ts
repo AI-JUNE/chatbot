@@ -61,6 +61,7 @@ export const NAMESPACES: Record<string, Namespace> = {
   // 평가는 평가값·서버가 만든 근거 라벨·세션 해시뿐이라 개인정보가 없다(DS 32-1).
   feedback: { id: 'feedback', label: '답변 평가', pii: false },
   // 개인정보가 들어 있다는 사실을 **이름에 적는다** — 승인 대기 상태의 사유가 그것이다.
+  opsstats: { id: 'opsstats', label: '월간 보고 집계', pii: false },
   tickets: { id: 'tickets', label: '상담원 요청(개인정보)', pii: true },
   convlog: { id: 'convlog', label: '대화 기록(개인정보)', pii: true },
 };

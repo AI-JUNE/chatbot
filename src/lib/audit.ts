@@ -25,7 +25,8 @@ export type AuditAction =
   | 'partner.upsert'
   | 'partner.delete'
   | 'account.upsert'
-  | 'settlement.export';
+  | 'settlement.export'
+  | 'report.export';
 
 /**
  * 작업 표시명 — 감사 로그 표·필터·CSV 가 **그대로** 보여주는 이름의 단일 출처.
@@ -52,6 +53,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'partner.delete': '파트너 삭제',
   'account.upsert': '고객사 등록·수정',
   'settlement.export': '정산 리포트 내려받기',
+  'report.export': '월간 운영 보고서 내려받기',
 };
 
 /** 모르는 코드까지 화면에 코드로 내보내지 않는다(복원된 옛 스냅샷 대비). */

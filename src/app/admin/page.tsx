@@ -5,6 +5,7 @@
 // (체험 사이트는 ADMIN_TOKEN 미설정 시 개방, 운영 서버는 토큰 없으면 차단).
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 /** 브랜드 마크는 공용 컴포넌트 한 곳에서 온다 — 종전에는 이 파일과 랜딩이 각자 경로 데이터의 사본을 들고 있었다. */
+import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';
 import BrandMark from '@/components/BrandMark';
 
 interface KBEntryView {
@@ -2119,10 +2120,10 @@ const PARTNER_STATUS_TONE: Record<PartnerView['status'], { background: string; c
 
 // ── 콘솔 내비게이션 ──
 // 탭 목록은 사이드바(넓은 화면)와 상단 가로 스크롤 바(좁은 화면)에 같은 순서로 쓰인다.
-type TabKey = 'dash' | 'kb' | 'rules' | 'esc' | 'partner' | 'settle' | 'tenant' | 'test' | 'install' | 'audit';
+type TabKey = 'dash' | 'kb' | 'rules' | 'esc' | 'partner' | 'settle' | 'tenant' | 'test' | 'install' | 'audit' | 'report';
 
 const TAB_GROUPS: { group: string; tabs: readonly (readonly [TabKey, string])[] }[] = [
-  { group: '운영', tabs: [['dash', '운영 현황'], ['esc', '상담사 전환 요청'], ['tenant', '테넌트 지식']] },
+  { group: '운영', tabs: [['dash', '운영 현황'], ['report', '월간 보고서'], ['esc', '상담사 전환 요청'], ['tenant', '테넌트 지식']] },
   { group: '콘텐츠', tabs: [['kb', '답변 지식'], ['rules', '시나리오'], ['test', '응답 테스트']] },
   { group: '사업', tabs: [['partner', '파트너 귀속'], ['settle', '정산 리포트']] },
   { group: '설정', tabs: [['install', '설치'], ['audit', '감사 로그']] },
@@ -2203,6 +2204,7 @@ const TAB_DESC: Record<TabKey, string> = {
   test: '고객에게 나갈 답변과 근거를 사전에 확인.',
   install: '고객사 홈페이지에 상담창을 설치하는 방법.',
   audit: '변경자와 변경 내용의 기록.',
+  report: '월별 문의 수, 답변 비율, 상담원 연결, 답하지 못한 질문. 인쇄와 CSV.',
 };
 
 /** 내비게이션 아이콘 — 16px 뷰박스의 선 아이콘(현재 글자색을 따른다). */
@@ -2217,6 +2219,7 @@ const TAB_ICON: Record<TabKey, string> = {
   test: 'M2.5 3.5h11v7H8l-3.5 2.5V10.5h-2z',
   install: 'M6 5.5 3.5 8 6 10.5M10 5.5 12.5 8 10 10.5',
   audit: 'M3.5 3.5h9M3.5 7h9M3.5 10.5h5.5M11.5 12.5l1.5-1.5',
+  report: 'M4 2.5h6l2.5 2.5v8.5H4zM10 2.5V5h2.5M6 8h4.5M6 10.5h4.5',
 };
 
 /** 새 창으로 열리는 링크 — 보는 사람에게는 이 표시가, 듣는 사람에게는 이름 뒤 고지가 그 사실을 알린다.
@@ -4616,6 +4619,11 @@ export default function AdminPage() {
     } finally {
       setDlBusy('');
     }
+  };
+
+  const reportGet = async (url: string) => {
+    const res = await afetch(url, { headers: authHeaders(), cache: 'no-store' });
+    return on401(res) ? null : res;
   };
 
   const downloadLogsCsv = () => downloadFile('/api/admin/logs/export', '대화 기록', 'chat-logs.csv');
@@ -7232,6 +7240,14 @@ export default function AdminPage() {
           </>
         );
       })()}
+
+      {tab === 'report' && (
+        <MonthlyReportPanel
+          get={reportGet}
+          download={(url, name) => downloadFile(url, '월간 운영 보고서', name)}
+          downloading={dlBusy === '월간 운영 보고서'}
+        />
+      )}
 
       {tab === 'tenant' && (
         <>

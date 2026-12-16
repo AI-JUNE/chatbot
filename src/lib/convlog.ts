@@ -14,6 +14,7 @@ import { tenantLabel } from '@/lib/tenants';
 import { csvCell, csvRow } from '@/lib/csv';
 import { RESTORE_FORMAT_MESSAGE } from '@/lib/refusal';
 import { RetentionInfo, retentionNotes } from '@/lib/retention';
+import { recordTurn } from '@/lib/opsReport';
 
 export interface ChatTurnLog {
   id: string;
@@ -124,6 +125,8 @@ export function logTurn(input: Omit<ChatTurnLog, 'id' | 'at'>): ChatTurnLog {
   if (kinds.length) entry.piiKinds = kinds;
   else delete entry.piiKinds;
   logs.push(entry);
+  // 월간 보고서용 건수 — 문장 없이 날짜·고객사·근거만 센다(`@/lib/opsReport`).
+  recordTurn(entry.tenant, entry.source);
   if (logs.length > MAX_LOGS) {
     logs = logs.slice(-MAX_LOGS);
     // 버린 순간부터 「그 앞은 모른다」 — 남은 가장 오래된 턴이 경계다 (DS 43-1).
