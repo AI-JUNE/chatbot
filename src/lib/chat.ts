@@ -16,6 +16,7 @@ import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
 import { appendTurn, getSession, setSlot, updateSession } from '@/lib/session';
 import { createTicket, queuePosition } from '@/lib/escalation';
 import { afterHoursLine } from '@/lib/hours';
+import { resolveKakaoChannel, shouldOfferKakao } from '@/lib/kakaoChannel';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
 import { findContact, takeContact, takeContactOnly, type ContactTake } from '@/lib/pii';
 import { clamp, envNumber } from '@/lib/num';
@@ -86,6 +87,8 @@ export interface ChatReply {
   form?: FormProgress;
   /** 테넌트 CTA(예: 이음 참여 신청) — 위젯이 버튼으로 렌더한다. 테넌트 대화에만 채워진다. */
   cta?: { label: string; url: string; hint: string };
+  /** 카카오톡 채널 상담 버튼 — 주소가 설정돼 있을 때, 답을 못 찾았거나 상담원 연결을 안내하는 턴에만 채워진다. */
+  kakao?: { label: string; url: string };
 }
 
 /** 테넌트 대화 문맥 — 프리셋(문구·CTA)과 그 테넌트 전용 지식. */
@@ -1007,7 +1010,9 @@ function withTenantCTA(result: ChatReply, tenant: TenantContext | null): ChatRep
 
 /** 공통 마무리 — 신뢰도 기반 자동 전환 판정 후 봇 턴을 문맥 버퍼에 적재한다. */
 function finalize(text: string, sessionId: string, result: ChatReply, tenant: TenantContext | null = null): ChatReply {
-  const auto = withTenantCTA(maybeAutoEscalate(text, sessionId, result), tenant);
+  const escalated = maybeAutoEscalate(text, sessionId, result);
+  const kakao = shouldOfferKakao(escalated) ? resolveKakaoChannel(tenantOf(sessionId)) : null;
+  const auto = withTenantCTA(kakao ? { ...escalated, kakao } : escalated, tenant);
   if (auto.source !== 'empty') {
     appendTurn(sessionId, { at: new Date().toISOString(), speaker: 'bot', text: auto.reply, intent: auto.intent });
   }

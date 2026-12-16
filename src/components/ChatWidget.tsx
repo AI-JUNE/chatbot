@@ -92,6 +92,8 @@ interface Msg {
   queue?: QueueInfo;
   form?: FormProgress;
   cta?: CTA;
+  /** 카카오톡 채널 상담 버튼 — 서버가 주소를 설정한 고객사에서, 답을 못 찾았거나 상담원 연결을 안내할 때만 온다. */
+  kakao?: { label: string; url: string };
 }
 
 // 테넌트 공개 설정(서버 @/lib/tenants publicTenant()와 같은 모양).
@@ -1550,6 +1552,7 @@ export default function ChatWidget({
         queue: isQueue(data.queue) ? data.queue : undefined,
         form: isForm(data.form) ? data.form : undefined,
         cta: isCTA(data.cta) ? data.cta : undefined,
+        kakao: isCTA(data.kakao) ? { label: data.kakao.label, url: data.kakao.url } : undefined,
       });
     } catch (e) {
       if (gen !== genRef.current) return;
@@ -1932,6 +1935,22 @@ export default function ChatWidget({
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           {m.cta.label}
+                          <WIcon name="external" size={13} />
+                        </span>
+                      </a>
+                    )}
+
+                    {m.kakao && (
+                      <a
+                        href={m.kakao.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-testid="kakao-channel-button"
+                        aria-label={`${m.kakao.label} — 새 창에서 열립니다`}
+                        style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, padding: '9px 14px', textDecoration: 'none' }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          {m.kakao.label}
                           <WIcon name="external" size={13} />
                         </span>
                       </a>
