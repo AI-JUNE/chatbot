@@ -36,3 +36,13 @@ test('확인되지 않은 약속을 말하지 않는다: 24시간, 위약금 없
   }
   assert.doesNotMatch(readFileSync('src/components/ChatWidget.tsx', 'utf8'), /'24시간 상담'/);
 });
+
+test('기본 안내 자료와 규칙 답변에 코드로 확인되지 않는 약속이 없다', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['src/lib/knowledge.ts', 'src/lib/rules.ts']) {
+    const s = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+    for (const claim of ['암호화되어 저장', '암호화 저장', '즉시 연결', '후불 청구', '문자로 발송', '다음 영업일에 등록된', '우선순위로', '기술팀이']) {
+      assert.ok(!s.includes(claim), `${f}: ${claim}`);
+    }
+  }
+});
