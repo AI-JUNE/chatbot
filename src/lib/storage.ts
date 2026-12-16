@@ -63,6 +63,7 @@ export const NAMESPACES: Record<string, Namespace> = {
   // 개인정보가 들어 있다는 사실을 **이름에 적는다** — 승인 대기 상태의 사유가 그것이다.
   opsstats: { id: 'opsstats', label: '월간 보고 집계', pii: false },
   testcases: { id: 'testcases', label: '테스트 케이스', pii: false },
+  starters: { id: 'starters', label: '추천 질문', pii: false },
   tickets: { id: 'tickets', label: '상담원 요청(개인정보)', pii: true },
   convlog: { id: 'convlog', label: '대화 기록(개인정보)', pii: true },
 };

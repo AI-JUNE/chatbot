@@ -46,7 +46,9 @@ async function loadConsole() {
     // 「월간 보고서」 패널도 별도 파일이다 — 이 화면 테스트는 그 안을 보지 않으므로 빈 컴포넌트로 세운다(집계는 ops-report.test.mjs).
     .replace("import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';", 'const MonthlyReportPanel = (_props: any) => null;')
     // 「테스트 케이스」 패널도 같다(판정은 testcases.test.mjs).
-    .replace("import TestCasesPanel from '@/components/admin/TestCasesPanel';", 'const TestCasesPanel = (_props: any) => null;');
+    .replace("import TestCasesPanel from '@/components/admin/TestCasesPanel';", 'const TestCasesPanel = (_props: any) => null;')
+    // 「추천 질문」 패널도 같다(저장 규칙은 starters.test.mjs).
+    .replace("import StartersPanel from '@/components/admin/StartersPanel';", 'const StartersPanel = (_props: any) => null;');
   writeFileSync(path.join(dir, 'AdminPage.tsx'), page);
   linkNodeModules(dir);
   writeFileSync(
@@ -1889,7 +1891,7 @@ test('응답 테스트가 어느 고객사 기준인지 고르고 그 기준으�
   assert.match(tenantKB, /brandColor: preset\.brandColor,\n\s*badge: preset\.badge,/, '목록 응답에 공개 설정값이 없다');
 
   // ④ 목록은 「응답 테스트」를 열 때 가져온다 — 테넌트 지식 탭을 먼저 열어야 쓸 수 있으면 안 된다.
-  assert.match(src, /if \(tab === 'test' && tenantList\.length === 0\) loadTenantList\(\);/, '기준 목록을 가져오지 않는다');
+  assert.match(src, /if \(\(tab === 'test' \|\| tab === 'kb'\) && tenantList\.length === 0\) loadTenantList\(\);/, '기준 목록을 가져오지 않는다');
 
   // ⑤ 기본 구성의 표시명은 서버 사전과 **같은 글자**여야 한다 — 어긋나면 같은 것이 두 이름으로 뜬다
   //    (`NO_CITATION_LABEL` 과 같은 방식: 콘솔은 lib 을 불러오지 않으므로 테스트가 두 쪽을 대조한다).

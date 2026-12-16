@@ -4,6 +4,7 @@
 import eumFaqDoc from '../../data/eum-faq.json';
 import type { KBEntry } from '@/lib/knowledge';
 import { listKB } from '@/lib/adminStore';
+import { starterOverride } from '@/lib/starters';
 import {
   TENANTS,
   faqToKB,
@@ -61,7 +62,8 @@ function topQuestions(entries: KBEntry[]): string[] {
 export function tenantConfig(id: unknown): PublicTenant | null {
   const preset = getTenantPreset(id);
   if (!preset) return null;
-  const starters = topQuestions(tenantKB(preset));
+  // 관리 화면에서 정한 추천 질문이 있으면 그것을, 없으면 FAQ 앞 건수를 쓴다.
+  const starters = starterOverride(preset.id) ?? topQuestions(tenantKB(preset));
   return { ...publicTenant(preset, process.env), ...(starters.length ? { starters } : {}) };
 }
 
@@ -72,7 +74,7 @@ export function tenantConfig(id: unknown): PublicTenant | null {
  * 등록된 테넌트 대화에는 절대 섞이지 않는다 — 호출부가 tenant 가 없을 때만 이 값을 쓴다(격리 유지).
  */
 export function fallbackStarters(): string[] {
-  return topQuestions(listKB());
+  return starterOverride(null) ?? topQuestions(listKB());
 }
 
 export function tenantLoadWarnings(): string[] {

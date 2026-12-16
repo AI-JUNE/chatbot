@@ -27,7 +27,8 @@ export type AuditAction =
   | 'account.upsert'
   | 'settlement.export'
   | 'report.export'
-  | 'testcase.save';
+  | 'testcase.save'
+  | 'starters.save';
 
 /**
  * 작업 표시명 — 감사 로그 표·필터·CSV 가 **그대로** 보여주는 이름의 단일 출처.
@@ -56,6 +57,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'settlement.export': '정산 리포트 내려받기',
   'report.export': '월간 운영 보고서 내려받기',
   'testcase.save': '테스트 케이스 저장',
+  'starters.save': '추천 질문 저장',
 };
 
 /** 모르는 코드까지 화면에 코드로 내보내지 않는다(복원된 옛 스냅샷 대비). */

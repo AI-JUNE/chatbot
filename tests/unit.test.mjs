@@ -784,8 +784,9 @@ test('빠른 답장은 실제 적재된 FAQ에서만 만들어진다', () => {
   // 두 출처가 각자 슬라이스를 하면 개수 규칙이 갈라질 수 있다(DS 19-1, DS 6-2 와 같은 단일 출처 원칙).
   assert.match(s, /function topQuestions\(entries: KBEntry\[\]\): string\[\] \{/, '슬라이스가 한 함수로 모여 있어야 한다');
   assert.match(s, /\.slice\(0, STARTER_COUNT\)/, '칩은 KB에서 잘라 써야 한다');
-  assert.match(s, /export function tenantConfig[\s\S]*?topQuestions\(tenantKB\(preset\)\)/, 'tenantConfig 가 topQuestions 를 거치지 않는다');
-  assert.match(s, /export function fallbackStarters\(\): string\[\] \{\s*\n\s*return topQuestions\(listKB\(\)\)/, 'fallbackStarters 가 topQuestions 를 거치지 않는다');
+  // 관리 화면에서 저장한 추천 질문(starterOverride)이 있으면 그것을 먼저 쓰고, 없으면 종전대로 topQuestions 를 거친다(채널톡 6).
+  assert.match(s, /export function tenantConfig[\s\S]*?starterOverride\(preset\.id\) \?\? topQuestions\(tenantKB\(preset\)\)/, 'tenantConfig 가 topQuestions 를 거치지 않는다');
+  assert.match(s, /export function fallbackStarters\(\): string\[\] \{\s*\n\s*return starterOverride\(null\) \?\? topQuestions\(listKB\(\)\)/, 'fallbackStarters 가 topQuestions 를 거치지 않는다');
   assert.equal(/starters: \[\s*'/.test(s), false, '칩 문구를 코드에 지어 넣으면 안 된다');
 });
 

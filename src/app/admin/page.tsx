@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 /** 브랜드 마크는 공용 컴포넌트 한 곳에서 온다 — 종전에는 이 파일과 랜딩이 각자 경로 데이터의 사본을 들고 있었다. */
 import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';
 import TestCasesPanel from '@/components/admin/TestCasesPanel';
+import StartersPanel from '@/components/admin/StartersPanel';
 import BrandMark from '@/components/BrandMark';
 
 interface KBEntryView {
@@ -3962,7 +3963,7 @@ export default function AdminPage() {
     // 테넌트 지식도 탭을 열었을 때만 불러온다.
     if (tab === 'tenant' && !tenantView && !tenantBusy && !tenantErr) loadTenant(tenantId);
     // 「응답 테스트」는 기준(고객사) 선택에 목록만 필요하다 — 상세(FAQ 전문)는 받지 않는다(DS 36-3).
-    if (tab === 'test' && tenantList.length === 0) loadTenantList();
+    if ((tab === 'test' || tab === 'kb') && tenantList.length === 0) loadTenantList();
     // 설치 화면도 같은 목록을 쓴다 — 고객사를 고르면 그 식별자가 든 한 줄을 만들어 준다(DS 59-3).
     if (tab === 'install' && tenantList.length === 0) loadTenantList();
   }, [tab, partnerLoaded, partnerBusy, loadPartners, partnerFilter, settleView, settleBusy, settleErr, loadSettlement, settleMonth, settlePartner, tenantView, tenantBusy, tenantErr, loadTenant, tenantId, tenantList.length, loadTenantList]);
@@ -6126,6 +6127,8 @@ export default function AdminPage() {
         </>
         );
       })()}
+
+      {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
 
       {tab === 'rules' && (() => {
         const q = searchNorm(ruleQuery);

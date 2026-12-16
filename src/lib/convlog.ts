@@ -375,6 +375,34 @@ function groupKey(tenant: string | null, message: string): string {
 }
 
 /**
+ * 자료나 규칙으로 답한 질문 중 자주 온 것 — 추천 질문 편집의 제안용.
+ * 고객사별로만 센다(다른 고객사의 말을 섞지 않는다). 개인정보를 가린 기록(`***`)이 든 문장은 뺀다.
+ * 같은 횟수면 최근 것이 먼저다. `accept` 는 호출부가 정한 길이·연락처 규칙.
+ */
+export function frequentAnswered(tenant: string | null, limit: number, accept: (text: string) => boolean): { question: string; count: number }[] {
+  const byKey = new Map<string, { question: string; count: number; lastAt: string }>();
+  for (const l of logs) {
+    if (l.source !== 'kb' && l.source !== 'rule') continue;
+    if ((l.tenant ?? null) !== (tenant ?? null)) continue;
+    const message = (l.message || '').replace(/\s+/g, ' ').trim();
+    if (!message || message.includes('*') || !accept(message)) continue;
+    const key = questionKey(message);
+    const prev = byKey.get(key);
+    if (!prev) byKey.set(key, { question: message, count: 1, lastAt: l.at });
+    else {
+      prev.count += 1;
+      prev.question = message;
+      prev.lastAt = l.at;
+    }
+  }
+  const n = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 8;
+  return [...byKey.values()]
+    .sort((a, b) => b.count - a.count || (a.lastAt < b.lastAt ? 1 : a.lastAt > b.lastAt ? -1 : 0))
+    .slice(0, n)
+    .map(({ question, count }) => ({ question, count }));
+}
+
+/**
  * 「자료에 없어 답하지 못한 질문」 목록. 대시보드가 보여 주던 「기본 안내 n건」은 **수뿐**이어서
  * 그 수를 줄이려면 어떤 자료를 더 써야 하는지 알 길이 없었다(DS 32-2).
  *
