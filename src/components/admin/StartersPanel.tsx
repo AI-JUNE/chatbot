@@ -98,8 +98,10 @@ export default function StartersPanel({ call, tenantIds }: {
           <div key={i} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <label htmlFor={`st-q-${i}`} className="ac-srhide">{i + 1}번 추천 질문</label>
             <input id={`st-q-${i}`} style={{ ...input, flex: '1 1 240px' }} maxLength={maxLen} placeholder="예: 요금이 얼마인가요?" value={r} onChange={(e) => { const v = e.target.value; setRows((x) => x.map((y, j) => (j === i ? v : y))); setNote(''); }} />
+            <span style={{ display: 'inline-flex', gap: 8 }}>
             <button type="button" className="ac-linkbtn" aria-label={`${i + 1}번 추천 질문을 위로`} disabled={i === 0} onClick={() => setRows((x) => { const y = [...x]; [y[i - 1], y[i]] = [y[i], y[i - 1]]; return y; })}>위로</button>
             <button type="button" className="ac-linkbtn" data-tone="danger" aria-label={`${i + 1}번 추천 질문 삭제`} onClick={() => { setRows((x) => x.filter((_, j) => j !== i)); setNote(''); }}>삭제</button>
+            </span>
           </div>
         ))}
       </div>

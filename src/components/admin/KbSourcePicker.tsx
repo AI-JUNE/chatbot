@@ -1,9 +1,9 @@
 'use client';
 // 문서 등록 폼 위의 「가져오기」: 웹페이지 주소 또는 PDF·XLSX 에서 본문을 뽑아 폼에 채운다. 등록은 폼의 미리보기를 거친다.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 const input = { flex: '1 1 220px', minWidth: 0, border: '1px solid var(--line-2)', borderRadius: 10, padding: '8px 10px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
-const btn = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14, cursor: 'pointer' } as const;
+const btn = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14, fontWeight: 600, minHeight: 40, cursor: 'pointer' } as const;
 
 export default function KbSourcePicker({ token, filled, onFill }: {
   token: Record<string, string>;
@@ -15,6 +15,7 @@ export default function KbSourcePicker({ token, filled, onFill }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const run = async (body: string | FormData) => {
     if (busy) return;
@@ -45,9 +46,8 @@ export default function KbSourcePicker({ token, filled, onFill }: {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input id="kb-src-url" style={input} type="url" placeholder="https://example.com/guide" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); fromUrl(); } }} />
         <button type="button" style={btn} aria-disabled={busy} onClick={fromUrl}>{busy ? '가져오는 중…' : '주소에서 가져오기'}</button>
-        <label style={btn}>
-          파일 고르기
-          <input type="file" accept=".pdf,.xlsx" hidden onChange={(e) => {
+        <button type="button" style={btn} aria-disabled={busy} onClick={() => fileRef.current?.click()}>파일 고르기</button>
+        <input ref={fileRef} type="file" accept=".pdf,.xlsx" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
             if (!f) return;
@@ -55,7 +55,6 @@ export default function KbSourcePicker({ token, filled, onFill }: {
             fd.append('file', f);
             run(fd);
           }} />
-        </label>
       </div>
       {error && <p role="alert" className="ac-err">{error}</p>}
       {note && <p role="status" style={{ fontSize: 12, color: 'var(--sub)', marginTop: 6 }}>{note}</p>}
