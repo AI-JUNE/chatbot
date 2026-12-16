@@ -5,6 +5,7 @@
 // 표기 흔들림(동의어·띄어쓰기·오타)은 src/lib/normalize 에서 흡수한다 — 룰은 원문과 압축형 양쪽에 시도.
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
+import { applyAnswerStyle } from '@/lib/botSettings';
 import { matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
@@ -985,7 +986,8 @@ export function previewReply(message: string, tenantId?: string | null): ChatRep
   const sessionId = `tc-preview-${Date.now().toString(36)}-${++previewSeq}`;
   const tenant = tenantContext(tenantId);
   rememberTenant(sessionId, tenant);
-  const result = computeReply(message, sessionId, tenant);
+  const computed = computeReply(message, sessionId, tenant);
+  const result = tenant ? computed : applyAnswerStyle(message, computed);
   const { ticketId: _ticket, ...rest } = result;
   return rest;
 }
@@ -1025,7 +1027,7 @@ function withTenantCTA(result: ChatReply, tenant: TenantContext | null): ChatRep
 
 /** 공통 마무리 — 신뢰도 기반 자동 전환 판정 후 봇 턴을 문맥 버퍼에 적재한다. */
 function finalize(text: string, sessionId: string, result: ChatReply, tenant: TenantContext | null = null): ChatReply {
-  const escalated = maybeAutoEscalate(text, sessionId, result);
+  const escalated = maybeAutoEscalate(text, sessionId, tenant ? result : applyAnswerStyle(text, result));
   const kakao = shouldOfferKakao(escalated) ? resolveKakaoChannel(tenantOf(sessionId)) : null;
   const auto = withTenantCTA(kakao ? { ...escalated, kakao } : escalated, tenant);
   if (auto.source !== 'empty') {

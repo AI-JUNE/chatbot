@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';
 import TestCasesPanel from '@/components/admin/TestCasesPanel';
 import StartersPanel from '@/components/admin/StartersPanel';
+import KbSourcePicker from '@/components/admin/KbSourcePicker';
+import BotSettingsPanel from '@/components/admin/BotSettingsPanel';
 import BrandMark from '@/components/BrandMark';
 
 interface KBEntryView {
@@ -5891,6 +5893,11 @@ export default function AdminPage() {
                 {impErr.maxChars && <p id="kb-imp-chunk-err" className="ac-err">{impErr.maxChars}</p>}
               </div>
             </div>
+            <KbSourcePicker
+              token={authHeaders() as Record<string, string>}
+              filled={!blank(imp.text)}
+              onFill={(title, text) => { setImp((v) => ({ ...v, text, title: blank(v.title) ? title : v.title })); clearImpErr('text'); clearImpErr('title'); }}
+            />
             <div className="ac-field">
               <label htmlFor="kb-imp-text">문서 본문 <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span></label>
               <textarea
@@ -6649,6 +6656,8 @@ export default function AdminPage() {
           </>
         );
       })()}
+
+      {tab === 'rules' && <BotSettingsPanel call={testcasesCall} />}
 
       {tab === 'partner' && (() => {
         const counts = { prospect: 0, contracted: 0, churned: 0 } as Record<AccountView['status'], number>;

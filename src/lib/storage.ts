@@ -64,6 +64,7 @@ export const NAMESPACES: Record<string, Namespace> = {
   opsstats: { id: 'opsstats', label: '월간 보고 집계', pii: false },
   testcases: { id: 'testcases', label: '테스트 케이스', pii: false },
   starters: { id: 'starters', label: '추천 질문', pii: false },
+  botsettings: { id: 'botsettings', label: '답변 설정', pii: false },
   tickets: { id: 'tickets', label: '상담원 요청(개인정보)', pii: true },
   convlog: { id: 'convlog', label: '대화 기록(개인정보)', pii: true },
 };

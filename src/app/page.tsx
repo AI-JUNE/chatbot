@@ -443,3 +443,6 @@ export default function Home() {
     </div>
   );
 }
+
+/** 관리 화면에서 고친 추천 질문이 다시 빌드 없이 반영되게 1분마다 새로 그린다. */
+export const revalidate = 60;
