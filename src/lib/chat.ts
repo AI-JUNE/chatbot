@@ -975,6 +975,21 @@ export function replyTo(message: string, sessionId = 'anon', tenantId?: string |
   return finalize(text, sessionId, computeReply(message, sessionId, tenant), tenant);
 }
 
+let previewSeq = 0;
+
+/**
+ * 배포 전 확인용 답변 계산 — 대화 기록, 월간 집계, 상담원 접수, 카카오·CTA 부착 없이 **자료와 규칙만으로** 답을 만든다.
+ * 질문마다 새 세션을 쓰므로 앞 질문의 문맥이 섞이지 않는다. LLM 은 부르지 않는다.
+ */
+export function previewReply(message: string, tenantId?: string | null): ChatReply {
+  const sessionId = `tc-preview-${Date.now().toString(36)}-${++previewSeq}`;
+  const tenant = tenantContext(tenantId);
+  rememberTenant(sessionId, tenant);
+  const result = computeReply(message, sessionId, tenant);
+  const { ticketId: _ticket, ...rest } = result;
+  return rest;
+}
+
 /**
  * 비동기 진입점 — 룰·KB로 답이 나오지 않고 LLM 게이트가 켜져 있을 때만 생성 모델을 호출한다.
  * LLM이 꺼져 있거나 실패하면 replyTo와 완전히 동일한 결정적 답변을 돌려준다(라우트는 항상 이 함수를 쓴다).

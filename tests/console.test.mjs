@@ -44,7 +44,9 @@ async function loadConsole() {
   const page = readFileSync(path.join(REPO, 'src', 'app', 'admin', 'page.tsx'), 'utf8')
     .replace("import BrandMark from '@/components/BrandMark';", () => mark)
     // 「월간 보고서」 패널도 별도 파일이다 — 이 화면 테스트는 그 안을 보지 않으므로 빈 컴포넌트로 세운다(집계는 ops-report.test.mjs).
-    .replace("import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';", 'const MonthlyReportPanel = (_props: any) => null;');
+    .replace("import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';", 'const MonthlyReportPanel = (_props: any) => null;')
+    // 「테스트 케이스」 패널도 같다(판정은 testcases.test.mjs).
+    .replace("import TestCasesPanel from '@/components/admin/TestCasesPanel';", 'const TestCasesPanel = (_props: any) => null;');
   writeFileSync(path.join(dir, 'AdminPage.tsx'), page);
   linkNodeModules(dir);
   writeFileSync(

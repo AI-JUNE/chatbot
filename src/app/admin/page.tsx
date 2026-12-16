@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 /** 브랜드 마크는 공용 컴포넌트 한 곳에서 온다 — 종전에는 이 파일과 랜딩이 각자 경로 데이터의 사본을 들고 있었다. */
 import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';
+import TestCasesPanel from '@/components/admin/TestCasesPanel';
 import BrandMark from '@/components/BrandMark';
 
 interface KBEntryView {
@@ -4626,6 +4627,16 @@ export default function AdminPage() {
     return on401(res) ? null : res;
   };
 
+  /** 테스트 케이스 일괄 확인용 요청 — 토큰을 붙이고, 401 이면 로그인 화면으로 돌린다(그때는 null). */
+  const testcasesCall = async (url: string, init?: { method: string; body?: string }) => {
+    const res = await afetch(url, {
+      ...(init ?? {}),
+      headers: authHeaders(Boolean(init?.body)),
+      cache: 'no-store',
+    }, init?.method === 'POST' ? CHAT_TEST_TIMEOUT_MS : undefined);
+    return on401(res) ? null : res;
+  };
+
   const downloadLogsCsv = () => downloadFile('/api/admin/logs/export', '대화 기록', 'chat-logs.csv');
 
   // ---- 관리 콘텐츠 백업·복원(KB·룰 — 개인정보 없음) ----
@@ -7762,6 +7773,8 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
+      {tab === 'test' && <TestCasesPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
 
       {tab === 'install' && (
         <section style={S.card} aria-label="설치">
