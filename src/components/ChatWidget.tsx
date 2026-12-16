@@ -1767,7 +1767,7 @@ export default function ChatWidget({
                   <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff', display: 'inline-block' }} />
                   AI가 응대합니다
                 </span>
-                <span style={{ fontSize: 10.5, opacity: .88, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant?.headerNote || '24시간 상담'}</span>
+                <span style={{ fontSize: 10.5, opacity: .88, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant?.headerNote || '등록 자료 기반 안내'}</span>
               </div>
             </div>
             <button onClick={() => closePanel(false)} aria-label="대화 최소화 (대화 내용 유지)" title="최소화" style={headerBtn}><WIcon name="minimize" /></button>
