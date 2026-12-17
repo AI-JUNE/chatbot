@@ -28,8 +28,10 @@ const PRODUCT = [
 ] as const;
 
 const SUPPORT = [
+  ['/#price', '요금'],
+  ['/guide', '사용법'],
   ['/#faq', '자주 묻는 질문'],
-  ['/#demo', '상담창 체험'],
+  ['/#demo', '내 안내문으로 체험'],
 ] as const;
 
 const LEGAL = [

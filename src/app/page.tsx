@@ -1,6 +1,7 @@
 import BrandMark from '@/components/BrandMark';
 import ChatWidget from '@/components/ChatWidget';
 import PublicFooter from '@/components/PublicFooter';
+import TryIt from '@/components/TryIt';
 import { fallbackStarters } from '@/lib/tenantKB';
 import { CONTACT_MAILTO } from '@/lib/site';
 
@@ -21,8 +22,9 @@ export const metadata = { title: 'GOWON Chat | 등록한 자료를 근거로 답
 const NAV = [
   ['#trust', '동작 방식'],
   ['#features', '기능'],
-  ['#channels', '채널'],
   ['#steps', '도입'],
+  ['#price', '요금'],
+  ['/guide', '사용법'],
   ['#faq', '자주 묻는 질문'],
 ] as const;
 
@@ -77,9 +79,9 @@ const TRUST = [
 ] as const;
 
 const SCENES = [
-  { src: '/img/landing/night-office.webp', alt: '야간 사무실에서 문의 화면을 확인하는 모습', title: '야간과 주말 문의', body: '상담사가 없는 시간대의 문의를 1차 응대하고 접수합니다. 상담 연결이 필요한 건은 다음 근무 시간에 이관합니다.' },
-  { src: '/img/landing/ops-team.webp', alt: '운영팀이 함께 상담 현황을 보는 모습', title: '지식 관리', body: '운영 담당자가 FAQ와 안내문을 관리 콘솔에서 직접 수정하며, 수정 내용은 다음 응답부터 반영됩니다.' },
-  { src: '/img/landing/hero-agent.webp', alt: '헤드셋을 쓰고 고객을 응대하는 상담사', title: '상담사 연결', body: '상담사에게 연결할 때 대화 요약과 접수번호를 함께 전달합니다.' },
+  { src: '/img/landing/screen-kb.webp', alt: '관리 화면에서 안내 자료를 등록하는 화면', title: '자료 등록', body: '안내문을 붙여 넣거나 웹페이지, PDF, 엑셀에서 가져옵니다. 등록하면 다음 답변부터 반영됩니다.' },
+  { src: '/img/landing/screen-test.webp', alt: '관리 화면에서 질문 여러 개를 한 번에 시험한 결과 화면', title: '오픈 전 시험', body: '자주 받는 질문을 저장해 두고 한 번에 돌립니다. 맞는 자료로 답했는지 질문마다 표시됩니다.' },
+  { src: '/img/landing/screen-report.webp', alt: '관리 화면의 월간 운영 보고서 화면', title: '월간 보고서', body: '문의 수, 자료로 답한 비율, 답하지 못한 질문을 달마다 봅니다. 다음에 보완할 자료가 보입니다.' },
 ] as const;
 
 const FEATURES = [
@@ -107,11 +109,11 @@ const STEPS = [
   { n: '3', title: '설치 및 오픈', body: '관리 콘솔에서 발급한 설치 코드를 홈페이지에 삽입하면 서비스가 시작됩니다. 별도 개발 작업은 필요하지 않습니다.' },
 ] as const;
 
-const CONSOLE_KPI = [
-  ['오늘 대화', '측정 중'],
-  ['봇 처리율', '측정 중'],
-  ['상담사 전환율', '측정 중'],
-  ['평균 응답', '측정 중'],
+/** 요금 — 대표 확정가(2026-12-15). 부가세 별도, 운영비는 최소 6개월이며 첫 달이 구축비에 포함된다. */
+const PLANS = [
+  { name: '기본', price: '99만 원', unit: '구축 1회', items: ['홈페이지 상담창 설치', '안내 자료 등록과 답변 근거 표시', '상담사 연결 접수', '관리 화면'] },
+  { name: '표준', price: '190만 원', unit: '구축 1회', items: ['기본 구성 전부', '업종 맞춤 응답 규칙과 접수 항목', '질문 일괄 시험으로 오픈 전 검증', '월간 운영 보고서'] },
+  { name: '운영', price: '15만 원', unit: '월', items: ['서버 운영과 점검', '안내 자료 수정 지원', '첫 달은 구축비에 포함', '최소 이용 6개월'] },
 ] as const;
 
 const FAQ = [
@@ -132,12 +134,12 @@ const FAQ = [
     a: '연락처는 접수에 필요한 경우에만 수집하며, 로그와 오류 기록에서는 마스킹합니다. 대화 본문의 영구 저장은 고객사 승인 후에만 활성화합니다.',
   },
   {
-    q: '카카오톡에서도 같은 답을 하나요?',
-    a: '동일한 자료와 응답 규칙을 사용합니다. 채널에 따라 답변 내용과 이관 기준이 달라지지 않습니다.',
+    q: '카카오톡에서도 쓸 수 있나요?',
+    a: '지금은 홈페이지 상담창으로 운영합니다. 카카오톡 채널 응대는 준비 중이며, 운영 중인 채널이 있으면 상담창 안에 채널로 가는 버튼을 둘 수 있습니다.',
   },
   {
     q: '도입 효과는 어떻게 확인하나요?',
-    a: '실측 전에는 효과 수치를 제시하지 않습니다. 운영 콘솔이 봇 처리율과 상담사 전환율을 집계하며, 시범 운영 기간의 실제 데이터로 효과를 판단합니다.',
+    a: '월간 보고서에 문의 수, 자료로 답한 비율, 상담사 연결 건수, 답하지 못한 질문이 나옵니다. 우리가 정한 효과 수치를 약속하지 않고, 고객사의 실제 문의로 판단합니다.',
   },
 ] as const;
 
@@ -195,13 +197,13 @@ export default function Home() {
               등록한 자료를 <span style={{ color: 'var(--brand)' }}>근거로</span> 답하는<br />상담 챗봇
             </h1>
             <p className="lp-lead">
-              FAQ와 안내문을 등록하면 챗봇이 1차 응대를 수행하고, 답변마다 근거 자료를 함께 표시합니다.
-              확인이 필요한 문의는 대화 요약과 함께 상담사에게 이관합니다.
+              쓰던 안내문을 등록하면 홈페이지에서 챗봇이 먼저 답합니다. 답변마다 어느 안내문을 보고 답했는지 함께 보여 주고,
+              안내문에 없는 질문은 지어내지 않고 상담사 연결로 접수합니다.
             </p>
             <div className="lp-cta">
               {/* 적힌 대로 **상담창을 연다**(DS 12-3). `href` 는 그대로 둬 스크립트가 죽어도 체험 섹션으로는 간다. */}
-              <a href="#demo" data-gowon-open className="lp-btn lp-btn-main lp-btn-lg">
-                데모 체험
+              <a href="#demo" className="lp-btn lp-btn-main lp-btn-lg">
+                내 안내문으로 해 보기
               </a>
               <a href="#contact" className="lp-btn lp-btn-lg">
                 도입 상담 요청
@@ -212,35 +214,8 @@ export default function Home() {
             </p>
           </div>
 
-          {/* 대화 예시 — 실제 위젯 화면과 같은 구성(값은 예시 문구).
-            * `<div aria-label>` 은 역할이 generic 이라 스크린리더가 이름으로 읽지 않는다.
-            * `<figure>` 로 둬야 「그림: 상담 화면 예시」로 들어온다.
-            * 이름은 **보이는 figcaption 하나**에서 온다 — `aria-label` 을 함께 적으면 그쪽이
-            * 이름을 이기고, figcaption 은 본문으로 또 읽혀 **같은 문장을 두 번** 듣는다. */}
-          <figure className="lp-panel" style={{ borderRadius: 'var(--r-lg)', overflow: 'hidden', boxShadow: 'var(--shadow-pop)' }}>
-            <div style={{ background: 'var(--brand)', color: '#fff', padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span aria-hidden="true" style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(255,255,255,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14 }}>G</span>
-              <div style={{ lineHeight: 1.25 }}>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>GOWON Chat</div>
-                <div style={{ fontSize: 10.5, opacity: .9 }}>AI 상담 안내</div>
-              </div>
-            </div>
-            <div style={{ background: 'var(--bg)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ alignSelf: 'flex-end', background: 'var(--brand)', color: '#fff', borderRadius: 14, borderBottomRightRadius: 4, padding: '9px 12px', fontSize: 13, maxWidth: '82%' }}>
-                환불은 며칠까지 가능한가요?
-              </div>
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 14, borderBottomLeftRadius: 4, padding: '9px 12px', fontSize: 13, lineHeight: 1.6, maxWidth: '90%' }}>
-                수령일로부터 7일 이내에 신청하실 수 있습니다. 사용 흔적이 있으면 접수가 제한될 수 있습니다.
-              </div>
-              <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderLeft: '3px solid var(--brand)', borderRadius: 10, padding: '8px 10px', fontSize: 11.5, color: 'var(--sub)', maxWidth: '90%' }}>
-                <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 11 }}>근거: 안내문 4. 환불 규정</div>
-                <div style={{ marginTop: 3 }}>“수령일로부터 7일 이내 신청 가능”</div>
-              </div>
-            </div>
-            <figcaption style={{ background: 'var(--bg)', padding: '0 14px 14px', fontSize: 11, color: 'var(--mut)', textAlign: 'center' }}>
-              화면 예시입니다. 실제 답변은 등록한 자료에 따라 달라집니다.
-            </figcaption>
-          </figure>
+          {/* 그림이 아니라 실제로 답한다 — 처음 온 사람이 설명 없이 첫 결과를 본다. */}
+          <TryIt />
         </div>
       </section>
 
@@ -268,23 +243,20 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── 활용 장면 — 사진은 콜봇 포털과 같은 회사 자산이다. 제품 전용 사진 필요: 야간 접수 장면, 상담원 전환 장면. ── */}
-      <section className="lp-sec" aria-labelledby="scenes-h">
+      {/* ── 내 안내문으로 체험 ── */}
+      <section className="lp-sec" aria-labelledby="demo-h">
         <div className="lp-wrap">
-          <div id="scenes" className="lp-sech">
-            <span className="lp-kicker">적용 업무</span>
-            <h2 id="scenes-h">고객센터 1차 응대와 문의 접수</h2>
-          </div>
-          <div className="lp-grid">
-            {SCENES.map((s) => (
-              <div key={s.title} className="lp-card lp-photo">
-                <img src={s.src} alt={s.alt} width={720} height={480} loading="lazy" decoding="async" />
-                <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px', letterSpacing: '-.015em' }}>{s.title}</h3>
-                  <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
-                </div>
-              </div>
-            ))}
+          <div id="demo" className="lp-panel lp-demo">
+            <div className="lp-sech" data-size="sm">
+              <span className="lp-kicker">30초 체험</span>
+              <h2 id="demo-h">내 안내문으로 해 보기</h2>
+              <p>가입 없이, 쓰고 있는 안내문을 붙이고 고객이 물어볼 말을 입력해 보세요. 어느 대목을 보고 답했는지까지 나옵니다.</p>
+            </div>
+            <TryIt own />
+            <p className="lp-note">
+              완성된 상담창은 이 페이지 오른쪽 아래에 있습니다.{' '}
+              <button type="button" data-gowon-open className="lp-btn">상담창 열기</button>
+            </p>
           </div>
         </div>
       </section>
@@ -312,8 +284,29 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── 관리 화면 ── */}
+      <section className="lp-sec" aria-labelledby="scenes-h">
+        <div className="lp-wrap">
+          <div id="scenes" className="lp-sech">
+            <span className="lp-kicker">관리 화면</span>
+            <h2 id="scenes-h">등록하고, 시험하고, 결과를 봅니다</h2>
+          </div>
+          <div className="lp-grid">
+            {SCENES.map((s) => (
+              <div key={s.title} className="lp-card lp-photo lp-shot">
+                <img src={s.src} alt={s.alt} width={720} height={480} loading="lazy" decoding="async" />
+                <div>
+                  <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px', letterSpacing: '-.015em' }}>{s.title}</h3>
+                  <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ── 채널 ── */}
-      <section className="lp-sec" aria-labelledby="channels-h">
+      <section className="lp-sec" data-face="white" aria-labelledby="channels-h">
         <div className="lp-wrap">
           <div id="channels" className="lp-sech">
             <span className="lp-kicker">채널</span>
@@ -335,11 +328,12 @@ export default function Home() {
       </section>
 
       {/* ── 도입 단계 ── */}
-      <section className="lp-sec" data-face="white" aria-labelledby="steps-h">
+      <section className="lp-sec" aria-labelledby="steps-h">
         <div className="lp-wrap">
           <div id="steps" className="lp-sech">
             <span className="lp-kicker">도입</span>
             <h2 id="steps-h">도입 절차</h2>
+            <p>자료를 받은 날부터 구성에 따라 2~3주 안에 엽니다. 화면별 쓰는 법은 <a href="/guide">사용법</a>에 있습니다.</p>
           </div>
           <div className="lp-grid">
             {STEPS.map((s) => (
@@ -353,44 +347,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── 운영 콘솔 미리보기 ── */}
-      <section className="lp-sec" aria-labelledby="metrics-h">
+      {/* ── 요금 ── */}
+      <section className="lp-sec" data-face="white" aria-labelledby="price-h">
         <div className="lp-wrap">
-          <div className="lp-sech">
-            <span className="lp-kicker">운영</span>
-            <h2 id="metrics-h">운영 지표</h2>
-            <p>운영 콘솔에서 대화량, 봇 처리율, 상담사 전환율을 집계합니다. 측정 전인 지표는 「측정 중」으로 표시합니다.</p>
+          <div id="price" className="lp-sech">
+            <span className="lp-kicker">요금</span>
+            <h2 id="price-h">구축 1회와 월 운영비</h2>
+            <p>모든 금액은 부가세 별도입니다. 문의 건수에 따라 늘어나는 요금은 없습니다.</p>
           </div>
-          <div className="lp-panel" style={{ padding: 20 }}>
-            <div className="lp-kpi">
-              {CONSOLE_KPI.map(([label, value]) => (
-                <div key={label} className="lp-stat">
-                  <span>{label}</span>
-                  <b>{value}</b>
-                </div>
-              ))}
-            </div>
-            <p className="lp-note">
-              운영을 시작하면 실제 집계값이 표시됩니다.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── 체험 ── */}
-      <section className="lp-sec" data-face="white" aria-labelledby="demo-h">
-        <div className="lp-wrap">
-          <div id="demo" className="lp-panel lp-demo" style={{ padding: '30px 26px' }}>
-            <div className="lp-sech" data-size="sm">
-              <span className="lp-kicker">데모</span>
-              <h2 id="demo-h">상담창 데모</h2>
-              <p>이 페이지의 상담창은 실제 제품 화면입니다. 답변 근거 표시와 상담사 연결 절차를 확인할 수 있습니다.</p>
-            </div>
-            {/* 「오른쪽 아래를 보세요」는 화면을 보는 사람에게만 닿는 안내였다(WCAG 1.3.3) — 누를 수 있는
-              * 단추로 바꿔 위치를 몰라도 시작할 수 있게 한다. 누르면 상담창이 열리고 입력창으로 초점이 간다. */}
-            <button type="button" data-gowon-open className="lp-btn lp-btn-main lp-btn-lg">
-              상담창 열기 <Icon name="arrow" size={17} />
-            </button>
+          <div className="lp-grid lp-price">
+            {PLANS.map((p) => (
+              <div key={p.name} className="lp-panel lp-plan">
+                <h3>{p.name}</h3>
+                <p className="lp-plan-price"><small>{p.unit}</small> <b>{p.price}</b></p>
+                <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -420,13 +392,12 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="contact" className="lp-sech">
             <h2 id="contact-h">도입 문의</h2>
-            <p>운영 중인 안내 자료를 등록해 실제 문의 기준으로 응답 품질을 검증합니다. 도입 여부는 시범 운영 기간의 집계값으로 판단합니다.</p>
+            <p>업종과 자주 받는 문의를 알려 주시면, 그 안내문으로 답하는 시험 주소를 먼저 보여 드립니다.</p>
           </div>
           {/* 주소·제목은 `lib/site` 한 곳에서 온다 — 푸터도 같은 값을 본다(사본이 없으면 갈라지지 않는다). */}
           <a href={CONTACT_MAILTO} className="lp-btn lp-btn-lg lp-btn-ondark">
             도입 문의 보내기
           </a>
-          <p className="lp-note">현재 화면은 데모입니다. 도입 후에는 고객사 안내 자료와 상담 창구로 연결됩니다.</p>
         </div>
       </section>
       </main>

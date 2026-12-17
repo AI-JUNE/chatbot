@@ -50,7 +50,7 @@ test('시크릿이 소스에 하드코딩되어 있지 않다', () => {
 });
 
 /* ── AICC 웹개편 3단계: 활용 장면 사진 카드 ── */
-test('랜딩 활용 장면: 사진 3장이 실제로 있고 대체 글이 있으며 꾸밈 기호가 없다', () => {
+test('랜딩 관리 화면 그림: 실제 화면 캡처 3장이 있고 대체 글이 있으며 꾸밈 기호가 없다', () => {
   const s = read('src/app/page.tsx');
   const srcs = [...s.matchAll(/src: '(\/img\/landing\/[^']+\.webp)'/g)].map((m) => m[1]);
   assert.equal(srcs.length, 3);
@@ -967,7 +967,7 @@ test('랜딩에 설치 스니펫·개발자용 정보가 노출되지 않는다'
 
 test('랜딩이 의사결정에 필요한 섹션을 갖춘다', () => {
   const s = read('src/app/page.tsx');
-  for (const anchor of ['id="trust"', 'id="features"', 'id="channels"', 'id="steps"', 'id="faq"', 'id="demo"', 'id="contact"']) {
+  for (const anchor of ['id="trust"', 'id="features"', 'id="channels"', 'id="steps"', 'id="price"', 'id="faq"', 'id="demo"', 'id="contact"']) {
     assert.ok(s.includes(anchor), `랜딩 섹션 누락: ${anchor}`);
   }
   assert.match(s, /인공지능\(AI\)이 응대합니다/, 'AI 고지');
@@ -983,7 +983,7 @@ test('랜딩이 근거 없는 성과 수치·타사 이름을 쓰지 않는다',
     const inUi = new RegExp(`['\`"][^'\`"\\n]*${brand}[^'\`"\\n]*['\`"]`);
     assert.equal(inUi.test(s), false, `화면 문구에 타사명이 있다: ${brand}`);
   }
-  assert.match(s, /측정 중/, '값이 없는 지표는 「측정 중」으로 표시해야 한다');
+  assert.doesNotMatch(s, /'측정 중'/, '값이 없는 지표 칸을 첫 화면에 늘어놓지 않는다(상용 개편 12-22)');
 });
 
 test('설치 안내는 관리 콘솔 안에 있고 배포 주소를 하드코딩하지 않는다', () => {
@@ -1812,10 +1812,10 @@ test('robots.txt 가 콘솔·API·위젯 프레임을 크롤 대상에서 뺀다
   assert.ok(!/https:\/\/[a-z0-9.-]+\.(vercel\.app|com)/.test(s), '배포 주소를 여기 적으면 안 된다(@/lib/site)');
 });
 
-test('sitemap 은 공개 화면 3장만 싣고 날짜를 지어내지 않는다', () => {
+test('sitemap 은 공개 화면 4장만 싣고 날짜를 지어내지 않는다', () => {
   assert.ok(has('src/app/sitemap.ts'), 'app/sitemap.ts 가 있어야 한다');
   const s = read('src/app/sitemap.ts');
-  for (const p of ['/`', '/terms`', '/privacy`']) assert.ok(s.includes(p), `${p} 가 없다`);
+  for (const p of ['/`', '/guide`', '/terms`', '/privacy`']) assert.ok(s.includes(p), `${p} 가 없다`);
   for (const p of ['/admin', '/widget', '/api']) {
     assert.ok(!s.includes(p), `${p} 는 사이트맵에 넣지 않는다`);
   }
@@ -5244,8 +5244,6 @@ test('랜딩 섹션이 전면 띠 + 본문 폭 두 겹이고 흰 면/바탕 면�
   // 흰 면 위의 카드는 바탕 면 색을 입고, 그 안의 칸은 거꾸로 흰색이 된다(둘이 같은 색이면 경계가 없다).
   assert.match(css, /\.lp-sec\[data-face="white"\] \.lp-card,\.lp-sec\[data-face="white"\] \.lp-panel\{background:var\(--bg\)\}/, '흰 면 위 카드의 짝바꿈이 없다');
   assert.match(css, /\.lp-sec\[data-face="white"\] \.lp-stat\{background:var\(--surface\)\}/, '상자 안의 칸이 상자와 같은 색이 된다');
-  // KPI 칸도 규격이 CSS 한 곳이다(인라인 바탕이면 위 짝바꿈이 닿지 않는다).
-  assert.match(page, /<div key=\{label\} className="lp-stat">/, 'KPI 칸이 인라인 규격으로 돌아갔다');
 });
 
 test('랜딩 섹션 아홉 곳이 스크린리더에 이름 붙은 region 으로 보인다 (DS 82-2)', () => {

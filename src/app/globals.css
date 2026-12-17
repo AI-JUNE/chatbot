@@ -790,3 +790,69 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
   /* 제목만 장 끝에 남고 카드가 다음 장으로 넘어가지 않게 한다. */
   .lp-sech{break-after:avoid}
 }
+
+/* ── 상용 개편 12-22: 그 자리에서 답하는 체험, 요금, 관리 화면 그림 ── */
+.lp-try{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);overflow:hidden;display:flex;flex-direction:column;min-width:0;text-align:left}
+.lp-try-head{display:flex;align-items:center;gap:10px;background:var(--brand);color:#fff;padding:12px 16px}
+.lp-try-head b{display:block;font-size:14px}
+.lp-try-head small{display:block;font-size:13px}
+.lp-try-av{width:34px;height:34px;border-radius:50%;background:var(--brand-600);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex:none}
+.lp-try-tabs{display:flex;gap:6px;padding:10px 12px 0;background:var(--bg)}
+.lp-try-tabs button{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--sub);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.lp-try-tabs button[aria-pressed="true"]{border-color:var(--brand);background:var(--brand-50);color:var(--brand-600)}
+.lp-try-log{background:var(--bg);padding:12px;display:flex;flex-direction:column;gap:10px;height:236px;overflow-y:auto}
+.lp-try-bot,.lp-try-me{padding:10px 12px;font-size:14px;line-height:1.6;border-radius:14px;max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}
+.lp-try-bot{background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px;align-self:flex-start}
+.lp-try-me{background:var(--brand);color:#fff;border-bottom-right-radius:4px;align-self:flex-end}
+.lp-try-cite{display:block;margin-top:8px;padding:8px 10px;background:var(--brand-50);border-left:3px solid var(--brand);border-radius:6px;font-size:13px;color:var(--sub)}
+.lp-try-cite b{color:var(--brand-600);margin-right:4px}
+.lp-try-cite q{display:block;margin-top:3px}
+.lp-try-chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 0}
+.lp-try-chips button{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid var(--brand-200);background:var(--surface);color:var(--brand-600);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+.lp-try-input{display:flex;gap:8px;padding:10px 12px 12px}
+.lp-try-input input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;font-size:16px}
+.lp-try-input button{min-height:44px;padding:0 16px;border:0;border-radius:8px;background:var(--brand);color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+@media (hover:hover){
+  .lp-try-chips button:hover,.lp-try-tabs button:hover{border-color:var(--brand)}
+  .lp-try-input button:hover{background:var(--brand-600)}
+}
+.lp-tryown{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:stretch}
+.lp-tryown-doc{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lp-tryown-doc label{font-size:14px;font-weight:700}
+.lp-tryown-doc textarea{flex:1;min-height:260px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit;font:inherit;font-size:16px;line-height:1.6;resize:vertical}
+.lp-tryown-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.lp-tryown-foot button{min-height:40px;padding:0 14px;border:1px solid var(--brand-200);border-radius:8px;background:var(--surface);color:var(--brand-600);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.lp-tryown-foot span{font-size:13px;color:var(--sub)}
+.lp-tryown-err{margin:0;font-size:14px;color:var(--danger)}
+.lp-tryown .lp-try-log{height:auto;flex:1;min-height:180px;max-height:420px}
+.lp-demo{padding:32px 24px}
+.lp-plan{padding:24px}
+.lp-plan h3{font-size:18px;font-weight:800;margin:0}
+.lp-plan-price{margin:12px 0 16px;display:flex;align-items:baseline;gap:8px}
+.lp-plan-price small{font-size:14px;color:var(--sub)}
+.lp-plan-price b{font-size:28px;font-weight:800;letter-spacing:-.02em}
+.lp-plan ul{margin:0;padding-left:18px;font-size:14px;line-height:1.9;color:var(--sub)}
+.lp-sech a{color:var(--brand-600);text-decoration:underline}
+.lp-shot img{object-position:top left}
+@media (max-width:900px){
+  .lp-tryown{grid-template-columns:1fr}
+  .lp-tryown-doc textarea{min-height:200px}
+  .lp-demo{padding:24px 16px}
+}
+@media print{
+  .lp-try-input,.lp-try-chips,.lp-try-tabs{display:none}
+}
+/* 사용법 한 화면 */
+.lp-guide h1{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.03em;line-height:1.25;margin:8px 0 12px}
+.lp-guide-steps{list-style:none;margin:0;padding:0;display:grid;gap:24px}
+.lp-guide-step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:center;padding:24px}
+.lp-guide-step h2{font-size:18px;font-weight:800;margin:12px 0}
+.lp-guide-step ul{margin:0;padding-left:18px;font-size:16px;line-height:1.8}
+.lp-guide-step p{margin:12px 0 0;font-size:14px;color:var(--brand-600);font-weight:600}
+.lp-guide-step img{width:100%;height:auto;border:1px solid var(--line);border-radius:var(--r);display:block}
+.lp-guide-n{display:inline-flex;width:32px;height:32px;border-radius:50%;background:var(--brand);color:#fff;align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.lp-guide-a{font-size:14px;color:var(--sub);line-height:1.75;margin:10px 0 0}
+.lp-guide-contact{margin:24px 0 0}
+@media (max-width:900px){
+  .lp-guide-step{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
+}
