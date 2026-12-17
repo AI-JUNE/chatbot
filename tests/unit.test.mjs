@@ -1635,12 +1635,12 @@ test('이름 붙인 상자가 보조기술에 전달된다 — generic div 금�
       assert.match(tag, /role="/, `${f}: 이름만 있고 역할이 없는 div — ${tag.slice(0, 90)}`);
     }
   }
-  // 랜딩 히어로 예시는 figure/figcaption 으로 묶여 「예시」임이 먼저 전달된다.
-  const page = read('src/app/page.tsx');
-  // 이름은 보이는 figcaption 하나에서 온다 — aria-label 을 함께 적으면 같은 문장을 두 번 듣는다.
-  assert.match(page, /<figure className="lp-panel"/, '히어로 예시가 figure 가 아니다');
-  assert.equal(/<figure[^>]*aria-label/.test(page), false, 'figure 에 aria-label 이 겹쳐 같은 문장을 두 번 읽는다');
-  assert.match(page, /<figcaption/, '예시 안내문이 figcaption 으로 묶이지 않았다');
+  // 첫 화면 체험: 대화 칸은 log, 업종 고르기는 이름 붙은 group, 기다림 표시는 status 로 들린다.
+  const tryit = read('src/components/TryIt.tsx');
+  for (const [tag] of tryit.matchAll(/<div[^>]*aria-label(?:by)?=[^>]*>/g)) {
+    assert.match(tag, /role="/, `TryIt: 이름만 있고 역할이 없는 div — ${tag.slice(0, 90)}`);
+  }
+  assert.match(tryit, /role="log" aria-live="polite"/, '체험 대화 칸이 새 답변을 알리지 않는다');
   // 콘솔 미리보기의 타이핑 표시는 위젯과 같은 규격(role="status")이어야 들린다.
   const admin = read('src/app/admin/page.tsx');
   assert.match(admin, /<div role="status" className="ac-pv-bot" aria-label="답변을 작성하고 있습니다">/, '콘솔 타이핑 표시가 위젯 규격을 따르지 않는다');

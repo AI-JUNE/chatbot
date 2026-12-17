@@ -111,9 +111,9 @@ const STEPS = [
 
 /** 요금 — 대표 확정가(2026-12-15). 부가세 별도, 운영비는 최소 6개월이며 첫 달이 구축비에 포함된다. */
 const PLANS = [
-  { name: '기본', price: '99만 원', unit: '구축 1회', items: ['홈페이지 상담창 설치', '안내 자료 등록과 답변 근거 표시', '상담사 연결 접수', '관리 화면'] },
-  { name: '표준', price: '190만 원', unit: '구축 1회', items: ['기본 구성 전부', '업종 맞춤 응답 규칙과 접수 항목', '질문 일괄 시험으로 오픈 전 검증', '월간 운영 보고서'] },
-  { name: '운영', price: '15만 원', unit: '월', items: ['서버 운영과 점검', '안내 자료 수정 지원', '첫 달은 구축비에 포함', '최소 이용 6개월'] },
+  { name: '기본', price: '99만 원', unit: '구축 1회', items: ['안내 자료 기반 답변과 근거 표시', '홈페이지 설치', '답하지 못한 문의를 담당자 메일로 알림', '자료를 직접 고치는 관리 화면', '수정 2회'] },
+  { name: '표준', price: '190만 원', unit: '구축 1회', items: ['기본 구성 전부', '등록 자료 안에서 문장으로 답하는 AI 답변 (AI 사용료 실비 별도)', '카카오톡 채널 상담 버튼', '견적 문의 접수 흐름', '수정 3회와 사용 교육'] },
+  { name: '운영', price: '15만 원', unit: '월', items: ['바뀐 자료 반영 월 2회', '월간 문의 기록 보고', '평일 주간 장애 확인과 복구', '첫 달은 구축비에 포함', '최소 이용 6개월'] },
 ] as const;
 
 const FAQ = [
@@ -201,7 +201,7 @@ export default function Home() {
               안내문에 없는 질문은 지어내지 않고 상담사 연결로 접수합니다.
             </p>
             <div className="lp-cta">
-              {/* 적힌 대로 **상담창을 연다**(DS 12-3). `href` 는 그대로 둬 스크립트가 죽어도 체험 섹션으로는 간다. */}
+              {/* 적힌 대로 체험 절로 간다. 완성된 상담창은 아래 안내 줄의 링크가 연다(DS 12-3). */}
               <a href="#demo" className="lp-btn lp-btn-main lp-btn-lg">
                 내 안내문으로 해 보기
               </a>
@@ -333,7 +333,7 @@ export default function Home() {
           <div id="steps" className="lp-sech">
             <span className="lp-kicker">도입</span>
             <h2 id="steps-h">도입 절차</h2>
-            <p>자료를 받은 날부터 구성에 따라 2~3주 안에 엽니다. 화면별 쓰는 법은 <a href="/guide">사용법</a>에 있습니다.</p>
+            <p>자료를 받은 날부터 기본 구성은 2주, 표준 구성은 3주 걸립니다. 화면별 쓰는 법은 <a href="/guide">사용법</a>에 있습니다.</p>
           </div>
           <div className="lp-grid">
             {STEPS.map((s) => (
@@ -353,7 +353,7 @@ export default function Home() {
           <div id="price" className="lp-sech">
             <span className="lp-kicker">요금</span>
             <h2 id="price-h">구축 1회와 월 운영비</h2>
-            <p>모든 금액은 부가세 별도입니다. 문의 건수에 따라 늘어나는 요금은 없습니다.</p>
+            <p>모든 금액은 부가세 별도입니다. 서버는 고객사 명의로 준비하며 서버 비용은 실비입니다.</p>
           </div>
           <div className="lp-grid lp-price">
             {PLANS.map((p) => (

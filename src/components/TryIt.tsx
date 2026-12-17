@@ -90,7 +90,7 @@ export default function TryIt({ own = false }: { own?: boolean }) {
               )}
             </div>
           ))}
-        {busy && <div className="lp-try-bot" aria-label="답변을 찾는 중">…</div>}
+        {busy && <div className="lp-try-bot" role="status" aria-label="답변을 찾는 중">…</div>}
       </div>
       {!own && (
         <div className="lp-try-chips">
