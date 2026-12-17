@@ -60,6 +60,6 @@ export function tryAnswer(text: string, question: string): TryResult {
     found: true,
     answer: bodyOf(best.answer, best.question),
     source: c.source,
-    excerpt: (c as { excerpt?: string }).excerpt ?? '',
+    excerpt: c.snippet,
   };
 }

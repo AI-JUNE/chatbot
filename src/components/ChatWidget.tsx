@@ -1761,13 +1761,13 @@ export default function ChatWidget({
               {avatarChar}
             </span>
             <div style={{ lineHeight: 1.25, minWidth: 0, flex: 1 }}>
-              <div style={{ fontWeight: 800, fontSize: 14.5, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+              <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 700, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
                   <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff', display: 'inline-block' }} />
                   AI가 응대합니다
                 </span>
-                <span style={{ fontSize: 10.5, opacity: .88, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant?.headerNote || '등록 자료 기반 안내'}</span>
+                <span style={{ fontSize: 12, opacity: .92, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant?.headerNote || '등록 자료 기반 안내'}</span>
               </div>
             </div>
             <button onClick={() => closePanel(false)} aria-label="대화 최소화 (대화 내용 유지)" title="최소화" style={headerBtn}><WIcon name="minimize" /></button>
@@ -1852,7 +1852,7 @@ export default function ChatWidget({
                       {avatarChar}
                     </span>
                   )}
-                  <div style={{ maxWidth: '80%', minWidth: 0 }}>
+                  <div style={{ maxWidth: mine ? '82%' : '88%', minWidth: 0 }}>
                     <div
                       style={{
                         background: mine ? 'var(--brand)' : 'var(--surface)',
@@ -1862,9 +1862,9 @@ export default function ChatWidget({
                         borderRadius: 14,
                         borderBottomRightRadius: mine ? 4 : 14,
                         borderBottomLeftRadius: mine ? 14 : 4,
-                        padding: '10px 13px',
-                        fontSize: 13.5,
-                        lineHeight: 1.6,
+                        padding: '10px 14px',
+                        fontSize: 15,
+                        lineHeight: 1.65,
                         whiteSpace: 'pre-wrap',
                         // 고객이 긴 URL·주문번호처럼 끊을 수 없는 문자열을 치면(links, tracking id)
                         // body 의 word-break:keep-all(한글 어절 보존)만으로는 줄바꿈이 안 돼
@@ -1877,7 +1877,7 @@ export default function ChatWidget({
                     >
                       {m.text}
                     </div>
-                    <div style={{ fontSize: 10.5, color: 'var(--mut)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>
+                    <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>
                       {mounted && m.at ? clock(m.at) : ''}
                     </div>
 
@@ -1917,8 +1917,8 @@ export default function ChatWidget({
                     )}
 
                     {m.citation && (
-                      <div style={{ fontSize: 11.5, lineHeight: 1.55, color: 'var(--sub)', background: 'var(--surface)', border: '1px solid var(--line)', borderLeft: '3px solid var(--brand)', borderRadius: 10, padding: '8px 10px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 11 }}>근거: {m.citation.source}</div>
+                      <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: 'var(--sub)', background: 'var(--brand-50)', borderLeft: '3px solid var(--brand)', borderRadius: 8, padding: '9px 11px' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 12 }}>근거: {m.citation.source}</div>
                         <div style={{ marginTop: 3, wordBreak: 'break-word' }}>“{m.citation.snippet}”</div>
                       </div>
                     )}
@@ -2221,7 +2221,7 @@ export default function ChatWidget({
           {/* ── 빠른 답장(등록된 FAQ 질문 그대로) ── */}
           {showStarters && (
             <div style={{ padding: '10px 14px 0', background: 'var(--surface)', borderTop: '1px solid var(--line)' }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--mut)', marginBottom: 7 }}>추천 질문</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--sub)', marginBottom: 8 }}>추천 질문</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {starters.map((q) => (
                   <button key={q} onClick={() => sendText(q)} aria-disabled={busy || undefined} style={chip(busy)}>{q}</button>
@@ -2260,7 +2260,7 @@ export default function ChatWidget({
               // 들어온 순간 읽혀야 한다(눈으로 보는 사람에게는 칸 아래에 늘 떠 있다). DS 45-2
               aria-describedby={input.length > COUNT_FROM ? 'gw-count gw-pii' : 'gw-pii'}
               // 초점 표시(outline)를 지우지 않는다 — globals.css 의 :focus-visible 가 그린다(DS 14-2).
-              style={{ flex: 1, minWidth: 0, border: `1px solid ${tooLong ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 999, padding: '11px 15px', fontSize: 13.5, color: 'var(--ink)', background: 'var(--bg)' }}
+              style={{ flex: 1, minWidth: 0, border: `1px solid ${tooLong ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 999, padding: '11px 15px', fontSize: 16, color: 'var(--ink)', background: 'var(--bg)' }}
             />
             <button
               onClick={send}
@@ -2284,7 +2284,7 @@ export default function ChatWidget({
                 : `${input.length} / ${MAX_INPUT_LEN}자`}
             </div>
           )}
-          <div style={{ padding: '0 14px 10px', background: 'var(--surface)', fontSize: 10.5, lineHeight: 1.45, color: 'var(--mut)', textAlign: 'center' }}>
+          <div style={{ padding: '0 14px 10px', background: 'var(--surface)', fontSize: 12, lineHeight: 1.5, color: 'var(--sub)', textAlign: 'center' }}>
             <p style={{ margin: 0 }}>{tenant?.aiNotice || 'AI 자동응답입니다. 정확한 확인이 필요하면 상담사 전환을 요청해 주세요.'}</p>
             {/* 테넌트가 바꿀 수 없는 자리에 둔다 — 고원이 방침으로 한 약속이지 고객사 문구가 아니다. */}
             <p id="gw-pii" style={{ margin: '3px 0 0' }}>{SENSITIVE_INPUT_NOTICE}</p>

@@ -21,6 +21,7 @@ test('체험: 예시 질문 12개가 모두 맞는 대목으로 답한다', asyn
       assert.equal(r.found, true, `${s.id}: ${q}`);
       assert.ok(r.answer.includes(EXPECT[s.id][i]), `${s.id}: ${q} => ${r.answer}`);
       assert.ok(r.source, `${s.id}: ${q} 근거 이름 없음`);
+      assert.ok(r.excerpt, `${s.id}: ${q} 근거 문장 없음`);
     });
   }
 });

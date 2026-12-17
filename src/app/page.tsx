@@ -210,7 +210,7 @@ export default function Home() {
               </a>
             </div>
             <p className="lp-note">
-              홈페이지에 설치 코드를 삽입하는 방식으로, 별도 개발 작업이 필요하지 않습니다.
+              설치 코드 한 줄로 쓰던 홈페이지에 붙습니다. <a href="#demo" data-gowon-open className="lp-inline">완성된 상담창 열어 보기</a>
             </p>
           </div>
 

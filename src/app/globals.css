@@ -856,3 +856,4 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 @media (max-width:900px){
   .lp-guide-step{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
 }
+.lp-inline{display:inline-block;padding:10px 0;color:var(--brand-600);font-weight:600;text-decoration:underline}

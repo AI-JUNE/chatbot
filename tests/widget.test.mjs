@@ -508,9 +508,8 @@ test('호스트 화면의 「상담창 열기」가 실제로 상담창을 연�
   assert.match(door.slice(0, 500), /inputRef\.current\?\.focus\(\)/, '이미 열려 있으면 입력창으로 초점을 옮긴다');
   assert.equal(/preventDefault/.test(body), false, '기본 이동을 막으면 스크립트가 죽었을 때 갈 곳이 없다');
 
-  // 랜딩: 히어로 CTA 는 링크를 유지한 채(스크립트 없이도 섹션으로 간다) 상담창을 연다.
-  const hero = land.slice(land.indexOf('데모 체험') - 400, land.indexOf('데모 체험'));
-  assert.match(hero, /<a href="#demo" data-gowon-open/, '히어로 CTA 가 적힌 대로 동작한다');
+  // 랜딩: 히어로 CTA 는 「내 안내문으로 해 보기」 절로 가는 링크다(상담창을 열면 적힌 말과 다른 일을 한다).
+  assert.match(land, /<a href="#demo" className="lp-btn lp-btn-main lp-btn-lg">\s*내 안내문으로 해 보기/, '히어로 CTA 가 적힌 대로 동작한다');
 
   // 체험 섹션: 「오른쪽 아래」 같은 위치 안내만으로 시작하게 두지 않는다(WCAG 1.3.3).
   assert.match(land, /<button type="button" data-gowon-open[\s\S]{0,320}상담창 열기/, '누를 수 있는 단추가 있다');
