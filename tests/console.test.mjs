@@ -49,6 +49,7 @@ async function loadConsole() {
     .replace("import BotSettingsPanel from '@/components/admin/BotSettingsPanel';", 'const BotSettingsPanel = (_props: any) => null;')
     .replace("import KbSourcePicker from '@/components/admin/KbSourcePicker';", 'const KbSourcePicker = (_props: any) => null;')
     .replace("import TestCasesPanel from '@/components/admin/TestCasesPanel';", 'const TestCasesPanel = (_props: any) => null;')
+    .replace("import OpenStepsCard from '@/components/admin/OpenStepsCard';", 'const OpenStepsCard = (_props: any) => null;')
     // 「추천 질문」 패널도 같다(저장 규칙은 starters.test.mjs).
     .replace("import StartersPanel from '@/components/admin/StartersPanel';", 'const StartersPanel = (_props: any) => null;');
   writeFileSync(path.join(dir, 'AdminPage.tsx'), page);

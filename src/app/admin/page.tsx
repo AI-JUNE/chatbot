@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Keyb
 /** 브랜드 마크는 공용 컴포넌트 한 곳에서 온다 — 종전에는 이 파일과 랜딩이 각자 경로 데이터의 사본을 들고 있었다. */
 import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';
 import TestCasesPanel from '@/components/admin/TestCasesPanel';
+import OpenStepsCard from '@/components/admin/OpenStepsCard';
 import StartersPanel from '@/components/admin/StartersPanel';
 import KbSourcePicker from '@/components/admin/KbSourcePicker';
 import BotSettingsPanel from '@/components/admin/BotSettingsPanel';
@@ -5206,6 +5207,7 @@ export default function AdminPage() {
       </div>
       {tab === 'dash' && (
         <>
+          <OpenStepsCard call={testcasesCall} go={goTab} />
           <section style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
             <h2 style={{ ...S.h2, marginRight: 'auto' }}>오늘 응대 현황</h2>
             <SyncStatus at={escSyncAt} onRefresh={() => loadEsc()} />

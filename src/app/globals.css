@@ -857,3 +857,19 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
   .lp-guide-step{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
 }
 .lp-inline{display:inline-block;padding:10px 0;color:var(--brand-600);font-weight:600;text-decoration:underline}
+/* 관리 콘솔 첫 화면: 오픈 준비 3단계 */
+.ac-open{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:16px}
+.ac-open-top{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.ac-open-top h2{font-size:16px;font-weight:800;margin:0 auto 0 0}
+.ac-open-top a,.ac-open-top button{display:inline-flex;align-items:center;min-height:40px;font-size:13px;color:var(--brand-600);background:none}
+.ac-open-top a{text-decoration:underline}
+.ac-open ol{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ac-open li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-content:start;padding:12px;background:var(--bg);border-radius:var(--r-sm)}
+.ac-open-n{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--brand);color:#fff;font-size:14px;font-weight:800}
+.ac-open li[data-done] .ac-open-n{background:var(--success)}
+.ac-open-txt{display:grid;gap:2px}
+.ac-open-txt b{font-size:14px}
+.ac-open-txt small{font-size:13px;color:var(--sub);line-height:1.5}
+.ac-open li button{grid-column:1 / -1;min-height:40px;border-radius:var(--r-sm);background:var(--brand-50);color:var(--brand-600);font-size:14px;font-weight:600;border:1px solid var(--brand-200)}
+@media (max-width:900px){.ac-open ol{grid-template-columns:minmax(0,1fr)}}
+@media print{.ac-open{display:none}}
