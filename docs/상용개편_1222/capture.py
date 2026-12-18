@@ -63,7 +63,7 @@ def login(page):
 
 
 def admin_assets(browser):
-    ctx = browser.new_context(viewport={'width': 1200, 'height': 800})
+    ctx = browser.new_context(viewport={'width': 1000, 'height': 667})
     page = ctx.new_page()
     login(page)
     for tab, name in (('kb', 'kb'), ('test', 'test'), ('install', 'install'), ('report', 'report')):
@@ -75,6 +75,11 @@ def admin_assets(browser):
             page.locator('[data-testid="testcases-panel"]').evaluate(
                 'e => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 70)')
             page.wait_for_timeout(500)
+        page.evaluate('''() => {
+            const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n; (n = w.nextNode());) n.nodeValue = n.nodeValue.replaceAll('http://localhost:3917', 'https://chat.example.co.kr');
+            document.querySelectorAll('input, textarea').forEach(e => { if (e.value && e.value.includes('localhost:3917')) e.value = e.value.replace('http://localhost:3917', 'https://chat.example.co.kr'); });
+        }''')
         save_webp(page, name)
     ctx.close()
 
