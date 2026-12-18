@@ -109,6 +109,9 @@ const STEPS = [
   { n: '3', title: '설치 및 오픈', body: '관리 콘솔에서 발급한 설치 코드를 홈페이지에 삽입하면 서비스가 시작됩니다. 별도 개발 작업은 필요하지 않습니다.' },
 ] as const;
 
+/** 금액 표 공개 여부. 대표 결정(공개 여부) 전까지 숨기고 「상담 후 안내」만 보인다. 켜면 아래 표가 나온다. */
+const SHOW_PRICES = false;
+
 /** 요금 — 대표 확정가(2026-12-15). 부가세 별도, 운영비는 최소 6개월이며 첫 달이 구축비에 포함된다. */
 const PLANS = [
   { name: '기본', price: '99만 원', unit: '구축 1회', items: ['안내 자료 기반 답변과 근거 표시', '홈페이지 설치', '상담사 연결 요청 접수', '자료를 직접 고치는 관리 화면', '수정 2회'] },
@@ -352,18 +355,22 @@ export default function Home() {
         <div className="lp-wrap">
           <div id="price" className="lp-sech">
             <span className="lp-kicker">요금</span>
-            <h2 id="price-h">구축 1회와 월 운영비</h2>
-            <p>모든 금액은 부가세 별도입니다. 서버는 고객사 명의로 준비하며 서버 비용은 실비입니다.</p>
+            <h2 id="price-h">{SHOW_PRICES ? '구축 1회와 월 운영비' : '구성과 요금은 상담 후 안내'}</h2>
+            <p>{SHOW_PRICES ? '모든 금액은 부가세 별도입니다. 서버는 고객사 명의로 준비하며 서버 비용은 실비입니다.' : '안내문 분량과 연결할 채널에 따라 구성이 달라집니다. 안내문을 알려 주시면 구성과 요금을 정리해 보내 드립니다.'}</p>
           </div>
-          <div className="lp-grid lp-price">
-            {PLANS.map((p) => (
-              <div key={p.name} className="lp-panel lp-plan">
-                <h3>{p.name}</h3>
-                <p className="lp-plan-price"><small>{p.unit}</small> <b>{p.price}</b></p>
-                <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
-              </div>
-            ))}
-          </div>
+          {SHOW_PRICES ? (
+            <div className="lp-grid lp-price">
+              {PLANS.map((p) => (
+                <div key={p.name} className="lp-panel lp-plan">
+                  <h3>{p.name}</h3>
+                  <p className="lp-plan-price"><small>{p.unit}</small> <b>{p.price}</b></p>
+                  <ul>{p.items.map((i) => <li key={i}>{i}</li>)}</ul>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p><a className="lp-inline" href="#contact">구성과 요금 문의하기</a></p>
+          )}
         </div>
       </section>
 

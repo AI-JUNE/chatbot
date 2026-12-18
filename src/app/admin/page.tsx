@@ -2856,7 +2856,7 @@ const INSTALL_OPTIONS: [string, string][] = [
   ['data-position="left"', '상담창을 화면 왼쪽 아래에 붙입니다(기본값: 오른쪽).'],
   ['data-offset="24"', `화면 가장자리와의 여백(px · 0~${INSTALL_OFFSET_MAX}).`],
   ['data-z="2147483000"', '다른 요소에 가려질 때 쌓임 순서를 올립니다(정수만).'],
-  ['data-tenant="eum"', '고객사 전용 문구·색·안내 자료를 적용합니다.'],
+  ['data-tenant="my-shop"', '고객사 전용 문구·색·안내 자료를 적용합니다.'],
 ];
 
 export default function AdminPage() {
