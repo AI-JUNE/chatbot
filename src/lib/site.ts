@@ -40,6 +40,6 @@ export const LEGAL_UPDATED = '2026-08-12';
  * 주소는 기준 원본 AICC Portal 랜딩 푸터가 공개하는 것과 **같은 값**이다(지어낸 주소가 아니다).
  * 고객사 전용 창구(메일 또는 폼 수신처)로 바꿀 때 고칠 자리는 여기 하나다 — [승인 필요].
  */
-export const CONTACT_EMAIL = 'gowonceo@gmail.com';
+export const CONTACT_EMAIL = 'info@gowon.co.kr';
 export const CONTACT_SUBJECT = 'GOWON Chat 도입 문의';
 export const CONTACT_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(CONTACT_SUBJECT)}`;
