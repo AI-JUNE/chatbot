@@ -960,7 +960,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   }
 
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
-  const suggestions: ChatSuggestion[] = searchKnowledge(text, 3, entries).map((e) => ({ id: e.id, question: e.question }));
+  // 다시 봄(12-29): 올린 문서에 후보가 있으면 후보도 문서에서만 — 문서 두 대목이 동점일 때 고원 기본 자료가 후보에 끼던 것.
+  const docSuggest = docEntries.length ? searchKnowledge(text, 3, docEntries) : [];
+  const suggestions: ChatSuggestion[] = (docSuggest.length ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
   updateSession(sessionId, { pendingSuggestions: suggestions.length ? suggestions : undefined });
 
   // 결정적 폴백 문구 — LLM이 없거나 실패해도 이 답변이 항상 남는다(빈 화면·무반응 금지).

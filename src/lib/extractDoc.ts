@@ -305,6 +305,13 @@ function rowBlocks(rows: string[][]): string[] {
  * UTF-8 로 읽어 깨지면 EUC-KR 로 다시 읽는다. 맨 앞의 BOM 은 뗀다.
  */
 export function decodeTextFile(buf: Buffer): string {
+  // 다시 봄(12-29): 메모장 「유니코드」와 엑셀 「유니코드 텍스트」는 UTF-16 이다 — BOM 을 보지 않으면 EUC-KR 로 읽어 깨진 글이 등록됐다.
+  if (buf[0] === 0xff && buf[1] === 0xfe) return new TextDecoder('utf-16le').decode(buf.subarray(2));
+  if (buf[0] === 0xfe && buf[1] === 0xff) {
+    const le = Buffer.alloc(buf.length - 2 - ((buf.length - 2) % 2));
+    for (let i = 0; i + 1 < le.length; i += 2) { le[i] = buf[i + 3]; le[i + 1] = buf[i + 2]; }
+    return new TextDecoder('utf-16le').decode(le);
+  }
   const bytes = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf ? buf.subarray(3) : buf;
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -313,10 +320,13 @@ export function decodeTextFile(buf: Buffer): string {
   }
 }
 
-/** CSV(쉼표, 탭이면 탭) → 행 배열. 따옴표 안의 쉼표·줄바꿈과 `""` 를 읽는다. */
-export function parseCsv(text: string): string[][] {
+/**
+ * CSV(쉼표, 탭이면 탭) → 행 배열. 따옴표 안의 쉼표·줄바꿈과 `""` 를 읽는다.
+ * `tab` 이 참이면(.tsv) 첫 줄에 쉼표가 있어도 탭으로 나눈다(「가격(원, 부가세 포함)」 머리글이 갈리지 않게).
+ */
+export function parseCsv(text: string, tab = false): string[][] {
   const first = text.split(/\r?\n/, 1)[0] ?? '';
-  const sep = !first.includes(',') && first.includes('\t') ? '\t' : ',';
+  const sep = tab || (!first.includes(',') && first.includes('\t')) ? '\t' : ',';
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -341,8 +351,8 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** CSV → 엑셀과 같은 「머리글: 값」 글. */
-export function csvToText(buf: Buffer): string {
-  return tidy(rowBlocks(parseCsv(decodeTextFile(buf))).join('\n\n'));
+export function csvToText(buf: Buffer, tab = false): string {
+  return tidy(rowBlocks(parseCsv(decodeTextFile(buf), tab)).join('\n\n'));
 }
 
 export async function pdfToText(buf: Buffer): Promise<string> {
@@ -370,7 +380,7 @@ export async function fileToText(name: string, buf: Buffer): Promise<{ title: st
   }
   // 한국어판 엑셀의 「CSV 로 저장」과 메모장 글도 받는다 — 처음 온 고객이 가진 자료가 흔히 이 꼴이다.
   if (/\.(csv|tsv)$/i.test(name)) {
-    const text = csvToText(buf);
+    const text = csvToText(buf, /\.tsv$/i.test(name));
     if (!text) throw new ExtractError('CSV 에서 내용을 찾지 못했습니다.');
     return { title, text };
   }
