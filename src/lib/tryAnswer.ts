@@ -10,7 +10,7 @@
  * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
  * 「Q. / A.」 꼴의 질문 답변 글은 질문과 답을 한 쌍으로 보고 답만 낸다(B21, `qaSplit`).
  */
-import { ingestDocument, parseQa, QA_Q } from '@/lib/ingest';
+import { ingestDocument, parseQa, qaQuestionCount } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
 import { compact, includesTerm, toNfc, variantsOf } from '@/lib/normalize';
 
@@ -215,7 +215,8 @@ interface QaPair { q: string; a: string; heading: string }
 /** 질문 답변 쌍을 떼어 내고, 남은 글(질문 표시가 없는 줄)을 돌려준다. 질문 표시가 하나도 없으면 글 그대로. */
 function qaSplit(doc: string): { rest: string; qa: QaPair[] } {
   const lines = doc.split('\n');
-  if (!lines.some((l) => QA_Q.test(l.trim()))) return { rest: doc, qa: [] };
+  // 질문 표시(Q.)도, 답이 붙은 물음표 질문 줄(B23)도 없으면 글 그대로.
+  if (!qaQuestionCount(doc)) return { rest: doc, qa: [] };
   const qa: QaPair[] = [];
   const rest: string[] = [];
   /** 바로 아래에 질문 답변만 있던 제목 줄(rest 안의 자리) — 제목만 남으면 지운다. */

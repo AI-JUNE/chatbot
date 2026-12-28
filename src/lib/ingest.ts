@@ -83,7 +83,7 @@ export const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|�
  * 질문 표시가 두 줄 이상일 때만 바꾼다(한 쌍뿐이면 행으로 보지 않는 B16 과 같다).
  */
 export function qaToRows(text: string): string {
-  if (text.split('\n').filter((l) => QA_Q.test(l.trim())).length < 2) return text;
+  if (qaQuestionCount(text) < 2) return text;
   const out: string[] = [];
   for (const s of parseQa(text)) {
     if (s.kind === 'line') out.push(s.line);
@@ -107,6 +107,38 @@ export type QaSeg =
 
 /** 답 다음에 빈 줄을 두고 이어 적어도 답으로 보는 줄(목록) */
 const LIST_LINE = /^(?:[-•·*▪◦]\s|\d{1,2}[.)]\s)/;
+
+/**
+ * B23(12-29): 「Q.」 표시 없이 물음표로 끝나는 질문 줄 다음에 답을 적은 FAQ(「주차 되나요?」 / 「건물 지하에 2시간…」,
+ * 「1. 포장 되나요?」, 같은 줄 「주차 되나요? 지하 2대」)는 질문 줄이 그대로 답으로 나갔다. 질문 표시가 하나도 없는 글에서는
+ * 이런 줄을 질문 표시로 본다. 주소(`?x=1`)·목록·제목 줄은 아니다.
+ */
+const PLAIN_Q = /^(?:\d{1,2}[.)]\s*)?([^?？\n]{2,80}[?？])(?:\s+(\S.*))?$/;
+function plainQuestion(t: string): { q: string; a: string } | null {
+  if (!t || /https?:|www\./i.test(t) || HEADING_RE.test(t) || /^[-•·*▪◦]\s/.test(t)) return null;
+  const m = PLAIN_Q.exec(t);
+  return m ? { q: m[1].trim(), a: (m[2] ?? '').trim() } : null;
+}
+
+/** 표시 없는 질문 줄 가운데 답이 붙은 것(같은 줄 답, 또는 다음 글 줄이 질문·제목이 아님)의 수 */
+function plainQaCount(lines: string[]): number {
+  let n = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const p = plainQuestion(lines[i].trim());
+    if (!p) continue;
+    if (p.a) { n += 1; continue; }
+    const next = lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '';
+    if (next && !plainQuestion(next) && !HEADING_RE.test(next)) n += 1;
+  }
+  return n;
+}
+
+/** 질문 표시 줄의 수 — 「Q.」 같은 표시가 있으면 그 수, 없으면 답이 붙은 물음표 질문 줄의 수(B23). */
+export function qaQuestionCount(text: string): number {
+  const lines = text.split('\n');
+  const marked = lines.filter((l) => QA_Q.test(l.trim())).length;
+  return marked || plainQaCount(lines);
+}
 
 /**
  * 체험(`tryAnswer.ts`, B21)과 자료 가져오기(`qaToRows`, B22)가 함께 쓰는 질문 답변 읽기.
@@ -145,6 +177,8 @@ export function parseQa(text: string): QaSeg[] {
     for (let k = from; k < lines.length; k += 1) if (lines[k].trim()) return lines[k].trim();
     return '';
   };
+  // 질문 표시가 하나도 없으면 물음표로 끝나는 줄을 질문 표시로 본다(B23).
+  const plain = !lines.some((l) => QA_Q.test(l.trim())) && plainQaCount(lines) > 0;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
     const t = line.trim();
@@ -174,6 +208,12 @@ export function parseQa(text: string): QaSeg[] {
       } else {
         cur = { q: body.trim(), a: [], gap: false };
       }
+      continue;
+    }
+    const pq = plain ? plainQuestion(t) : null;
+    if (pq) {
+      close();
+      cur = { q: pq.q, a: pq.a ? [pq.a] : [], gap: false };
       continue;
     }
     if (cur) {
