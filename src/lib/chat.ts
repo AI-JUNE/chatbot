@@ -17,6 +17,7 @@ import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
 import { appendTurn, getSession, setSlot, updateSession } from '@/lib/session';
 import { createTicket, queuePosition } from '@/lib/escalation';
 import { afterHoursLine } from '@/lib/hours';
+import { mixedHandoff } from '@/lib/mixedHandoff';
 import { bookingDemoEnabled, endBookingFlow, handleBookingTurn } from '@/lib/bookingDemo';
 import { resolveKakaoChannel, shouldOfferKakao } from '@/lib/kakaoChannel';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
@@ -881,6 +882,16 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     const ov = getRuleOverride(r.intent);
     if (ov && ov.enabled === false) continue;
     if (matchRule(r, text, pre.compact)) {
+      // B11 — 앞 규칙(환불, 배송 등)이 먼저 걸려도 사람을 분명히 부르거나 강하게 불만을 말하면 접수로 잇는다.
+      if (r.escalate !== true) {
+        const want = mixedHandoff(text);
+        const hr = want ? RULES.find((x) => x.intent === want) : undefined;
+        const hov = hr ? getRuleOverride(hr.intent) : undefined;
+        if (hr && !(hov && hov.enabled === false) && !(tenant && !tenant.preset.allowedRuleIntents.includes(hr.intent))) {
+          const reply = tenant?.preset.ruleReplies?.[hr.intent] || hov?.reply || hr.reply;
+          return escalateWith(reply, hr.intent, POLICY_INTENTS.has(hr.intent) ? 'policy' : 'customer_request');
+        }
+      }
       /**
        * 운영자가 올린 문서가 이 질문에 답하면 **내장 안내보다 문서가 먼저다** (B2).
        *
