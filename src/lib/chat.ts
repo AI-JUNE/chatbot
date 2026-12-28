@@ -850,7 +850,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
        */
       if (!tenant && r.escalate !== true && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
         const docs = entriesFor(tenant).filter((e) => e.id.startsWith('doc_'));
-        const docHit = docs.length ? matchKnowledge(text, 2, docs) : null;
+        /**
+         * 질문만으로 문서가 안 걸리면 **그 규칙이 무엇에 관한 것인지**(이름)를 붙여 한 번 더 찾는다 (B3).
+         * 「평일 몇 시까지 해요?」는 운영시간 규칙이 잡지만 문서의 「운영 시간」 대목과 겹치는 낱말이
+         * 없어, 올린 문서(평일 밤 10시) 대신 고원 기본 안내(평일 09:00~18:00)가 나갔다.
+         */
+        const docHit = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
           return kbReply(docHit.entry, text, docHit.matched, docHit.score);

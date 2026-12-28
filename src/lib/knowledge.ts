@@ -276,11 +276,24 @@ export function matchKnowledge(message: string, minScore = 2, entries: KBEntry[]
   const pre = prepare(message);
   if (!pre.compact) return null;
   let best: (KBMatch & { index: number }) | null = null;
+  const scored: (KBMatch & { index: number })[] = [];
   for (let index = 0; index < entries.length; index += 1) {
     const m = { ...scoreEntry(pre, entries[index], true), index };
+    if (m.score > 0) scored.push(m);
     if (m.score > 0 && (best === null || better(m, best))) best = m;
   }
   if (best === null || best.score < minScore) return null;
+  /**
+   * **낱말 하나만 겹쳤고 그 낱말로 똑같이 걸린 자료가 또 있으면 확답하지 않는다** (B3).
+   *
+   * 「남자도 수업 들을 수 있어요?」는 `수업` 한 낱말로 「수업 예약과 취소」와 「체험 수업」에
+   * 똑같이 걸렸고, 동점을 가리는 마지막 차례(나중에 등록한 쪽)가 예약 안내를 답으로 내보냈다
+   * — 묻지 않은 것을 답한 셈이다. 이때는 후보 목록(연관 질문)으로 넘겨 손님이 고르게 한다.
+   */
+  const sole = best.matched.length === 1 ? best.matched[0] : null;
+  if (sole && scored.some((m) => m !== best && m.score === best!.score && m.matched.length === 1 && m.matched[0].keyword === sole.keyword)) {
+    return null;
+  }
   return { entry: best.entry, score: best.score, matched: best.matched, coverage: best.coverage };
 }
 

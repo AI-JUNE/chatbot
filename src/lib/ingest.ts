@@ -392,33 +392,21 @@ function stripParticles(token: string): string {
  * 모든 청크를 버려 업로드가 「본문이 너무 짧거나 키워드가 없습니다」로 끝난다 — 운영자는
  * 수만 자짜리 한글 문서를 올려 놓고 그 말을 듣는다. 세는 글자를 먼저 맞춘다(DS 42-3).
  */
-export function extractKeywords(text: string, limit = 8): string[] {
-  // 주소·이메일·파일 이름은 **글이 아니다** (DS 79-3) — 토막으로 끊기면 `https`·`example`·
-  // `center` 가 「고객이 쓸 표현」 칸을 차지하고, 그 문서가 말하는 낱말이 칸을 받지 못한다.
-  const tokens = stripAddresses(toNfc(text))
-    .toLowerCase()
-    .split(/[^0-9a-z가-힣]+/u)
-    .map(stripParticles)
-    // 낱말 하나가 상한을 넘으면 버린다 (DS 74-2) — 띄어쓰기 없이 붙어 온 긴 덩이(표·코드·
-    // 주소에서 온다)는 어떤 질문에도 걸리지 않는 검색어이고, 그 글자가 자료의 검색어 칸을
-    // 통째로 먹는다(화면은 그 칸을 「고객이 쓸 표현」이라고 부른다).
-    .filter((t) => t.length >= 2 && t.length <= KEYWORD_LEN && !STOPWORDS.has(t) && !PARTICLE_ONLY.has(t))
-    /**
-     * **단위 없는 수는 검색어가 아니다** (DS 79-3).
-     *
-     * 78차가 수의 경계를 세운 뒤에도(DS 78-4) 「10」은 「10시에 전화했어요」·「10개
-     * 주문했어요」에 그대로 걸린다 — 경계는 **더 큰 수**를 가릴 뿐이고, 단위가 없으면 그 수가
-     * 무엇의 값인지는 어디에도 없다. `3일`·`100원`처럼 단위가 붙은 수는 그대로 둔다.
-     * 주소를 거른 자리에 칸이 남으므로(바로 위) 이 수가 칸을 받는 일이 오히려 늘어난다.
-     */
-    .filter((t) => !/^[0-9]+$/.test(t));
+export function extractKeywords(text: string, limit = 8, heading = ''): string[] {
+  const tokens = keywordTokens(text);
+  /**
+   * **제목 낱말이 먼저다** (B3). 제목은 그 대목이 무엇에 관한 것인지 적은 자리인데, 본문 빈도로만
+   * 줄을 세우면 「위치와 주차」의 `주차`, 「운영 시간」의 `시간` 이 본문 낱말에 밀려 여덟 칸
+   * 밖으로 빠졌다(재 본 값: 「주차 되나요?」가 수건 안내로 답함). 제목 낱말에 무게를 더한다.
+   */
+  const headingTerms = new Set(heading ? keywordTokens(heading) : []);
 
   const freq = new Map<string, number>();
   for (const t of tokens) freq.set(t, (freq.get(t) ?? 0) + 1);
 
   return (
     [...freq.entries()]
-      .map(([term, n]) => ({ term, weight: n + Math.min(term.length, 6) * 0.3 }))
+      .map(([term, n]) => ({ term, weight: n + Math.min(term.length, 6) * 0.3 + (headingTerms.has(term) ? 3 : 0) }))
       /**
        * **같은 자리를 가리키는 두 표현은 한 칸만 쓴다** (DS 78-1).
        *
@@ -439,6 +427,30 @@ export function extractKeywords(text: string, limit = 8): string[] {
       .slice(0, limit)
       .map((x) => x.term)
   );
+}
+
+/** 글을 검색어 후보 낱말로 끊는다(조사·어미 떼기, 불용어·단위 없는 수 거르기). */
+function keywordTokens(text: string): string[] {
+  // 주소·이메일·파일 이름은 **글이 아니다** (DS 79-3) — 토막으로 끊기면 `https`·`example`·
+  // `center` 가 「고객이 쓸 표현」 칸을 차지하고, 그 문서가 말하는 낱말이 칸을 받지 못한다.
+  const tokens = stripAddresses(toNfc(text))
+    .toLowerCase()
+    .split(/[^0-9a-z가-힣]+/u)
+    .map(stripParticles)
+    // 낱말 하나가 상한을 넘으면 버린다 (DS 74-2) — 띄어쓰기 없이 붙어 온 긴 덩이(표·코드·
+    // 주소에서 온다)는 어떤 질문에도 걸리지 않는 검색어이고, 그 글자가 자료의 검색어 칸을
+    // 통째로 먹는다(화면은 그 칸을 「고객이 쓸 표현」이라고 부른다).
+    .filter((t) => t.length >= 2 && t.length <= KEYWORD_LEN && !STOPWORDS.has(t) && !PARTICLE_ONLY.has(t))
+    /**
+     * **단위 없는 수는 검색어가 아니다** (DS 79-3).
+     *
+     * 78차가 수의 경계를 세운 뒤에도(DS 78-4) 「10」은 「10시에 전화했어요」·「10개
+     * 주문했어요」에 그대로 걸린다 — 경계는 **더 큰 수**를 가릴 뿐이고, 단위가 없으면 그 수가
+     * 무엇의 값인지는 어디에도 없다. `3일`·`100원`처럼 단위가 붙은 수는 그대로 둔다.
+     * 주소를 거른 자리에 칸이 남으므로(바로 위) 이 수가 칸을 받는 일이 오히려 늘어난다.
+     */
+    .filter((t) => !/^[0-9]+$/.test(t));
+  return tokens;
 }
 
 // ---- KB 후보 변환 ----
@@ -585,7 +597,7 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const candidates: KBCandidate[] = [];
   const dropped: DroppedChunk[] = [];
   for (const chunk of chunks) {
-    const keywords = extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8);
+    const keywords = extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8, chunk.heading);
     if (keywords.length === 0) {
       const flat = chunk.text.replace(/\s+/g, ' ').trim();
       dropped.push({

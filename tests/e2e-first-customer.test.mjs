@@ -131,10 +131,14 @@ test('B2 6단계: 잘못된 연락처는 접수 전에 거절되고 접수가 �
 test('B2 보강: 올린 문서가 없거나 못 맞히면 내장 안내가 그대로, 상담사 요청은 문서보다 먼저다', async () => {
   const c = await chat();
   const st = await lib('adminStore');
-  // 문서가 맞히지 못하는 말(환불)은 종전처럼 내장 규칙이 답한다.
+  // 문서가 다루지 않는 말(영수증)은 종전처럼 내장 규칙이 답한다.
+  const receipt = c.replyTo('세금계산서 발행되나요', sid());
+  assert.equal(receipt.intent, 'receipt');
+  assert.equal(receipt.source, 'rule');
+  // 환불은 규칙 이름(환불·반품)으로 다시 찾아 문서의 반품 대목이 답한다(B3).
   const refund = c.replyTo('환불하고 싶어요', sid());
-  assert.equal(refund.intent, 'refund');
-  assert.equal(refund.source, 'rule');
+  assert.equal(refund.source, 'kb');
+  assert.match(refund.reply, /7일/);
   // 문서 항목이 있어도 사람을 부르는 말은 접수로 이어진다.
   const agent = c.replyTo('상담원 연결해 주세요', sid());
   assert.equal(agent.escalate, true);
