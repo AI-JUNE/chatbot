@@ -47,7 +47,24 @@ export interface DocChunk {
   /** 이 청크가 속한 제목 경로(예: "요금 안내 > 할인"). 제목이 없으면 빈 문자열. */
   heading: string;
   text: string;
+  /** 표(엑셀) 한 행에서 온 조각이면 「머리글: 값」 쌍 (B16). 일반 글이면 없다. */
+  fields?: [string, string][];
 }
+
+/** 「머리글: 값」 한 줄 — 엑셀 가져오기(`xlsxToText`)가 행마다 이렇게 적는다 (B16). */
+const RECORD_LINE = /^([^:\n]{1,20}?)\s*:\s+(\S.*)$/;
+function recordFields(lines: string[]): [string, string][] | null {
+  const out: [string, string][] = [];
+  for (const l of lines) {
+    const m = l.trim().match(RECORD_LINE);
+    if (!m || /^https?$/i.test(m[1])) return null;
+    out.push([m[1].trim(), m[2].trim()]);
+  }
+  return out.length ? out : null;
+}
+/** 질문 열·답변 열 이름 — 질문 열은 대표 질문, 답변 열은 답이 된다 (B16). */
+const QUESTION_KEY = /^(질문|문의|물음|자주\s*묻는\s*질문|q|question)$/i;
+const ANSWER_KEY = /^(답변|답|응답|a|answer)$/i;
 
 export interface ChunkOptions {
   /**
@@ -235,8 +252,8 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
   const text = nfc.slice(0, cutEnd(nfc, MAX_DOC_CHARS)).replace(/\r\n?/g, '\n');
 
   const stack: string[] = [];
-  const chunks: { heading: string; parts: string[] }[] = [];
-  let cur: { heading: string; parts: string[] } | null = null;
+  const chunks: { heading: string; parts: string[]; fields?: [string, string][] }[] = [];
+  let cur: { heading: string; parts: string[]; fields?: [string, string][] } | null = null;
   let curLen = 0;
 
   const flush = () => {
@@ -267,9 +284,27 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
     }
   };
 
+  /**
+   * B16: 「머리글: 값」 문단이 되풀이되면(엑셀 행) **한 행을 한 조각**으로 둔다. 종전에는 행들이 500자까지 한 조각으로
+   * 합쳐져 검색어 8칸에 상품 이름이 들지 못했고, 질문·답변 표는 어느 질문에나 열 행을 이어 붙인 글이 나갔다.
+   * 같은 머리글이 다른 문단에도 있을 때만 행으로 본다 — 「참고: …」 한 줄짜리 일반 글은 그대로다.
+   */
+  const keyCount = new Map<string, number>();
+  for (const para of text.split(/\n\s*\n/)) {
+    const lines = para.split('\n').map((l) => stripInlineMarks(l)).filter((l) => l.trim());
+    const f = lines.length ? recordFields(lines) : null;
+    if (f) for (const k of new Set(f.map(([key]) => key))) keyCount.set(k, (keyCount.get(k) ?? 0) + 1);
+  }
   let buf: string[] = [];
   const flushBuf = () => {
-    if (buf.length) push(buf.join(' '));
+    const f = buf.length ? recordFields(buf) : null;
+    if (f && f.some(([k]) => (keyCount.get(k) ?? 0) >= 2)) {
+      flush();
+      push(buf.join('\n'));
+      const made = cur as { fields?: [string, string][] } | null;
+      if (made) made.fields = f;
+      flush();
+    } else if (buf.length) push(buf.join(' '));
     buf = [];
   };
   /**
@@ -339,20 +374,21 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
 
   // 짧은 조각 병합 — **합쳐서 상한을 넘으면 합치지 않는다** (DS 74-2).
   // 종전에는 이 자리가 상한을 보지 않아, 꽉 찬 조각 뒤의 한 줄짜리 꼬리가 상한을 넘겼다.
-  const merged: { heading: string; text: string }[] = [];
+  // 표의 한 행(B16)은 짧아도 앞 조각에 붙이지 않는다 — 행마다 제 답이어야 한다.
+  const merged: { heading: string; text: string; fields?: [string, string][] }[] = [];
   for (const c of chunks) {
     const body = c.parts.join('\n');
     const prev = merged[merged.length - 1];
-    if (prev && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
+    if (prev && !c.fields && !prev.fields && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
       prev.text = `${prev.text}\n${body}`;
     } else {
-      merged.push({ heading: c.heading, text: body });
+      merged.push({ heading: c.heading, text: body, ...(c.fields ? { fields: c.fields } : {}) });
     }
   }
 
   return merged
     .filter((c) => c.text.trim().length > 0)
-    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim() }));
+    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim(), ...(c.fields ? { fields: c.fields } : {}) }));
 }
 
 // ---- 키워드 추출 ----
@@ -404,6 +440,8 @@ const STOPWORDS = new Set([
    * 같은 말의 꼴을 맞추는 것이라 여기 적는다 — 어느 쪽도 고객이 묻는 말이 아니다.
    */
   '있으면', '없으면', '있는', '없는',
+  // B16 — 질문 열(「주차 되나요」)에서 꼬리 「요」만 떼고 남는 묻는 말. 아무 질문에나 걸린다.
+  '되나', '있나', '없나', '가능한', '가능한가', '가능한지', '가능할까', '어떻게', '언제인가', '무엇인가', '얼마인가',
 ]);
 
 /**
@@ -610,7 +648,9 @@ function sourceLabel(title: string, heading: string): string {
  *
  * @param siblings 같은 제목을 쓰는 조각 수(1이면 이 조각 하나뿐)
  */
-function toQuestion(chunk: DocChunk, title: string, siblings = 1): string {
+function toQuestion(chunk: DocChunk, title: string, siblings = 1, rowQuestion = ''): string {
+  // 표의 질문 열이 있으면 그 행의 질문이 대표 질문이다 (B16).
+  if (rowQuestion.trim()) return rowQuestion.trim();
   const head = chunk.heading.split(' > ').pop()?.trim();
   if (head && siblings <= 1) return `${head}에 대해 알려주세요`;
   const firstLine = chunk.text.split('\n')[0].trim();
@@ -659,6 +699,21 @@ export interface IngestResult {
  * 고친 것은 토큰 경계였다. 이번에 보는 것은 **일부만 빠지는 경우**다 — 그때는 거절 문장조차
  * 뜨지 않는다.
  */
+/**
+ * 표 한 행을 검색어용 값, 머리글 낱말, 질문 열, 답변 열로 나눈다 (B16).
+ * 머리글(「상품」, 「가격」)은 모든 행에 되풀이되어 검색어 칸을 먹으므로 검색어에서 뺀다.
+ */
+function rowParts(fields: [string, string][]): { values: string; headers: Set<string>; question: string; answer: string } {
+  const headers = new Set(keywordTokens(fields.map(([k]) => k).join(' ')));
+  // 「데려가도」, 「오셔도」 같은 동사는 행끼리 가르는 말이 아니다 — 「아이 데려가도 돼요」가 반려견 행으로 갔다.
+  for (const w of fields.map(([, v]) => v).join(' ').split(/[^0-9a-zA-Z가-힣]+/)) {
+    if (/(?:가|와|해|어|아|여|려|셔|와)도$/.test(w)) for (const t of keywordTokens(w)) headers.add(t);
+  }
+  const q = fields.find(([k]) => QUESTION_KEY.test(k.trim()))?.[1] ?? '';
+  const a = fields.find(([k]) => ANSWER_KEY.test(k.trim()))?.[1] ?? '';
+  return { values: fields.map(([, v]) => v).join('\n'), headers, question: q, answer: a };
+}
+
 export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const title = (opts.title || '').trim() || '업로드 문서';
   const category = (opts.category || '').trim() || '문서';
@@ -671,7 +726,10 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const candidates: KBCandidate[] = [];
   const dropped: DroppedChunk[] = [];
   for (const chunk of chunks) {
-    const keywords = extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8, chunk.heading);
+    const row = chunk.fields ? rowParts(chunk.fields) : null;
+    const keywords = row
+      ? extractKeywords(`${chunk.heading} ${row.values}`, opts.keywordLimit ?? 8, chunk.heading).filter((k) => !row.headers.has(k))
+      : extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8, chunk.heading);
     if (keywords.length === 0) {
       const flat = chunk.text.replace(/\s+/g, ' ').trim();
       dropped.push({
@@ -691,9 +749,10 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
        * 질문·출처가 되면, 손으로 적어 넣는 길에서는 거절되는 길이가 문서로 들어오는 길에서는
        * 통과한다. 줄일 때는 **줄였다고 적는다**(`ellipsize` · DS 62-2·62-3).
        */
-      question: ellipsize(toQuestion(chunk, title, perHeading.get(chunk.heading) ?? 1), KB_QUESTION_LEN),
+      question: ellipsize(toQuestion(chunk, title, perHeading.get(chunk.heading) ?? 1, row?.question), KB_QUESTION_LEN),
       keywords,
-      answer: chunk.text,
+      // 질문·답변 표는 답변 칸이 답이다(「질문: … 답변: …」을 손님에게 그대로 내지 않는다).
+      answer: (row?.question && row.answer) || chunk.text,
       // 문서명과 제목 경로를 한 줄로 적는 자는 한 곳이다 — 같은 말을 두 번 적지 않는다 (DS 79-4).
       source: ellipsize(sourceLabel(title, chunk.heading), KB_SOURCE_LEN),
       chunkIndex: chunk.index,
