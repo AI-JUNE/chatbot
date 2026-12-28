@@ -177,14 +177,36 @@ const TOPIC_TERMS: Record<string, string[]> = {
   contact: ['전화', '연락처', '대표번호'],
   email: ['이메일', '메일'],
 };
-function docByTopic(intent: string, text: string, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
+/**
+ * 다시 봄(12-29): **제목(대표 질문)을 먼저** 본다. 검색어까지 한 번에 보면 「휴무 안내」 대목 본문의
+ * 「영업시간 외에는…」, 「공지」의 「매장 위치 이전…」이 제목이 「영업시간」, 「주소」인 대목보다 먼저 걸렸다.
+ */
+function docByTopic(intent: string, text: string, docs: KBEntry[], titleOnly = false): { entry: KBEntry; term: string } | null {
   const key =
     intent === 'location' && /주차/.test(text) ? 'parking' : intent === 'contact' && /메일/.test(text) ? 'email' : intent;
-  for (const term of TOPIC_TERMS[key] ?? []) {
-    const entry = docs.find((e) => `${e.question} ${(e.keywords ?? []).join(' ')}`.includes(term));
+  const terms = TOPIC_TERMS[key] ?? [];
+  for (const term of terms) {
+    const entry = docs.find((e) => e.question.includes(term));
+    if (entry) return { entry, term };
+  }
+  if (titleOnly) return null;
+  for (const term of terms) {
+    const entry = docs.find((e) => (e.keywords ?? []).join(' ').includes(term));
     if (entry) return { entry, term };
   }
   return null;
+}
+
+/**
+ * 문서 찾기가 **낱말 하나로** 고른 대목의 제목이 그 주제가 아닌데, 제목이 그 주제인 대목이 따로 있으면
+ * 그쪽으로 돌린다 (B27 다시 봄) — 「주소가 어디예요?」가 「이메일 주소는…」 대목으로 답하던 자리.
+ */
+function topicOverride(intent: string, text: string, hit: { entry: KBEntry; matched: unknown[] }, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
+  if (!TOPIC_TERMS[intent] || hit.matched.length !== 1) return null;
+  const titled = docByTopic(intent, text, docs, true);
+  if (!titled || titled.entry.id === hit.entry.id) return null;
+  const own = docByTopic(intent, text, [hit.entry], true);
+  return own ? null : titled;
 }
 
 function kbReply(entry: KBEntry, query: string, matched: { keyword: string; kind: string }[] = [], score = 3): ChatReply {
@@ -1012,6 +1034,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         const docHit = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
+          const better = topicOverride(r.intent, text, docHit, docs);
+          if (better) return kbReply(better.entry, text, [{ keyword: better.term, kind: 'keyword' }], 2);
           return kbReply(docHit.entry, text, docHit.matched, docHit.score);
         }
         // B27: 그래도 못 찾으면 규칙의 주제 낱말(영업시간, 주소, 주차)이 제목·검색어에 든 대목으로 답한다.
