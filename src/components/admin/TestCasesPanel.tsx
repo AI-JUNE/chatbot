@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { tenantLabel } from '@/lib/tenants';
 import { unsavedNote } from '@/components/admin/savedNote';
+import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGuard';
 
 type Status = 'pass' | 'fail' | 'no_basis';
 interface Row { question: string; expect: string; tenant: string }
@@ -25,11 +26,11 @@ const input = { border: '1px solid var(--line-2)', borderRadius: 10, padding: '7
 
 const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((r, i) => r.question === b[i].question && r.expect === b[i].expect && r.tenant === b[i].tenant);
 
-export default function TestCasesPanel({ call, tenantIds }: {
+export default function TestCasesPanel({ call, tenantIds, onDirty }: {
   /** 관리 토큰을 붙인 요청. 로그인이 풀렸을 때의 처리는 부르는 쪽이 하고 그때는 null 을 돌려준다. */
   call: (url: string, init?: { method: string; body?: string }) => Promise<Response | null>;
   tenantIds: string[];
-}) {
+} & Pick<DraftGuardProps, 'onDirty'>) {
   const [rows, setRows] = useState<Row[]>([]);
   const [saved, setSaved] = useState<Row[]>([]);
   const [max, setMax] = useState(50);
@@ -43,6 +44,8 @@ export default function TestCasesPanel({ call, tenantIds }: {
   callRef.current = call;
 
   const dirty = !sameRows(rows, saved);
+  // B17: 쓰던 질문을 메뉴 이동·창 닫기 때 지킨다(콘솔이 묻는다).
+  useReportDirty('testcases', dirty, onDirty);
 
   useEffect(() => {
     let live = true;

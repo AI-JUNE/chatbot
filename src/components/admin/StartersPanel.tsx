@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tenantLabel } from '@/lib/tenants';
 import { unsavedNote } from '@/components/admin/savedNote';
+import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGuard';
 
 interface Suggestion { question: string; count: number }
 
@@ -12,11 +13,11 @@ const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-
 const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
 const input = { border: '1px solid var(--line-2)', borderRadius: 10, padding: '7px 10px', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 } as const;
 
-export default function StartersPanel({ call, tenantIds }: {
+export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard }: {
   /** 관리 토큰을 붙인 요청. 로그인이 풀렸을 때의 처리는 부르는 쪽이 하고 그때는 null 을 돌려준다. */
   call: (url: string, init?: { method: string; body?: string }) => Promise<Response | null>;
   tenantIds: string[];
-}) {
+} & DraftGuardProps) {
   const [tenant, setTenant] = useState('');
   const [rows, setRows] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
@@ -30,6 +31,14 @@ export default function StartersPanel({ call, tenantIds }: {
   callRef.current = call;
 
   const dirty = rows.length !== saved.length || rows.some((r, i) => r !== saved[i]);
+  // B17: 쓰던 목록을 메뉴 이동·창 닫기 때 지킨다(콘솔이 묻는다).
+  useReportDirty('starters', dirty, onDirty);
+  // B17: 고객사를 바꾸면 그 고객사 목록을 불러와 쓰던 목록을 덮으므로, 쓰던 것이 있으면 먼저 묻는다.
+  const changeTenant = async (next: string) => {
+    if (next === tenant) return;
+    if (confirmDiscard && !(await confirmDiscard(dirty, '추천 질문'))) return;
+    setTenant(next);
+  };
 
   const load = useCallback(async (scope: string) => {
     setBusy('load'); setError(''); setNote('');
@@ -80,7 +89,7 @@ export default function StartersPanel({ call, tenantIds }: {
         {tenantIds.length > 0 && (
           <>
             <label htmlFor="st-t" className="ac-srhide">고객사 기준</label>
-            <select id="st-t" className="ac-select" value={tenant} disabled={busy !== ''} onChange={(e) => setTenant(e.target.value)}>
+            <select id="st-t" className="ac-select" value={tenant} disabled={busy !== ''} onChange={(e) => { void changeTenant(e.target.value); }}>
               <option value="">{tenantLabel(null)}</option>
               {tenantIds.map((id) => <option key={id} value={id}>{tenantLabel(id)}</option>)}
             </select>

@@ -11,6 +11,7 @@ import OpenStepsCard from '@/components/admin/OpenStepsCard';
 import StartersPanel from '@/components/admin/StartersPanel';
 import KbSourcePicker from '@/components/admin/KbSourcePicker';
 import BotSettingsPanel from '@/components/admin/BotSettingsPanel';
+import { dirtyPanelNames, type DraftPanel } from '@/components/admin/draftGuard';
 import BrandMark from '@/components/BrandMark';
 
 interface KBEntryView {
@@ -2883,12 +2884,22 @@ export default function AdminPage() {
     if (skipTabFocus.current) { skipTabFocus.current = false; return; }
     mainRef.current?.focus();
   }, [tab]);
+  /**
+   * 화면을 떠나도 되는가 (B17) — 답변 설정·추천 질문·테스트 질문은 메뉴를 옮기면 내려가 쓰던 글이 사라진다.
+   * 묻는 자(`confirmDiscard`)가 아래에 있어 여기서는 자리만 두고, 그 아래에서 채운다.
+   */
+  const leaveGuard = useRef<() => boolean | Promise<boolean>>(() => true);
   // 주소 → 화면. 첫 렌더(깊은 링크)와 뒤로/앞으로(hashchange) 둘 다 여기로 들어온다.
   useEffect(() => {
-    const sync = (initial: boolean) => {
+    const sync = async (initial: boolean) => {
       const next = tabFromHash(window.location.hash);
       if (next === tabRef.current) return;
       if (initial) skipTabFocus.current = true;
+      else if (!(await leaveGuard.current())) {
+        // 뒤로 가기를 물리면 주소를 지금 화면으로 되돌린다.
+        try { window.history.pushState(null, '', `#${tabRef.current}`); } catch { /* 주소를 못 바꿔도 화면은 그대로 */ }
+        return;
+      }
       setTab(next);
     };
     sync(true);
@@ -2898,12 +2909,19 @@ export default function AdminPage() {
   }, [setTab]);
   /** 화면 → 주소. 탭 전환은 모두 이 문을 지난다(pushState 는 hashchange 를 일으키지 않는다). */
   const goTab = useCallback((next: TabKey) => {
-    setTab(next);
-    try {
-      if (tabFromHash(window.location.hash) !== next) window.history.pushState(null, '', `#${next}`);
-    } catch {
-      /* 주소를 바꾸지 못하는 환경에서도 화면 전환 자체는 막지 않는다 */
-    }
+    const apply = () => {
+      setTab(next);
+      try {
+        if (tabFromHash(window.location.hash) !== next) window.history.pushState(null, '', `#${next}`);
+      } catch {
+        /* 주소를 바꾸지 못하는 환경에서도 화면 전환 자체는 막지 않는다 */
+      }
+    };
+    // 내려가는 화면에 쓰던 글이 있을 때만 묻는다(B17) — 다른 폼은 콘솔이 들고 있어 탭을 옮겨도 남는다.
+    // 쓰던 글이 없으면 지금처럼 바로 바꾼다(뒤따르는 코드의 순서가 그대로다).
+    const ok = next === tabRef.current ? true : leaveGuard.current();
+    if (ok === true) apply();
+    else if (ok !== false) void ok.then((yes) => { if (yes) apply(); });
   }, [setTab]);
   // 화면 → 브라우저 제목. 탭이 주소에 남는 만큼(DS 6-3) 제목도 같이 따라가야 북마크·방문 기록·
   // 탭 목록에서 열 화면이 구분된다. 스크린리더는 창을 옮길 때마다 이 제목을 읽는다.
@@ -4089,11 +4107,22 @@ export default function AdminPage() {
    * 뒤로가기 — 모두 적던 내용이 **되돌릴 수 없이** 사라지는 길이다(QUALITY_BAR §2).
    * 적은 것이 없으면 아예 걸지 않는다 — 걸어 두면 아무것도 쓰지 않은 사람에게도 경고가 뜬다.
    */
+  /**
+   * 답변 설정·추천 질문·테스트 질문 화면이 알려 온 「저장하지 않은 글」 (B17). 세 화면은 메뉴를 옮기면 내려가므로
+   * 메뉴 이동·뒤로 가기(`leaveGuard`)와 창 닫기(`anyFormDirty`) 모두에서 묻는다.
+   */
+  const [panelDirty, setPanelDirty] = useState<Partial<Record<DraftPanel, boolean>>>({});
+  const onPanelDirty = useCallback((panel: DraftPanel, dirty: boolean) => {
+    setPanelDirty((p) => (!!p[panel] === dirty ? p : { ...p, [panel]: dirty }));
+  }, []);
+  const panelDraft = dirtyPanelNames(panelDirty);
+  leaveGuard.current = () => (panelDraft ? confirmDiscard(true, panelDraft) : true);
   const anyFormDirty = formDirty(form, formBase.current.kb)
     || formDirty(imp, formBase.current.imp)
     || formDirty(crForm, formBase.current.rule)
     || formDirty(aForm, formBase.current.account)
-    || formDirty(pForm, formBase.current.partner);
+    || formDirty(pForm, formBase.current.partner)
+    || !!panelDraft;
   useEffect(() => {
     if (!anyFormDirty) return;
     const onLeave = (e: BeforeUnloadEvent) => {
@@ -6137,7 +6166,7 @@ export default function AdminPage() {
         );
       })()}
 
-      {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
+      {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} onDirty={onPanelDirty} confirmDiscard={confirmDiscard} />}
 
       {tab === 'rules' && (() => {
         const q = searchNorm(ruleQuery);
@@ -6659,7 +6688,7 @@ export default function AdminPage() {
         );
       })()}
 
-      {tab === 'rules' && <BotSettingsPanel call={testcasesCall} />}
+      {tab === 'rules' && <BotSettingsPanel call={testcasesCall} onDirty={onPanelDirty} />}
 
       {tab === 'partner' && (() => {
         const counts = { prospect: 0, contracted: 0, churned: 0 } as Record<AccountView['status'], number>;
@@ -7788,7 +7817,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {tab === 'test' && <TestCasesPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
+      {tab === 'test' && <TestCasesPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} onDirty={onPanelDirty} />}
 
       {tab === 'install' && (
         <section style={S.card} aria-label="설치">
