@@ -2885,8 +2885,9 @@ test('대화·접수를 적는 모든 자리가 고객사를 함께 적는다 (D
     }
     return calls.length;
   };
-  // 엔진의 접수 자리는 일곱이다(DS 37-1 이 「접수 뒤 연락처만 보낸 경우」를, B5 가 예약 시연 흐름의 넘김을 더했다).
-  assert.equal(withTenant('src/lib/chat.ts', 'createTicket'), 7, '엔진의 접수 자리 수가 바뀌었다 — 새 자리를 확인하라');
+  // 엔진의 접수 자리는 여덟이다(DS 37-1 이 「접수 뒤 연락처만 보낸 경우」를, B5 가 예약 시연 흐름의 넘김을,
+  // B29 가 「안내가 받겠다고 한 답」을 더했다).
+  assert.equal(withTenant('src/lib/chat.ts', 'createTicket'), 8, '엔진의 접수 자리 수가 바뀌었다 — 새 자리를 확인하라');
   // 한 줄로 쓴 자리(연락처 첨부)는 글자까지 고정한다 — 거기서 빠지면 세 경로 중 하나만 어긋난다.
   assert.match(read('src/lib/chat.ts'), /createTicket\(\{ sessionId, tenant: tenantOf\(sessionId\), contact/, '연락처 첨부 접수가 고객사를 적지 않는다');
   assert.equal(withTenant('src/app/api/escalation/route.ts', 'createTicket'), 1);
@@ -2920,8 +2921,8 @@ test('대화·접수를 적는 모든 자리가 고객사를 함께 적는다 (D
 test('접수 안내가 조건 없이 연락처를 묻지 않는다 (DS 37-1)', () => {
   const s = read('src/lib/chat.ts');
   const asks = [...s.matchAll(/awaitingContact: !ticket\.contact,/g)];
-  // 규칙 전환·자동 전환·예약 시연 넘김(B5) 세 자리.
-  assert.equal(asks.length, 3, '접수 안내 자리들이 같은 판정을 쓰지 않는다');
+  // 규칙 전환·자동 전환·예약 시연 넘김(B5)·안내가 받겠다고 한 답(B29) 네 자리.
+  assert.equal(asks.length, 4, '접수 안내 자리들이 같은 판정을 쓰지 않는다');
   assert.equal(/awaitingContact: true,/.test(s), false, '조건 없이 연락처를 묻는 자리가 남았다');
   // 판정값은 세션 슬롯이 아니라 **접수에 붙어 있는 값**이다(완료 후 파기된 접수는 다시 물어야 한다).
   assert.match(s, /function contactTail\(ticket: \{ contact\?: string \}, ask: string\)/, '연락처 문구의 단일 출처가 없다');
@@ -3461,8 +3462,8 @@ test('접수번호를 알리는 자리가 모두 바뀐 사실을 말한다 (DS 
   assert.match(fn, /if \(!created \|\| !prevId \|\| prevId === nextId\) return '';/, '번호가 그대로인데도 바뀌었다고 말한다');
 
   // 접수번호를 알리는 자리가 모두 이 문장을 거친다(세어 고정한다 — 새 자리가 조용히 빠지지 않게).
-  // 여섯 곳: 폼 중단(max_retry)·폼 완료·연락처 수집·연락처만 보낸 경우·규칙 전환·연속 저신뢰.
-  assert.equal((s.match(/renumberedLine\(ctx\.ticketId, ticket\.id, created\)/g) || []).length, 6, '접수번호를 알리는 자리 중 빠진 곳이 있다');
+  // 일곱 곳: 폼 중단(max_retry)·폼 완료·연락처 수집·연락처만 보낸 경우·규칙 전환·연속 저신뢰·안내 답 접수(B29).
+  assert.equal((s.match(/renumberedLine\(ctx\.ticketId, ticket\.id, created\)/g) || []).length, 7, '접수번호를 알리는 자리 중 빠진 곳이 있다');
   // 「그대로」는 **번호가 그대로일 때만** 쓴다.
   const grammar = s.slice(s.indexOf('// 0-a2)'), s.indexOf('// 0-b)'));
   // 가린 번호의 조사도 받침에 맞춘다(DS 61-3) — 종전에는 `${masked}로` 였다.

@@ -23,6 +23,7 @@ import { resolveKakaoChannel, shouldOfferKakao } from '@/lib/kakaoChannel';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
 import { findContact, takeContact, takeContactOnly, type ContactTake } from '@/lib/pii';
 import { clamp, envNumber } from '@/lib/num';
+import { oneLine } from '@/lib/text';
 import { isSkip, pickNumber } from '@/lib/choice';
 import { generateGroundedAnswer, type CompleteOptions, type GroundingDoc, type LLMFailureReason, type LLMMessage } from '@/lib/llm';
 import {
@@ -31,6 +32,7 @@ import {
   collectedSlots,
   formForIntent,
   getForm,
+  MAX_SLOT_VALUE_LEN,
   promptFor,
   renderCollected,
   startForm,
@@ -489,6 +491,31 @@ function slotFormsEnabled(): boolean {
   return process.env.CHAT_SLOT_FORMS !== 'false';
 }
 
+/**
+ * 내장 안내가 **다음 답을 받겠다고 말하는** 규칙 (B29).
+ *
+ * 「예약자 성함과 기존 예약 일시를 입력해 주시면」, 「주문번호를 남겨 주시면」이라고 해 놓고 손님이
+ * 적으면 종전에는 「질문을 정확히 이해하지 못했습니다」를 받았고 접수도 남지 않았다. 이 규칙들은
+ * 안내 다음 턴의 답을 받아 접수 한 건을 만든다(새 예약·장애 신고는 접수 폼이 따로 받는다).
+ */
+const DETAIL_INTENTS = new Set(['reservation_change', 'delivery', 'refund', 'cancel', 'pricing']);
+
+/** 물음이나 다른 부탁으로 읽히는 말 — 받은 답이 아니라 새 질문으로 처리한다. */
+const DETAIL_QUESTION_RE =
+  /([?？]|얼마|어떻게|어디|언제|왜|뭐|무엇|무슨|몇\s*(시|일|개|분|번|명)?\s*(인가|예요|이에요|에요|나요|까요|지)|(알려|가르쳐|안내해|보여|연결해)\s*(주|줘)|(나요|까요|가요|는지|니까|습니까|죠|ㄴ가)\s*[.!~]*\s*$)/;
+
+/** 날짜·번호·시각처럼 접수에 쓸 값이 들어 있는가. 그런 값 없는 맞장구(「네」, 「알겠어요」)는 답으로 보지 않는다. */
+const DETAIL_VALUE_RE =
+  /([0-9０-９]|오늘|내일|모레|글피|이번\s*주|다음\s*주|[월화수목금토일]요일|말일|월말|(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시)/;
+
+/** 안내 다음 턴의 말이 그 안내가 받겠다고 한 답인가. */
+function isDetailAnswer(text: string): boolean {
+  const t = text.trim();
+  if (!t || t.length > MAX_SLOT_VALUE_LEN) return false;
+  if (AGENT_REQUEST_RE.test(t) || DETAIL_QUESTION_RE.test(t)) return false;
+  return DETAIL_VALUE_RE.test(t);
+}
+
 /** 폼 정의의 라벨을 이관 요약에 그대로 쓰기 위한 맵. */
 function labelsOf(form: FormSpec): Record<string, string> {
   const out: Record<string, string> = {};
@@ -896,8 +923,59 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     };
   };
 
-  // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
   const pre = prepare(text);
+
+  // 0-c) 안내가 받겠다고 한 답 (B29) — 성함·일시·주문번호·결제일·해지 희망일·이용 규모를 적으면 접수한다.
+  //      물음이나 사람을 찾는 말, 값이 없는 말은 접수하지 않고 아래 일반 흐름으로 답한다.
+  if (ctx.awaitingDetail) {
+    const asked = ctx.awaitingDetail;
+    updateSession(sessionId, { awaitingDetail: undefined });
+    const urgentRule = RULES.some((r) => r.escalate === true && matchRule(r, text, pre.compact));
+    if (!urgentRule && isDetailAnswer(text)) {
+      const reasonCode: HandoffReason = 'customer_request';
+      const got = takeContact(text);
+      const contact = got.ok ? got.value : undefined;
+      if (contact) setSlot(sessionId, 'contact', contact);
+      const { ticket, created } = createTicket({
+        sessionId,
+        tenant: tenantOf(sessionId),
+        reason: `rule:${asked.intent}`,
+        reasonCode,
+        message: `[${asked.label}] ${text}`,
+        ...(contact ? { contact } : {}),
+        summary: summaryFor(sessionId, reasonCode),
+      });
+      updateSession(sessionId, {
+        awaitingContact: !ticket.contact,
+        ticketId: ticket.id,
+        pendingSuggestions: undefined,
+        handoffReason: reasonCode,
+        lowConfidenceStreak: 0,
+      });
+      const q = queuePosition(ticket.id);
+      return {
+        reply:
+          `${asked.label} 내용을 접수했습니다. 접수번호는 ${ticket.id}입니다.` +
+          renumberedLine(ctx.ticketId, ticket.id, created) +
+          (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
+          afterHoursLine(tenantOf(sessionId)) +
+          `\n- 남기신 내용: ${maskPii(oneLine(text)).text}\n` +
+          (created ? '' : '기존 접수에 이어서 기록했습니다. ') +
+          (ticket.contact
+            ? '상담사가 확인 후 순서대로 연락합니다.'
+            : '상담사가 확인 후 연락할 수 있도록 전화번호나 이메일을 입력해 주세요. 입력하지 않으려면 "건너뛰기"를 입력하세요.'),
+        intent: `rule:${asked.intent}:detail`,
+        escalate: false,
+        source: 'context',
+        ticketId: ticket.id,
+        handoffReason: reasonCode,
+        confidence: SOURCE_CONFIDENCE.context,
+        ...(q ? { queue: q } : {}),
+      };
+    }
+  }
+
+  // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
   for (const r of RULES) {
     // 테넌트 대화에서는 허용된 인텐트(인사·상담원 전환 등)만 쓴다.
     // 나머지는 테넌트 FAQ가 답해야 한다 — 다른 브랜드의 안내 문구가 새어 나가지 않게.
@@ -960,7 +1038,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         };
       }
 
-      updateSession(sessionId, { pendingSuggestions: undefined });
+      // B29: 받겠다고 말한 내장 안내 그대로 나갈 때만 다음 답을 기다린다(운영자·고객사가 바꾼 문구는 그 약속을 하지 않을 수 있다).
+      const awaitsDetail = DETAIL_INTENTS.has(r.intent) && baseReply === r.reply;
+      updateSession(sessionId, {
+        pendingSuggestions: undefined,
+        awaitingDetail: awaitsDetail ? { intent: r.intent, label: r.label } : undefined,
+      });
       return { reply: baseReply, intent: r.intent, escalate: false, source: 'rule', confidence: SOURCE_CONFIDENCE.rule };
     }
   }
