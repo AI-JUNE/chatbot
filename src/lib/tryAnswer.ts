@@ -8,6 +8,7 @@
  * 등록 자료의 답(`knowledge.ts`)은 바뀌지 않는다.
  * 제목(`#`)이 있는 대목은 문서 등록과 같은 방식으로 나눠 대목째 답하고, 제목 없는 글은 줄과 문장으로 나눠
  * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
+ * 「Q. / A.」 꼴의 질문 답변 글은 질문과 답을 한 쌍으로 보고 답만 낸다(B21, `qaSplit`).
  */
 import { ingestDocument } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
@@ -201,9 +202,87 @@ function leadBlock(doc: string): { lead: string; hasHeading: boolean } {
   return { lead: lines.slice(0, at).join('\n'), hasHeading: true };
 }
 
-function piecesOf(doc: string): { singles: Piece[]; pairs: Piece[] } {
+/**
+ * B21(12-29): 「Q. 주차 되나요?」 다음 「A. 건물 지하…」 꼴의 질문 답변 글에 질문 줄(「주차 되나요?」)로 답하던 것.
+ * 질문 표시(Q. Q: Q1. 질문: 문))가 있는 글은 질문과 답을 한 쌍으로 묶고, 답은 다음 질문이나 제목 앞까지 한 덩이로 둔다.
+ * 쌍은 질문 글을 제목처럼(점수 두 배) 보고 답 글만 말풍선에 낸다. 답이 없는 질문은 쌍을 만들지 않아 못 찾음이다.
+ * 「문의:」, 「답례품」처럼 「문」·「답」으로 시작하는 말은 표시가 아니다.
+ */
+const QA_Q = /^(?:[Qq]\s*\d*\s*[.:)：]|질문\s*\d*\s*[:：)]|문\s*\d*\s*[).:：])\s*/;
+const QA_A = /^(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[).:：])\s*/;
+/** 질문 줄 안에 이어 적은 답(「Q. 콘센트 있나요? A. 창가 자리마다…」) */
+const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[):：])\s*/;
+const HEADING = /^#{1,6}\s+\S/;
+
+interface QaPair { q: string; a: string; heading: string }
+
+/** 질문 답변 쌍을 떼어 내고, 남은 글(질문 표시가 없는 줄)을 돌려준다. 질문 표시가 하나도 없으면 글 그대로. */
+function qaSplit(doc: string): { rest: string; qa: QaPair[] } {
+  const lines = doc.split('\n');
+  if (!lines.some((l) => QA_Q.test(l.trim()))) return { rest: doc, qa: [] };
+  const qa: QaPair[] = [];
+  const rest: string[] = [];
+  /** 바로 아래에 질문 답변만 있던 제목 줄(rest 안의 자리) — 제목만 남으면 지운다. */
+  const qaHeads = new Set<number>();
+  let heading = '';
+  let headAt = -1;
+  let cur: { q: string; a: string[]; heading: string } | null = null;
+  const close = () => {
+    if (cur) {
+      const a = cur.a.join('\n').trim();
+      if (a && cur.q) qa.push({ q: cur.q, a, heading: cur.heading });
+    }
+    cur = null;
+  };
+  for (const line of lines) {
+    const t = line.trim();
+    if (HEADING.test(t)) {
+      close();
+      heading = t.replace(/^#+\s*/, '');
+      rest.push(line);
+      headAt = rest.length - 1;
+      continue;
+    }
+    if (QA_Q.test(t)) {
+      close();
+      const body = t.replace(QA_Q, '');
+      const m = QA_A_INLINE.exec(body);
+      const q = (m ? body.slice(0, m.index) : body).trim();
+      cur = { q, a: m ? [body.slice(m.index + m[0].length).trim()] : [], heading };
+      if (headAt >= 0) qaHeads.add(headAt);
+      continue;
+    }
+    if (cur) {
+      // 답 표시가 붙은 줄도, 표시 없이 질문 다음에 적은 줄도 답이다(다음 질문이나 제목 앞까지).
+      if (t) (cur as { a: string[] }).a.push(t.replace(QA_A, ''));
+      continue;
+    }
+    rest.push(line);
+  }
+  close();
+  // 질문 답변만 담던 제목은 남은 글에서 뺀다 — 제목 글만으로 답하지 않게.
+  const kept = rest.filter((l, i) => {
+    if (!qaHeads.has(i)) return true;
+    const next = rest.slice(i + 1).find((x) => x.trim());
+    return next !== undefined && !HEADING.test(next.trim());
+  });
+  return { rest: kept.join('\n'), qa };
+}
+
+function piecesOf(text: string): { singles: Piece[]; pairs: Piece[] } {
   const singles: Piece[] = [];
   const pairs: Piece[] = [];
+  const { rest: doc, qa } = qaSplit(text);
+  qa.forEach((p, i) => {
+    singles.push({
+      head: p.q,
+      body: p.a,
+      answer: p.a,
+      source: p.heading ? `${SOURCE} — ${p.heading}` : SOURCE,
+      entry: { id: `try_qa_${i}`, category: '체험', question: p.q, keywords: [], answer: p.a, source: SOURCE } as KBEntry,
+    });
+  });
+  if (!doc.trim()) return { singles, pairs };
   const { lead, hasHeading } = leadBlock(doc);
   if (hasHeading) {
     const { candidates } = ingestDocument(doc, { title: SOURCE, category: '체험', maxChars: 400 });
