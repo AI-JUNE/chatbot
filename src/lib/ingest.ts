@@ -528,6 +528,16 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
       const made = cur as { fields?: [string, string][] } | null;
       if (made) made.fields = f;
       flush();
+    } else if (f && buf.length >= 2 && new Set(f.map(([k]) => k)).size === f.length) {
+      /**
+       * B27: 「영업시간: …」, 「주소: …」, 「주차: …」처럼 이름이 다른 「이름: 값」 줄이 이어지면 줄마다 한 대목이다.
+       * 종전에는 한 문단으로 이어 붙여 자료 한 건이 되었고, 어느 질문에나 네 줄이 함께 나가거나 아무 줄도 못 찾았다.
+       * 이름을 그 대목의 제목으로 둔다(앞 제목 아래). 한 줄짜리 「안내 말씀: …」은 그대로 문단이다.
+       */
+      flush();
+      for (const [k, v] of f) {
+        chunks.push({ heading: headingPath([...stack, k]), parts: [`${k}: ${v}`] });
+      }
     } else if (buf.length) push(buf.join(' '));
     buf = [];
   };

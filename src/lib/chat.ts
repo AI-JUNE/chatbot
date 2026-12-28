@@ -162,6 +162,25 @@ function entriesFor(tenant: TenantContext | null): KBEntry[] {
 }
 
 /** KB 항목으로 응답을 만들 때 근거 인용을 함께 붙인다. */
+/**
+ * 운영시간·위치 규칙이 잡은 질문을 올린 문서의 그 주제 대목으로 돌린다 (B27).
+ * 「몇 시까지 해요?」, 「어디에 있어요?」는 문서의 「영업시간」, 「위치」 대목과 겹치는 낱말이 없어
+ * 고원 기본 안내(평일 09:00~18:00, 방문 상담 안내)가 나갔다. 앞의 낱말일수록 먼저 보고, 대목의 질문과 검색어만 본다.
+ */
+const TOPIC_TERMS: Record<string, string[]> = {
+  hours: ['영업시간', '영업 시간', '운영시간', '운영 시간', '여는 시간', '오픈 시간', '이용시간', '이용 시간'],
+  location: ['주소', '위치', '오시는 길', '오시는길', '찾아오시는', '약도'],
+  parking: ['주차'],
+};
+function docByTopic(intent: string, text: string, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
+  const key = intent === 'location' && /주차/.test(text) ? 'parking' : intent;
+  for (const term of TOPIC_TERMS[key] ?? []) {
+    const entry = docs.find((e) => `${e.question} ${(e.keywords ?? []).join(' ')}`.includes(term));
+    if (entry) return { entry, term };
+  }
+  return null;
+}
+
 function kbReply(entry: KBEntry, query: string, matched: { keyword: string; kind: string }[] = [], score = 3): ChatReply {
   return {
     reply: entry.answer,
@@ -911,6 +930,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
           return kbReply(docHit.entry, text, docHit.matched, docHit.score);
+        }
+        // B27: 그래도 못 찾으면 규칙의 주제 낱말(영업시간, 주소, 주차)이 제목·검색어에 든 대목으로 답한다.
+        const topic = docs.length ? docByTopic(r.intent, text, docs) : null;
+        if (topic) {
+          updateSession(sessionId, { pendingSuggestions: undefined });
+          return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
         }
       }
       const baseReply = tenant?.preset.ruleReplies?.[r.intent] || ov?.reply || r.reply;
