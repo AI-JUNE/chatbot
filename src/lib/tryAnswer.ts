@@ -64,6 +64,14 @@ const ASK_CLOCK = /몇\s*시(?!간)(?:에는|에|부터|까지|쯤)?/g;
 /** 「몇 시간」은 걸리는 시간을 묻는 말 — 「2시간」, 「30분」처럼 길이가 적힌 대목만 맞다(「오전 10시」는 아님). */
 const ASK_HOURS = /몇\s*시간/g;
 const HOURS_VALUE = /\d+\s*(시간|분)/;
+/**
+ * B14: 쉬는 날을 묻는 말 — 「쉬어요」는 동사라 낱말이 남지 않고, 「휴무일」은 「월요일은 쉽니다」와 이어지지 않아 못 찾음이었다.
+ * 묻는 말을 한 낱말로 모으고, 안내문에 쉬는 날이 적힌 대목(「쉽니다」, 「휴무」, 「휴진」)만 맞게 본다.
+ */
+const ASK_REST = /(정기\s*휴무일?|휴무일?|휴일|휴진일?|휴업일?|쉬는\s*날(?:이|은|에는|에)?|쉬어요|쉬나요|쉬세요|쉬죠|쉽니까|쉬어|쉬나)/g;
+const REST_WORD = '쉬는날';
+// 「하면 쉽니다」처럼 「쉽다(어렵지 않다)」는 뺀다.
+const REST_VALUE = /((?<!면\s?)쉽니다|쉬어요|쉬고|휴무|휴진|휴일|휴업|정기\s*휴)/;
 /** 「언제 (문) 열어요·닫아요」도 시각을 묻는 말이다(「택배 언제 와요」는 아님). 시각이 있으면 더 맞는 대목으로 본다. */
 const ASK_OPEN = /언제\s*(?:문\s*)?(?:열|닫|오픈|마감|영업)/;
 
@@ -80,6 +88,8 @@ interface Word {
   optional?: boolean;
   /** 「몇 시간」 — 길이가 적힌 대목에만 맞는다 */
   hours?: boolean;
+  /** 쉬는 날을 묻는 말 — 쉬는 날이 적힌 대목에만 맞는다 */
+  rest?: boolean;
   price: boolean;
   time: boolean;
 }
@@ -98,7 +108,7 @@ function formsOf(w: string): string[] {
 
 function wordsOf(q: string): Word[] {
   const asksHours = /몇\s*시간/.test(q);
-  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' 시간 ').toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
+  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' 시간 ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
   const words: Word[] = [];
   for (const w of raw) {
     const forms = formsOf(compact(w));
@@ -114,6 +124,7 @@ function wordsOf(q: string): Word[] {
       predicate: PREDICATE.test(w),
       price: forms.some((f) => PRICE_WORDS.has(f)),
       time: forms.some((f) => TIME_WORDS.has(f)),
+      rest: forms.includes(REST_WORD),
     });
   }
   if (asksHours) words.push({ forms: [], variants: [], predicate: false, hours: true, price: false, time: false });
@@ -126,6 +137,7 @@ function wordsOf(q: string): Word[] {
 /** 낱말이 글에 있으면 점수(원래 꼴 2, 같은 뜻 말이나 값 1), 없으면 0. 숫자는 더 큰 수 안에서 걸리지 않는다. */
 function hit(word: Word, textCompact: string, raw: string): number {
   if (word.hours) return HOURS_VALUE.test(raw) ? 2 : 0;
+  if (word.rest) return REST_VALUE.test(raw) ? 2 : 0;
   if (word.forms.some((f) => includesTerm(textCompact, f))) return 2;
   if (word.variants.some((v) => includesTerm(textCompact, v))) return 1;
   if (word.price && PRICE_VALUE.test(raw)) return 1;
