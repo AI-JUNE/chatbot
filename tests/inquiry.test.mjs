@@ -110,6 +110,32 @@ test('B10 번호: 서버가 받는 0으로 시작하는 9~11자리만, +82 는 �
   assert.match(validateInquiry({ ...base, tel: '', mail: `${'a'.repeat(95)}@b.com` }), /이메일/, '서버 상한 100자 넘는 메일');
 });
 
+test('B10 다시 봄: 보내기 전 확인을 통과한 값은 접수 서버 규칙(0. 홈피 worker/home.js parseLead)에서 하나도 버려지지 않는다', async () => {
+  const { validateInquiry, buildLeadBody } = await inq();
+  // 서버 규칙을 그대로 옮김(다른 저장소라 가져오지 않고 같은 식으로 적음, 12-28 밤 대조)
+  const SERVER_MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const SERVER_MAX = { name: 30, shop: 60, plan: 40, msg: 1000, mail: 100 };
+  const inputs = [
+    { tel: '+82 10 1234 5678', mail: '' },
+    { tel: '', mail: 'owner@shop.co.kr' },
+    { tel: '02-123-4567', mail: 'owner@shop.co.kr' },
+    { tel: '(031) 123-4567', mail: '', msg: '가'.repeat(1000), name: '가'.repeat(30), shop: '나'.repeat(60) },
+  ];
+  for (const x of inputs) {
+    const input = { ...base, ...x };
+    assert.equal(validateInquiry(input), null, JSON.stringify(x).slice(0, 80));
+    const b = buildLeadBody(input);
+    if (x.tel) assert.match(b.tel.replace(/[^0-9]/g, ''), /^0[0-9]{8,10}$/, '번호가 서버에서 버려짐');
+    if (x.mail) assert.ok(b.mail.length <= SERVER_MAX.mail && SERVER_MAIL.test(b.mail), '메일이 서버에서 버려짐');
+    for (const k of ['name', 'shop', 'plan', 'msg']) assert.equal(b[k], String(input[k]).trim(), `${k} 가 잘림`);
+  }
+  // 번호는 맞아도 메일이 틀리면 막는다(서버는 메일만 말없이 버리고 「접수됨」으로 답한다)
+  assert.match(validateInquiry({ ...base, mail: 'owner@shop' }), /이메일/);
+  // 기호만 적은 연락처, 30자 넘는 이름
+  assert.match(validateInquiry({ ...base, tel: '---', mail: '' }), /0으로 시작/);
+  assert.match(validateInquiry({ ...base, name: '가'.repeat(31) }), /30자/);
+});
+
 test('B10 화면: 입력칸 상한이 서버와 같고, 글자 수를 보이며, 글 칸은 붙여 넣은 글을 자르지 않는다', () => {
   const form = read('src/components/InquiryForm.tsx');
   assert.doesNotMatch(form, /maxLength=\{2000\}/);

@@ -209,6 +209,29 @@ test('B9: 빈 값과 낱말 없는 질문, 아주 긴 안내문', async () => {
   assert.ok(r.found && r.answer.includes('건물 뒤') && !r.answer.includes('상품'), JSON.stringify(r).slice(0, 200));
 });
 
+test('B9 다시 봄: 「우리카드」를 뜻 없는 말로 버리지 않고, 「사원증」, 「일원동」을 금액으로 읽지 않는다', async () => {
+  // 결과를 보기 전에 정답을 적음(작업자가 붙인 정답이며 사람 검수 전)
+  const m = await load();
+  const card = '삼성카드, 현대카드는 3개월 무이자 할부가 됩니다.\n주차는 2시간 무료입니다.';
+  const staff = '사원증을 보여 주시면 할인해 드립니다.\n주차는 건물 뒤에 있습니다.';
+  const branch = '일원동 지점은 주차가 됩니다.\n구원 약국 옆 건물입니다.';
+  const price = '커트 2만 원\n염색 5만 원부터\n두피 관리 삼만오천 원';
+  const no = [[card, '우리카드 할부 되나요'], [staff, '가격 얼마예요'], [branch, '가격 얼마예요'], [branch, '요금 얼마예요']];
+  for (const [doc, q] of no) assert.equal(m.tryAnswer(doc, q).found, false, q);
+  const yes = [
+    [card, '삼성카드 할부 되나요', '무이자'],
+    [card, '보통 주차 몇 시간 무료예요', '2시간'],
+    [card, '우리 주차 되나요', '2시간'],
+    [staff, '할인 되나요', '사원증'],
+    [price, '염색 가격', '5만 원'],
+    [price, '두피 관리 가격', '삼만오천 원'],
+  ];
+  for (const [doc, q, want] of yes) {
+    const r = m.tryAnswer(doc, q);
+    assert.ok(r.found && r.answer.includes(want), `${q} => ${JSON.stringify(r)}`);
+  }
+});
+
 test('B9 뒤: 체험에서 못 찾으면 다음에 할 일을 보인다(내 안내문은 낱말·내용 더하기, 예시는 예시 질문)', async () => {
   const { readFileSync } = await import('node:fs');
   const s = readFileSync('src/components/TryIt.tsx', 'utf8');

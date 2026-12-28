@@ -62,6 +62,29 @@ test('B11: 판정 함수 — 부르는 말과 불만은 가려내고, 묻는 말
   for (const v of ['', '   ', null, undefined]) assert.equal(m.mixedHandoff(v), null);
 });
 
+test('B11 다시 봄: 「만화가 나왔」·「생화가 나갔」은 불만이 아니고, 「사람한테 얘기 들었는데」는 부르는 말이 아니다', async () => {
+  // 결과를 보기 전에 정답을 적음(작업자가 붙인 정답이며 사람 검수 전)
+  const m = await importLib('mixedHandoff', []);
+  const cases = [
+    ['다른 사람한테 얘기 들었는데 배송비 무료인가요', null],
+    ['환불 규정에 대해 직원분한테 들은 얘기가 있어요', null],
+    ['만화가 나왔는데 반품 되나요', null],
+    ['주문한 생화가 나갔나요 배송 조회해 주세요', null],
+    ['국화가 났는지 배송 문의', null],
+    ['사람들 얘기로는 반품비가 무료라던데요', null],
+    ['반품 접수 후에 담당자가 연락 주나요', null],
+    ['환불안해줘서화나요', 'complaint'],
+    ['배송이 늦어서 너무화나요', 'complaint'],
+    ['반품하려는데 상담원 연결이 안 돼요', 'agent'],
+    ['환불 건으로 담당자한테 얘기하고 싶어요', 'agent'],
+  ];
+  const bad = cases.filter(([t, want]) => m.mixedHandoff(t) !== want).map(([t, want]) => `${t} => ${m.mixedHandoff(t)} (기대 ${want})`);
+  assert.deepEqual(bad, []);
+  const chat = await lib('chat');
+  const r = chat.replyTo('만화가 나왔는데 반품 되나요', sid());
+  assert.ok(r.intent === 'refund' && !r.ticketId, JSON.stringify({ intent: r.intent, ticketId: r.ticketId }));
+});
+
 test('B11: 대화 — 섞인 말은 접수번호가 생기고, 묻는 말은 지금 규칙대로 안내한다', async () => {
   const chat = await lib('chat');
   const esc = await lib('escalation');
