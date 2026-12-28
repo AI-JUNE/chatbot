@@ -110,6 +110,68 @@ function isHeadingLine(line: string): { level: number; title: string } | null {
  */
 const LIST_ITEM_RE = /^제?\s?\d+(?:[.\-]\d+)*\s?(?:조|장|절)?[.)]\s+\S/;
 
+/** 금액·시각·비율이 든 줄 — 제목이 아니라 값이다(「1. 커트 20,000원」, 「1. 평일 10:00~20:00」). */
+const VALUE_IN_LINE = /\d[\d,]*\s*(?:만|천)?\s*원|\d{1,2}:\d{2}|\d+\s*시(?!간)|\d+(?:\.\d+)?\s*%/;
+const NUMBER_HEAD = /^제?\s?(\d+(?:[.\-]\d+)*)/;
+
+function numberOf(line: string): string {
+  return (line.trim().match(NUMBER_HEAD)?.[1] ?? '').replace(/-/g, '.');
+}
+
+/**
+ * 번호 제목처럼 생겼지만 **본문으로 둘 줄**과, 본문 없이 끝나는 `#` 제목을 미리 가린다 (B15).
+ *
+ * `isHeadingLine` 은 한 줄만 보므로 짧은 번호 목록(「1. 커트 20,000원 / 2. 염색 50,000원」)을 제목으로
+ * 읽었고, 제목은 본문에 담기지 않아 값이 조용히 사라졌다(빠진 조각 0건이라 성공으로 보였다). 앞뒤 줄을 함께 본다:
+ *  ① 금액·시각·비율이 들었으면 본문
+ *  ② 번호 줄이 두 줄 이상 이어지면 본문(「1. 개요」 밑의 「1.1 배경」처럼 아래 단계 번호가 오면 제목 계층)
+ *  ③ 뒤에 본문 없이 다음 제목이나 글 끝이 오면 본문
+ * `#` 제목은 글쓴이 표시라 제목으로 두되, 뒤에 본문 없이 같은 단계 이상의 제목이나 글 끝이 오면 제목 글을 본문으로도 담는다.
+ */
+function bodyLikeHeadings(lines: string[]): { numbered: Set<number>; emptyMd: Set<number> } {
+  const kind = lines.map((l) => {
+    if (!l.trim() || tableCells(l)) return null;
+    const md = l.match(HEADING_RE);
+    if (md) return { md: true, level: md[1].length, num: '' };
+    return isHeadingLine(l) ? { md: false, level: 2, num: numberOf(l) } : null;
+  });
+  const next = (i: number) => {
+    for (let j = i + 1; j < lines.length; j += 1) if (lines[j].trim()) return j;
+    return -1;
+  };
+  const prev = (i: number) => {
+    for (let j = i - 1; j >= 0; j -= 1) if (lines[j].trim()) return j;
+    return -1;
+  };
+  const childOf = (parent: string, child: string) => !!parent && !!child && child.startsWith(`${parent.replace(/\.$/, '')}.`);
+  const numbered = new Set<number>();
+  kind.forEach((k, i) => {
+    if (!k || k.md) return;
+    const p = prev(i);
+    const n = next(i);
+    const pk = p >= 0 ? kind[p] : null;
+    const nk = n >= 0 ? kind[n] : null;
+    if (VALUE_IN_LINE.test(lines[i])) numbered.add(i);
+    else if (pk && !pk.md && !childOf(pk.num, k.num) && !childOf(k.num, pk.num)) numbered.add(i);
+    else if (nk && !nk.md && !childOf(k.num, nk.num) && !childOf(nk.num, k.num)) numbered.add(i);
+  });
+  const emptyMd = new Set<number>();
+  kind.forEach((k, i) => {
+    if (!k) return;
+    const n = next(i);
+    const nk = n >= 0 ? kind[n] : null;
+    const isHead = (j: number) => kind[j] && (kind[j]!.md || !numbered.has(j));
+    if (k.md) {
+      // 뒤가 글 끝이거나, 같은 단계 이상의 제목이면 본문이 없다(아래 단계 제목이 오면 큰 제목이다).
+      // 번호 제목은 `#` 제목 밑의 단계로 본다.
+      if (n < 0 || (nk && nk.md && nk.level <= k.level)) emptyMd.add(i);
+    } else if (!numbered.has(i) && (n < 0 || (isHead(n) && !(nk && !nk.md && childOf(k.num, nk.num))))) {
+      numbered.add(i);
+    }
+  });
+  return { numbered, emptyMd };
+}
+
 function headingPath(stack: string[]): string {
   return stack.filter(Boolean).join(' > ');
 }
@@ -221,7 +283,11 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
     rows = [];
   };
 
+  // B15: 앞뒤 줄을 함께 봐야 가릴 수 있는 제목(번호 목록, 본문 없는 제목)을 먼저 가린다.
+  const { numbered: bodyNumbered, emptyMd } = bodyLikeHeadings(text.split('\n').map((l) => stripInlineMarks(l)));
+  let li = -1;
   for (const raw of text.split('\n')) {
+    li += 1;
     // 서식 표시는 **읽는 글에서 떼어 둔다** (DS 79-3) — 제목 판정보다 앞이다(`## **요금**`).
     const line = stripInlineMarks(raw);
     // 표 행은 모아서 함께 본다 (DS 79-2) — 제목·목록 판정보다 앞이다(`| --- |` 는 목록이 아니다).
@@ -232,12 +298,20 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
       continue;
     }
     flushRows();
-    const h = isHeadingLine(line);
+    const h = bodyNumbered.has(li) ? null : isHeadingLine(line);
     if (h) {
       flushBuf();
       flush();
       stack.length = Math.max(0, h.level - 1);
       stack[h.level - 1] = h.title;
+      // 본문 없이 끝나는 `#` 제목은 제목 글을 본문으로도 담는다 — 조용히 사라지지 않게(B15).
+      if (emptyMd.has(li)) push(h.title);
+      continue;
+    }
+    // 번호 제목 꼴이지만 본문으로 가린 줄은 한 줄을 한 문단으로 둔다(B15) — 이어 붙이면 줄바꿈을 잃는다.
+    if (bodyNumbered.has(li)) {
+      flushBuf();
+      push(line.trim());
       continue;
     }
     if (!line.trim()) {
