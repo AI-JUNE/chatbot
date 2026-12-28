@@ -291,10 +291,52 @@ export function matchKnowledge(message: string, minScore = 2, entries: KBEntry[]
    * — 묻지 않은 것을 답한 셈이다. 이때는 후보 목록(연관 질문)으로 넘겨 손님이 고르게 한다.
    */
   const sole = best.matched.length === 1 ? best.matched[0] : null;
-  if (sole && scored.some((m) => m !== best && m.score === best!.score && m.matched.length === 1 && m.matched[0].keyword === sole.keyword)) {
-    return null;
+  if (sole) {
+    /**
+     * 그 낱말이 **제목에 든 올린 대목**이 하나뿐이면 그 대목이 답한다 (B31).
+     *
+     * 「환불 규정」 대목과 본문에 환불이 나오는 「예약 취소」 대목을 함께 올리면 「환불 되나요」가
+     * 동점이라 확답하지 않았고(위 B3), 「배송은 얼마예요」는 키워드 「배송」을 가진 「교환」 대목이
+     * 「배송비」 대목을 이겼다. 제목은 운영자가 그 대목이 **무엇에 관한 것인지** 적은 자리다.
+     * 올린 문서(`doc_`)끼리만 본다 — 내장 자료의 대표 질문은 제목이 아니다.
+     */
+    const titled = titledDoc(best, sole.keyword, entries);
+    if (titled) return { entry: titled, score: best.score, matched: best.matched, coverage: best.coverage };
+    if (scored.some((m) => m !== best && m.score === best!.score && m.matched.length === 1 && m.matched[0].keyword === sole.keyword)) {
+      return null;
+    }
   }
   return { entry: best.entry, score: best.score, matched: best.matched, coverage: best.coverage };
+}
+
+/** 대목 제목(올린 문서의 대표 질문 「○○에 대해 알려주세요」의 ○○) — 없으면 빈 글. */
+function docTitle(e: KBEntry): string {
+  if (!e.id.startsWith('doc_')) return '';
+  return compact(e.question.replace(/에\s*대해\s*알려\s*주세요\s*$/, ''));
+}
+
+/** 낱말 하나로 답이 갈렸을 때, 그 낱말이 제목에 든 올린 대목이 **하나뿐**이면 그 대목(B31). */
+function titledDoc(best: KBMatch, keyword: string, entries: KBEntry[]): KBEntry | null {
+  const term = compact(keyword);
+  if (!term || !best.entry.id.startsWith('doc_')) return null;
+  if (docTitle(best.entry).includes(term)) return null;
+  const hits = entries.filter((e) => docTitle(e).includes(term));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * 낱말 하나로 **둘 이상의 대목이 똑같이** 걸려 확답하지 않은 질문인가 (B31).
+ * 부르는 쪽(내장 규칙의 문서 우선)이 이때 기본 안내 대신 후보 목록을 보이게 한다.
+ */
+export function isSoleKeywordTie(message: string, entries: KBEntry[], minScore = 2): boolean {
+  if (!message || !message.trim() || !entries.length) return false;
+  const pre = prepare(message);
+  if (!pre.compact) return false;
+  const scored = entries.map((e) => scoreEntry(pre, e, true)).filter((m) => m.score >= minScore && m.matched.length === 1);
+  const top = Math.max(0, ...scored.map((m) => m.score));
+  const byWord = new Map<string, number>();
+  for (const m of scored) if (m.score === top) byWord.set(m.matched[0].keyword, (byWord.get(m.matched[0].keyword) ?? 0) + 1);
+  return [...byWord.values()].some((n) => n >= 2) && matchKnowledge(message, minScore, entries) === null;
 }
 
 /**

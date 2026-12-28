@@ -6,7 +6,7 @@
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
 import { applyAnswerStyle } from '@/lib/botSettings';
-import { matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
+import { isSoleKeywordTie, matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
@@ -976,6 +976,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   }
 
   // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
+  let docTie = false;
   for (const r of RULES) {
     // 테넌트 대화에서는 허용된 인텐트(인사·상담원 전환 등)만 쓴다.
     // 나머지는 테넌트 FAQ가 답해야 한다 — 다른 브랜드의 안내 문구가 새어 나가지 않게.
@@ -1019,6 +1020,11 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           updateSession(sessionId, { pendingSuggestions: undefined });
           return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
         }
+        // B31: 올린 두 대목이 같은 낱말 하나로 똑같이 걸렸으면 기본 안내로 덮지 않고 그 대목들을 후보로 보인다.
+        if (docs.length && isSoleKeywordTie(text, docs)) {
+          docTie = true;
+          break;
+        }
       }
       const baseReply = tenant?.preset.ruleReplies?.[r.intent] || ov?.reply || r.reply;
       if (r.escalate === true) return escalateWith(baseReply, r.intent, POLICY_INTENTS.has(r.intent) ? 'policy' : 'customer_request');
@@ -1051,7 +1057,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // 1-b) 커스텀 시나리오 룰(관리 콘솔에서 키워드로 추가한 룰) — 내장 룰 다음, KB 이전.
   //      테넌트 대화에는 적용하지 않는다(콘솔 룰은 기본 테넌트 소유).
   const cr = tenant ? null : matchCustomRule(text);
-  if (cr) {
+  // B31: 올린 대목 후보를 보여야 하는 질문(docTie)은 콘솔 규칙으로도 덮지 않는다.
+  if (cr && !docTie) {
     if (cr.escalate) return escalateWith(cr.reply, cr.intent, 'policy');
     updateSession(sessionId, { pendingSuggestions: undefined });
     return { reply: cr.reply, intent: cr.intent, escalate: false, source: 'rule', confidence: SOURCE_CONFIDENCE.rule };
@@ -1065,7 +1072,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
    * 고객사 대화는 고객사 자료만 보므로 그대로다.
    */
   const docEntries = tenant ? [] : entries.filter((e) => e.id.startsWith('doc_'));
-  const kb = (docEntries.length ? matchKnowledge(text, 2, docEntries) : null) ?? matchKnowledge(text, 2, entries);
+  const kb = (docEntries.length ? matchKnowledge(text, 2, docEntries) : null) ?? (docTie ? null : matchKnowledge(text, 2, entries));
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
