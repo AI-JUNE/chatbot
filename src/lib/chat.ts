@@ -17,6 +17,7 @@ import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
 import { appendTurn, getSession, setSlot, updateSession } from '@/lib/session';
 import { createTicket, queuePosition } from '@/lib/escalation';
 import { afterHoursLine } from '@/lib/hours';
+import { bookingDemoEnabled, endBookingFlow, handleBookingTurn } from '@/lib/bookingDemo';
 import { resolveKakaoChannel, shouldOfferKakao } from '@/lib/kakaoChannel';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
 import { findContact, takeContact, takeContactOnly, type ContactTake } from '@/lib/pii';
@@ -481,6 +482,46 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   if (!text) return { reply: '메시지를 입력해 주세요.', intent: 'empty', escalate: false, source: 'empty', confidence: 1 };
 
   const ctx = getSession(sessionId);
+
+  // 0-a) 예약 조회·변경·취소 시연 흐름(B5) — 스위치(CHAT_BOOKING_DEMO)가 켜졌을 때 기본 대화에서만.
+  //      사람을 찾는 말은 흐름을 끝내고 일반 흐름(상담원 규칙)으로 넘긴다.
+  if (!tenant && bookingDemoEnabled()) {
+    if (AGENT_REQUEST_RE.test(text)) endBookingFlow(sessionId);
+    else {
+      const turn = handleBookingTurn(sessionId, text);
+      if (turn && turn.handoff) {
+        const reasonCode: HandoffReason = turn.handoff === 'verify_failed' ? 'max_retry' : 'error';
+        const { ticket, created } = createTicket({
+          sessionId,
+          tenant: tenantOf(sessionId),
+          reason: `rule:booking_${turn.handoff}`,
+          message: text,
+          summary: summaryFor(sessionId, reasonCode),
+        });
+        updateSession(sessionId, {
+          awaitingContact: !ticket.contact,
+          ticketId: ticket.id,
+          pendingSuggestions: undefined,
+          handoffReason: reasonCode,
+          lowConfidenceStreak: 0,
+        });
+        const head = created ? `\n접수번호는 ${ticket.id}입니다.` : `\n기존 접수(${ticket.id})에 이어서 처리합니다.`;
+        return {
+          reply: `${turn.reply}${head}${contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.')}`,
+          intent: turn.intent,
+          escalate: true,
+          source: 'context',
+          ticketId: ticket.id,
+          confidence: SOURCE_CONFIDENCE.context,
+          handoffReason: reasonCode,
+        };
+      }
+      if (turn) {
+        updateSession(sessionId, { pendingSuggestions: undefined });
+        return { reply: turn.reply, intent: turn.intent, escalate: false, source: 'context', confidence: SOURCE_CONFIDENCE.context };
+      }
+    }
+  }
 
   // 0-0) 멀티턴 슬롯 수집 진행 중 — 이번 턴을 해당 항목의 답변으로 우선 해석한다.
   //      (번호 선택·연락처 수집보다 앞선다. 폼 안에서 번호·연락처를 물어보는 단계가 있기 때문이다.)
