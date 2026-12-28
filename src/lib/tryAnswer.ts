@@ -175,6 +175,8 @@ interface Piece {
   entry: KBEntry;
   /** 괄호·기호 제목 아래 글 전체 — 질문이 제목에만 맞으면 이 글로 답한다(B24) */
   section?: string;
+  /** 질문 줄(head)에 낱말이 하나도 안 맞으면 쓰지 않는다 — 표시 없는 물음표 질문 쌍(B23 다시 봄) */
+  needHead?: boolean;
 }
 
 /**
@@ -238,7 +240,7 @@ function leadBlock(doc: string): { lead: string; hasHeading: boolean } {
  */
 const HEADING = /^#{1,6}\s+\S/;
 
-interface QaPair { q: string; a: string; heading: string }
+interface QaPair { q: string; a: string; heading: string; plain?: boolean }
 
 /** 질문 답변 쌍을 떼어 내고, 남은 글(질문 표시가 없는 줄)을 돌려준다. 질문 표시가 하나도 없으면 글 그대로. */
 function qaSplit(doc: string): { rest: string; qa: QaPair[] } {
@@ -269,7 +271,9 @@ function qaSplit(doc: string): { rest: string; qa: QaPair[] } {
       continue;
     }
     if (headAt >= 0) qaHeads.add(headAt);
-    if (a && s.q) qa.push({ q: s.q, a, heading });
+    if (a && s.q) qa.push({ q: s.q, a, heading, plain: s.kind === 'pair' && s.plain });
+    // 표시 없는 물음표 질문(B23)의 답 줄은 한 줄씩도 남긴다 — 홍보 글의 「고민이신가요?」가 아래 줄을 다 가져가지 않게(B23 다시 봄).
+    if (s.kind === 'pair' && s.plain) rest.push(...s.a);
   }
   // 질문 답변만 담던 제목은 남은 글에서 뺀다 — 제목 글만으로 답하지 않게.
   const kept = rest.filter((l, i) => {
@@ -291,6 +295,7 @@ function piecesOf(text: string): { singles: Piece[]; pairs: Piece[] } {
       answer: p.a,
       source: p.heading ? `${SOURCE} — ${p.heading}` : SOURCE,
       entry: { id: `try_qa_${i}`, category: '체험', question: p.q, keywords: [], answer: p.a, source: SOURCE } as KBEntry,
+      needHead: p.plain,
     });
   });
   if (!doc.trim()) return { singles, pairs };
@@ -328,6 +333,7 @@ function scorePiece(p: Piece, words: Word[]): number {
   const body = compact(p.body);
   let total = 0;
   let core = 0;
+  let inHead = false;
   for (const w of words) {
     const h = hit(w, head, p.head);
     const b = hit(w, body, p.body);
@@ -336,8 +342,10 @@ function scorePiece(p: Piece, words: Word[]): number {
       return -1;
     }
     core += 1;
+    if (h) inHead = true;
     total += h ? h * 2 : b;
   }
+  if (p.needHead && !inHead) return -1;
   return core ? total : -1;
 }
 

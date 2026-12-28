@@ -84,8 +84,12 @@ export const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|�
  */
 export function qaToRows(text: string): string {
   if (qaQuestionCount(text) < 2) return text;
+  const segs = parseQa(text);
+  // 표시 없는 물음표 질문(B23)은 답이 두 줄을 넘는 쌍이 있으면 FAQ 로 보지 않는다 — 홍보 글의 「고민이신가요?」 아래
+  // 영업시간·주차 줄이 한 자료의 답으로 묶였다(B23 다시 봄). 그때는 글 그대로(B23 전과 같다).
+  if (segs.some((s) => s.kind === 'pair' && s.plain && s.a.length > 2)) return text;
   const out: string[] = [];
-  for (const s of parseQa(text)) {
+  for (const s of segs) {
     if (s.kind === 'line') out.push(s.line);
     else if (s.kind === 'record') out.push('', ...s.lines, '');
     else {
@@ -102,7 +106,7 @@ export function qaToRows(text: string): string {
  */
 export type QaSeg =
   | { kind: 'line'; line: string }
-  | { kind: 'pair'; q: string; a: string[] }
+  | { kind: 'pair'; q: string; a: string[]; plain?: boolean }
   | { kind: 'record'; lines: string[]; q: string; a: string };
 
 /**
@@ -216,7 +220,7 @@ export function parseQa(text: string): QaSeg[] {
   }
   let cur: { q: string; a: string[]; gap: boolean } | null = null;
   const close = () => {
-    if (cur) segs.push({ kind: 'pair', q: cur.q, a: cur.a });
+    if (cur) segs.push(plain ? { kind: 'pair', q: cur.q, a: cur.a, plain: true } : { kind: 'pair', q: cur.q, a: cur.a });
     cur = null;
   };
   const nextLine = (from: number) => {
