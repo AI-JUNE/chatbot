@@ -209,6 +209,14 @@ test('B9: 빈 값과 낱말 없는 질문, 아주 긴 안내문', async () => {
   assert.ok(r.found && r.answer.includes('건물 뒤') && !r.answer.includes('상품'), JSON.stringify(r).slice(0, 200));
 });
 
+test('B9 뒤: 체험에서 못 찾으면 다음에 할 일을 보인다(내 안내문은 낱말·내용 더하기, 예시는 예시 질문)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync('src/components/TryIt.tsx', 'utf8');
+  assert.match(s, /const NOT_FOUND = '[^']*예시 질문을 눌러 보세요/);
+  assert.match(s, /const NOT_FOUND_OWN = '[^']*안내문에 그 내용을 적거나[^']*다시 물어보세요/);
+  assert.match(s, /own \? NOT_FOUND_OWN : NOT_FOUND/);
+});
+
 test('B9: 체험 답은 등록 자료의 검색(knowledge.ts)을 바꾸지 않는다 — tryAnswer 안에서만 고침', async () => {
   const { readFileSync } = await import('node:fs');
   const s = readFileSync('src/lib/tryAnswer.ts', 'utf8');
