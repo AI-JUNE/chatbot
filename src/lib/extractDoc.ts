@@ -7,6 +7,9 @@ import { isIP } from 'node:net';
 import http from 'node:http';
 import https from 'node:https';
 import { inflateRawSync } from 'node:zlib';
+import { MAX_DOC_CHARS } from '@/lib/ingest';
+import { readKnowledgePack, rejectedSummary } from '@/lib/knowledgePack';
+import { kstDate } from '@/lib/kst';
 
 export const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -365,7 +368,7 @@ export async function pdfToText(buf: Buffer): Promise<string> {
   }
 }
 
-export async function fileToText(name: string, buf: Buffer): Promise<{ title: string; text: string }> {
+export async function fileToText(name: string, buf: Buffer): Promise<{ title: string; text: string; note?: string }> {
   if (buf.length > MAX_FILE_BYTES) throw new ExtractError('파일이 너무 큽니다(5MB 초과). 나눠서 올려 주세요.');
   const title = name.replace(/\.[^.]+$/, '');
   if (/\.pdf$/i.test(name)) {
@@ -389,8 +392,27 @@ export async function fileToText(name: string, buf: Buffer): Promise<{ title: st
     if (!text) throw new ExtractError('글 파일에 내용이 없습니다.');
     return { title, text };
   }
+  // 지식 검색이 내보낸 지식 묶음(JSON) — 묶음 꼴만 먼저 보고, 문서마다 빼는 까닭은 미리보기에서 보인다 (B6).
+  if (/\.json$/i.test(name)) return packFileToText(decodeTextFile(buf));
   if (/\.(xls|hwp|hwpx|docx?|pptx?)$/i.test(name)) {
     throw new ExtractError('이 파일 형식은 바로 읽지 못합니다. 엑셀은 xlsx 나 CSV 로, 문서는 PDF 로 저장해 올리거나 내용을 본문 칸에 붙여 주세요.');
   }
-  throw new ExtractError('PDF, 엑셀(xlsx), CSV, 글 파일(txt)만 가져올 수 있습니다.');
+  throw new ExtractError('PDF, 엑셀(xlsx), CSV, 글 파일(txt), 지식 묶음(json)만 가져올 수 있습니다.');
+}
+
+/**
+ * 지식 묶음 파일 글 → 본문 칸에 채울 글. 묶음 꼴이 틀리면 까닭을 말하고 채우지 않는다.
+ * 본문 칸 상한을 넘으면 잘린 JSON 이 되므로 자르지 않고 나누어 내보내라고 한다.
+ */
+export function packFileToText(raw: string): { title: string; text: string; note: string } {
+  const check = readKnowledgePack(raw, kstDate());
+  if (!check.ok) throw new ExtractError(check.problems[0] || '지식 묶음을 읽지 못했습니다.');
+  const text = JSON.stringify(JSON.parse(raw), null, 1);
+  if (text.length > MAX_DOC_CHARS) throw new ExtractError(`지식 묶음이 ${MAX_DOC_CHARS.toLocaleString('ko-KR')}자를 넘어 한 번에 올릴 수 없습니다. 지식 검색에서 나누어 내보내세요.`);
+  const left = check.rejected.length ? ` ${check.rejected.length}건은 등록하지 않습니다(${rejectedSummary(check.rejected)}).` : '';
+  return {
+    title: `지식 묶음 ${check.exportedAt}`,
+    text,
+    note: `지식 묶음에서 문서 ${check.docs.length}건을 읽었습니다.${left} 「미리보기」로 확인한 뒤 등록하세요.`,
+  };
 }

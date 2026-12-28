@@ -2,7 +2,9 @@
 // 기본은 미리보기(dry-run)이고, commit:true 일 때만 실제 KB에 반영한다(오등록 방지).
 // [승인 필요] 파일 스토리지 업로드·임베딩 색인 — 현재는 텍스트 본문만 받아 인메모리 KB에 등록한다.
 import { NextRequest } from 'next/server';
-import { bulkUpsertKB, docOverlap, saveAdminNow } from '@/lib/adminStore';
+import { bulkUpsertKB, docOverlap, listKB, saveAdminNow } from '@/lib/adminStore';
+import { looksLikePack, packIdsOf, packToCandidates, readKnowledgePack, rejectedSummary } from '@/lib/knowledgePack';
+import { kstDate } from '@/lib/kst';
 import { logAudit } from '@/lib/audit';
 import { ingestDocument, docIdPrefix, MAX_DOC_CHARS, DEFAULT_CHUNK_CHARS, CHUNK_CHARS_MIN, CHUNK_CHARS_MAX } from '@/lib/ingest';
 import { parseNumber } from '@/lib/num';
@@ -46,6 +48,63 @@ export async function POST(req: NextRequest) {
     return fail('invalid_input', `한 항목 길이는 ${CHUNK_CHARS_MIN}~${CHUNK_CHARS_MAX} 사이 숫자로 적어주세요.`);
   }
   const maxChars = chunk.ok ? chunk.value : DEFAULT_CHUNK_CHARS;
+
+  // 지식 검색이 내보낸 「지식 묶음」 JSON 이면 문서 나누기 대신 묶음을 읽는다 (B6).
+  // 형식이 틀린 묶음은 하나도 등록하지 않고, 꼴이 틀린 문서·겹친 번호·유효일 지남·개인정보는 그 문서만 빼고 까닭을 돌려준다.
+  if (looksLikePack(text.value)) {
+    const check = readKnowledgePack(text.value, kstDate());
+    if (!check.ok) return fail('invalid_input', check.problems[0] || '지식 묶음을 읽지 못했습니다.');
+    if (check.docs.length === 0) {
+      return fail(
+        'invalid_input',
+        check.rejected.length
+          ? `등록할 수 있는 문서가 없습니다(${rejectedSummary(check.rejected)}: ${check.rejected.slice(0, 3).map((r) => `「${r.title || r.id || '이름 없음'}」 ${r.label}`).join(', ')}${check.rejected.length > 3 ? ` 외 ${check.rejected.length - 3}건` : ''}). 지식 검색에서 문서를 고친 뒤 다시 내보내세요.`
+          : '묶음에 문서가 없습니다. 지식 검색에서 문서를 담아 다시 내보내세요.',
+      );
+    }
+    const candidates = packToCandidates(check.docs, category.value === '문서' ? '지식 묶음' : category.value);
+    if (candidates.length > MAX_CANDIDATES) {
+      return fail('invalid_input', `묶음이 커서 ${MAX_CANDIDATES}개를 넘는 항목이 생깁니다(현재 ${candidates.length}개). 지식 검색에서 나누어 내보내세요.`);
+    }
+    // 이번 묶음의 문서(뺀 문서 포함)가 지난번에 남긴 항목 가운데 이번 후보에 없는 것 — 유효일이 지난 문서의 옛 판,
+    // 본문이 줄어 남는 순번이다. 다른 묶음의 문서는 건드리지 않는다(묶음은 나누어 올 수 있다).
+    const kb = listKB();
+    const keep = new Set(candidates.map((c) => c.id));
+    const mine = new Set([...check.docs.map((d) => d.id), ...check.rejected.map((r) => r.id).filter(Boolean)]);
+    const ids = kb.map((e) => e.id);
+    const touched = new Set([...mine].flatMap((id) => packIdsOf(id, ids)));
+    const item = (e: (typeof kb)[number]) => ({ id: e.id, question: e.question, ...(e.source ? { source: e.source } : {}) });
+    const overlap = {
+      overwrite: kb.filter((e) => keep.has(e.id)).map(item),
+      stale: kb.filter((e) => touched.has(e.id) && !keep.has(e.id)).map(item),
+      otherTitles: [] as string[],
+    };
+    if (body.commit !== true) {
+      return ok({ committed: false, count: candidates.length, candidates, overlap, chunks: candidates.length, dropped: [], rejected: check.rejected, pack: { exportedAt: check.exportedAt, docs: check.docs.length } });
+    }
+    const result = bulkUpsertKB(candidates.map(({ chunkIndex, ...entry }) => { void chunkIndex; return entry; }));
+    logAudit({
+      action: 'kb.import',
+      target: ellipsize(title.value, AUDIT_NAME_LEN),
+      detail:
+        `지식 묶음 등록(${check.exportedAt}): 문서 ${check.docs.length} · 신규 ${result.created.length} · 갱신 ${result.updated.length} · 실패 ${result.errors.length}` +
+        (check.rejected.length ? ` · 뺀 문서 ${check.rejected.length}(${rejectedSummary(check.rejected)})` : '') +
+        (overlap.stale.length ? ` · 지난 등록분 ${overlap.stale.length}건 남음` : ''),
+      authed: isAdminAuthed(req),
+    });
+    return ok({
+      committed: true,
+      created: result.created.length,
+      updated: result.updated.length,
+      errors: result.errors,
+      overlap,
+      chunks: candidates.length,
+      dropped: [],
+      rejected: check.rejected,
+      pack: { exportedAt: check.exportedAt, docs: check.docs.length },
+      saved: saveAdminNow(),
+    });
+  }
 
   /**
    * 나눈 조각과 **빠진 조각**을 함께 받는다 (DS 58-3).

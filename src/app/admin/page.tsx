@@ -78,6 +78,14 @@ interface DroppedChunkView {
   head: string;
 }
 
+/** 지식 묶음에서 등록하지 않는 문서 한 건 (B6 · `lib/knowledgePack.PackRejected` 와 같은 꼴). */
+interface PackRejectedView {
+  id: string;
+  title: string;
+  reason: string;
+  label: string;
+}
+
 /**
  * 미리보기를 만든 **그때의 입력** (DS 44-2).
  *
@@ -3125,6 +3133,8 @@ export default function AdminPage() {
    * 사라지는 토스트에 맡기면 아무도 보지 못한다(지난 등록분 안내가 같은 이유로 여기 남는다).
    */
   const [impDropped, setImpDropped] = useState<DroppedChunkView[]>([]);
+  /** 지식 묶음에서 **등록하지 않는 문서**와 까닭 (B6) — 빠진 조각과 같은 규칙으로 등록 뒤에도 남긴다. */
+  const [impRejected, setImpRejected] = useState<PackRejectedView[]>([]);
   const [staleBusy, setStaleBusy] = useState(false);
   // 어느 버튼이 도는지 구분해야 「미리보기 하는 중…」·「등록하는 중…」을 제자리에 쓸 수 있다.
   const [impBusy, setImpBusy] = useState<'' | 'preview' | 'commit'>('');
@@ -3179,6 +3189,9 @@ export default function AdminPage() {
       const overlap = (data.overlap as DocOverlapView | undefined) ?? null;
       // 옛 응답에는 이 칸이 없다 — 없으면 「빠진 것이 없다」가 아니라 **모른다**이므로 비워 둔다.
       const dropped = (data.dropped as DroppedChunkView[] | undefined) ?? [];
+      const rejected = (data.rejected as PackRejectedView[] | undefined) ?? [];
+      setImpRejected(rejected);
+      const outDocs = rejected.length ? ` 지식 묶음에서 ${rejected.length}건은 등록하지 않습니다(까닭은 아래).` : '';
       if (commit) {
         setCandidates(null);
         setImpSeen('');
@@ -3193,8 +3206,9 @@ export default function AdminPage() {
         // 운영자는 나머지를 영영 못 본다(토스트는 한 번에 하나다 · DS 29-2).
         const warn = savedWarning(data.saved as SavedView | undefined);
         // 빠진 조각도 한 문장 안에서 말한다 — 토스트가 하나이므로 셋을 나눠 띄울 수 없다.
-        const left = dropped.length ? ` 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다. 아래에서 확인해 주세요.` : '';
-        if ((overlap && overlap.stale.length > 0) || dropped.length) {
+        // 지식 묶음에서 뺀 문서도 같은 문장에 잇는다 (B6).
+        const left = (dropped.length ? ` 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다. 아래에서 확인해 주세요.` : '') + outDocs;
+        if ((overlap && overlap.stale.length > 0) || dropped.length || rejected.length) {
           const stale = overlap && overlap.stale.length > 0 ? ` 지난 등록분 ${overlap.stale.length}건이 남았습니다. 아래에서 확인해 주세요.` : '';
           notify(`${done}${stale}${left}${warn ? ` ${warn}` : ''}`, 'fail');
         } else {
@@ -3210,7 +3224,7 @@ export default function AdminPage() {
         flash(
           dropped.length
             ? `미리보기 ${data.count}개, ${data.chunks ?? data.count}조각 중 ${dropped.length}조각은 검색어가 없어 등록되지 않습니다. 아래에서 확인한 뒤 「등록」을 누르세요.`
-            : `미리보기 ${data.count}개. 확인한 뒤 「등록」을 누르세요.`,
+            : `미리보기 ${data.count}개.${outDocs} 확인한 뒤 「등록」을 누르세요.`,
         );
       }
     } catch {
@@ -5952,7 +5966,7 @@ export default function AdminPage() {
                 {impBusy === 'commit' ? '등록하는 중…' : '등록'}
               </button>
               {candidates && (
-                <button type="button" style={S.btnGhost} onClick={() => { setCandidates(null); setImpSeen(''); setImpOverlap(null); setImpDropped([]); }}>미리보기 지우기</button>
+                <button type="button" style={S.btnGhost} onClick={() => { setCandidates(null); setImpSeen(''); setImpOverlap(null); setImpDropped([]); setImpRejected([]); }}>미리보기 지우기</button>
               )}
               {!candidates && impBusy === '' && (
                 <span style={S.tag}>먼저 「미리보기」로 잘린 결과를 확인하세요.</span>
@@ -6024,6 +6038,25 @@ export default function AdminPage() {
                 </ul>
                 <p className="ac-rulehint" style={{ marginTop: 6 }}>
                   그 대목이 필요하면 제목이나 본문에 찾을 말을 한 낱말 적어 다시 올리거나, 오른쪽 「새 자료 추가」로 직접 넣어 주세요.
+                </p>
+              </div>
+            )}
+            {/* 지식 묶음에서 등록하지 않는 문서와 까닭 (B6) — 형식 오류, 같은 번호, 유효일 지남, 개인정보 포함. */}
+            {impRejected.length > 0 && (
+              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                <p className="ac-err">
+                  지식 묶음의 문서 <strong>{impRejected.length}건</strong>은 등록하지 않습니다.
+                </p>
+                <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
+                  {impRejected.slice(0, 10).map((r, i) => (
+                    <li key={`${r.id}-${i}`}>
+                      {r.title || '제목 없음'}{r.id ? ` (${r.id})` : ''} · {r.label}
+                    </li>
+                  ))}
+                  {impRejected.length > 10 && <li>외 {impRejected.length - 10}건</li>}
+                </ul>
+                <p className="ac-rulehint" style={{ marginTop: 6 }}>
+                  지식 검색에서 그 문서를 고치거나 유효일을 늘린 뒤 다시 내보내 주세요. 나머지 문서는 그대로 등록할 수 있습니다.
                 </p>
               </div>
             )}

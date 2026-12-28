@@ -31,7 +31,7 @@ export default function KbSourcePicker({ token, filled, onFill }: {
       const d = await res.json().catch(() => null);
       if (!res.ok || !d?.ok) { setError(typeof d?.message === 'string' ? d.message : '가져오지 못했습니다. 로그인 상태와 연결을 확인해 주세요.'); return; }
       onFill(d.title, d.text);
-      setNote(d.truncated ? '내용이 길어 앞부분만 채웠습니다. 확인한 뒤 「미리보기」를 누르세요.' : '아래 본문 칸에 채웠습니다. 확인한 뒤 「미리보기」를 누르세요.');
+      setNote(typeof d.note === 'string' && d.note ? d.note : d.truncated ?'내용이 길어 앞부분만 채웠습니다. 확인한 뒤 「미리보기」를 누르세요.' : '아래 본문 칸에 채웠습니다. 확인한 뒤 「미리보기」를 누르세요.');
     } catch {
       setError('가져오지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {
@@ -42,12 +42,12 @@ export default function KbSourcePicker({ token, filled, onFill }: {
 
   return (
     <div className="ac-field">
-      <label htmlFor="kb-src-url">가져오기 <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(웹페이지 1장, PDF, 엑셀 xlsx, CSV, 글 파일 txt)</span></label>
+      <label htmlFor="kb-src-url">가져오기 <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(웹페이지 1장, PDF, 엑셀 xlsx, CSV, 글 파일 txt, 지식 묶음 json)</span></label>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <input id="kb-src-url" style={input} type="url" placeholder="https://example.com/guide" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); fromUrl(); } }} />
         <button type="button" style={btn} aria-disabled={busy} onClick={fromUrl}>{busy ? '가져오는 중…' : '주소에서 가져오기'}</button>
         <button type="button" style={btn} aria-disabled={busy} onClick={() => fileRef.current?.click()}>파일 고르기</button>
-        <input ref={fileRef} type="file" accept=".pdf,.xlsx,.csv,.tsv,.txt,.md" hidden onChange={(e) => {
+        <input ref={fileRef} type="file" accept=".pdf,.xlsx,.csv,.tsv,.txt,.md,.json" hidden onChange={(e) => {
             const f = e.target.files?.[0];
             e.target.value = '';
             if (!f) return;
