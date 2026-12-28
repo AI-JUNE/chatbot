@@ -3617,7 +3617,10 @@ test('전화번호 모양은 받아 적는 쪽과 가리는 쪽이 한 벌로 �
   // ② 가리는 규칙이 그 원문을 쓴다 — 하이픈·공백만 아는 식이 되살아나지 않았다.
   //    경계·관문까지 담은 식도 **한 곳**에 있다(`PHONE_MATCH_PATTERN` · DS 53-1).
   assert.match(pii, /export const PHONE_MATCH_PATTERN = `\\\\b\$\{PHONE_PATTERN\}\\\\b\(\?!\[\\\\w\.\+-\]\*@\)`;/, '경계·관문을 담은 식이 한 곳에 없다');
-  assert.match(pii, /re: new RegExp\(PHONE_MATCH_PATTERN, 'g'\)/, '가리는 규칙이 공통 패턴을 쓰지 않는다');
+  // B28: 가리는 규칙은 받아 적는 식보다 구분자(밑줄·빗금·물결)만 넓은 식을 쓴다 — 경계·관문은 같다.
+  assert.match(pii, /re: new RegExp\(PHONE_MASK_PATTERN, 'g'\)/, '가리는 규칙이 공통 패턴을 쓰지 않는다');
+  assert.match(pii, /const PHONE_MASK_SEP = '\[-\\\\s\._\/~\\\\u2010\\\\u2011\\\\u2013\\\\u2212\]';/, '가리는 구분자가 받아 적는 구분자를 모두 담지 않는다');
+  assert.ok(pii.includes('\\\\b(?![\\\\w.+-]*@)`;'), '가리는 식에 경계·관문이 없다');
   assert.equal(/\[-\\s\]\?\\d\{3,4\}/.test(pii), false, '하이픈·공백만 아는 식이 남아 있다');
 
   // ③ 받아 적는 쪽은 패턴을 **직접 적지 않는다** — 셋 모두 `findContact` 하나를 쓴다(DS 53-1).
@@ -4636,8 +4639,9 @@ test('연락처를 받아 적는 자가 한 벌이다 (DS 70-1·70-2·70-3)', ()
 
   // ① 전각을 모으는 자가 `pii` 한 곳이고, 가리는 쪽·받아 적는 쪽이 **둘 다** 그것을 지난다.
   assert.match(pii, /export function foldWidth\(input: string\): string/, '전각을 모으는 자를 내보내지 않는다');
-  assert.match(pii, /let out = foldWidth\(input\);/, '가리는 쪽이 전각을 모으지 않는다');
-  assert.match(pii, /const t = foldWidth\(text\);/, '받아 적는 쪽이 전각을 모으지 않는다');
+  // B28: 두 쪽 모두 국가번호·괄호 꼴을 고치는 `canonPhoneShapes` 도 함께 지난다.
+  assert.match(pii, /let out = canonPhoneShapes\(foldWidth\(input\)\);/, '가리는 쪽이 전각을 모으지 않는다');
+  assert.match(pii, /const t = canonPhoneShapes\(foldWidth\(text\)\);/, '받아 적는 쪽이 전각을 모으지 않는다');
   // 모으는 것은 **글자 하나가 글자 하나로** 바뀌는 범위뿐이다(자리가 밀리면 가린 구간이 어긋난다).
   assert.match(pii, /const FULLWIDTH_ASCII = new RegExp\('\[\\\\uff01-\\\\uff5e\]', 'g'\);/, '접는 범위가 한 곳에 적혀 있지 않다');
 

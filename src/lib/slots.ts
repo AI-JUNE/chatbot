@@ -706,11 +706,69 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
     return { ok: false, message: `${josa(slot.label, '을', '를')} 확인하지 못했습니다. ${renderChoices(choices)} 중에서 골라주세요.` };
   }
 
+  // 이름 칸 (B28) — 물음·그만두는 말은 이름이 아니고, 「저는 ~입니다」의 앞뒤 말은 떼어 적는다.
+  if (slot.key === 'name') {
+    if (NOT_NAME_RE.test(raw)) {
+      return { ok: false, message: `${josa(slot.label, '을', '를')} 알려 주세요. 그만두시려면 "취소"라고 보내 주세요. ${slot.hint}` };
+    }
+    const name = personName(raw);
+    if (compact(name).length < 2 && compact(raw).length < 2) {
+      return { ok: false, message: `${josa(slot.label, '을', '를')} 조금 더 자세히 알려주세요. ${slot.hint}` };
+    }
+    return { ok: true, value: name };
+  }
+
   // text — 의미 없는 한 글자·기호만 입력은 되묻는다.
   if (compact(raw).length < 2) {
     return { ok: false, message: `${josa(slot.label, '을', '를')} 조금 더 자세히 알려주세요. ${slot.hint}` };
   }
   return { ok: true, value: raw };
+}
+
+/**
+ * 이름 칸에 온 물음·그만두는 말 (B28). 종전에는 「왜요?」, 「얼마예요?」, 「취소할게요」가 그대로
+ * 예약자 성함으로 접수됐다. 물음표, 물음 낱말로 시작하는 말, 물음 끝말, 취소·그만을 본다.
+ */
+const NOT_NAME_RE =
+  /[?？]|(?:^|\s)(?:왜|얼마|뭐|무엇|어디|언제|어떻게|몇)|(?:나요|까요|는지요|한가요|인가요|은가요|는가요)\s*[.!~]*$|취소|그만/u;
+
+/** 한글 글자에 받침이 있는가. 한글이 아니면 null. */
+function hasFinal(ch: string): boolean | null {
+  const c = ch.charCodeAt(0) - 0xac00;
+  if (c < 0 || c > 11171) return null;
+  return c % 28 !== 0;
+}
+
+/**
+ * 「저는 홍길동입니다」 → 「홍길동」 (B28). 앞의 「저는」, 「제 이름은」, 「네,」와 뒤의 「입니다」,
+ * 「이에요」, 「이요」, 「라고 합니다」를 뗀다. 「이요」·「이에요」는 받침 있는 글자 뒤에서만, 「요」·「예요」는
+ * 받침 없는 글자 뒤에서만 떼고, 떼고 나서 두 글자가 안 되면 떼지 않는다 —
+ * 그래서 「박지이요」, 「김이요」 같은 이름은 그대로 남는다. 한글이 아닌 이름은 건드리지 않는다.
+ */
+function personName(raw: string): string {
+  let t = raw.trim().replace(/[.!~]+$/u, '').trim();
+  t = t.replace(/^(?:(?:네|예|넵)\s*[,.]?\s+)?/u, '');
+  t = t.replace(/^(?:저는|저\s+|제\s*(?:이름|성함)\s*은|(?:예약자\s*)?(?:이름|성함)\s*은|예약자\s*는|(?:이름|성함)\s*[:：]?\s+)\s*/u, '').trim();
+  const cut = (n: number) => {
+    const rest = t.slice(0, t.length - n).trim();
+    if (rest.length >= 2) t = rest;
+  };
+  const quoted = /(이)?라고\s*(?:합니다|해요|하고요|합니당|해)$/u.exec(t);
+  if (quoted) {
+    cut(quoted[0].length);
+    return t;
+  }
+  if (t.endsWith('입니다')) cut(3);
+  else if (/이(?:에|예)요$/u.test(t)) {
+    if (hasFinal(t.charAt(t.length - 4)) === true) cut(3);
+  } else if (t.endsWith('이요')) {
+    if (hasFinal(t.charAt(t.length - 3)) === true) cut(2);
+  } else if (t.endsWith('예요')) {
+    if (hasFinal(t.charAt(t.length - 3)) === false) cut(2);
+  } else if (t.endsWith('요')) {
+    if (hasFinal(t.charAt(t.length - 2)) === false) cut(1);
+  }
+  return t;
 }
 
 export function renderChoices(choices: string[]): string {
