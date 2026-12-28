@@ -55,12 +55,14 @@ const PRICE_WORDS = new Set(variantsOf('요금'));
 const PRICE_VALUE = /\d[\d,]*\s*(만|천)?\s*원|(?:^|[^가-힣])[일이삼사오육칠팔구]*[십백천만][일이삼사오육칠팔구십백천만]*\s*원/;
 /** 시각을 묻는 말 — 대목에 「오후 3시」처럼 시각이 있으면 있는 것으로 본다. */
 const TIME_WORDS = new Set(['시간', '몇시', '시각'].map(compact));
-const TIME_VALUE = /\d+\s*시/;
+const TIME_VALUE = /\d+\s*시|\d{1,2}:\d{2}/;
 /**
  * B13: 「몇 시에」·「몇 시까지」는 시각을 묻는 말이다 — 「시에」가 핵심 낱말로 남아 어느 대목에도 없어 「못 찾음」이던 것을
- * 「시간」으로 바꿔 시각이 적힌 대목을 찾게 한다. 「몇 시간」(걸리는 시간)은 그대로 둔다.
+ * 시각이 적힌 대목(「오후 3시」, 「10:00」)만 맞게 본다. 「몇 시간」(걸리는 시간)은 따로 본다.
+ * 다시 봄(12-29): 「시간」이라는 글자로 찾으면 「10:00」처럼 적은 안내문에서 「소요 시간 1시간」 줄로 답해, 글자가 아닌 시각 값으로 찾는다.
  */
 const ASK_CLOCK = /몇\s*시(?!간)(?:에는|에|부터|까지|쯤)?/g;
+const CLOCK_VALUE = /\d+\s*시(?!간)|\d{1,2}:\d{2}/;
 /** 「몇 시간」은 걸리는 시간을 묻는 말 — 「2시간」, 「30분」처럼 길이가 적힌 대목만 맞다(「오전 10시」는 아님). */
 const ASK_HOURS = /몇\s*시간/g;
 const HOURS_VALUE = /\d+\s*(시간|분)/;
@@ -68,10 +70,18 @@ const HOURS_VALUE = /\d+\s*(시간|분)/;
  * B14: 쉬는 날을 묻는 말 — 「쉬어요」는 동사라 낱말이 남지 않고, 「휴무일」은 「월요일은 쉽니다」와 이어지지 않아 못 찾음이었다.
  * 묻는 말을 한 낱말로 모으고, 안내문에 쉬는 날이 적힌 대목(「쉽니다」, 「휴무」, 「휴진」)만 맞게 본다.
  */
-const ASK_REST = /(정기\s*휴무일?|휴무일?|휴일|휴진일?|휴업일?|쉬는\s*날(?:이|은|에는|에)?|쉬어요|쉬나요|쉬세요|쉬죠|쉽니까|쉬어|쉬나)/g;
+// 다시 봄(12-29): 「공휴일」 안의 「휴일」은 지우지 않는다 — 「공휴일에 쉬나요」의 「공휴일」이 핵심 낱말로 남아야 한다.
+const ASK_REST = /(정기\s*휴무일?|휴무일?|(?<!공)휴일|휴진일?|휴업일?|쉬는\s*날(?:이|은|에는|에)?|쉬어요|쉬나요|쉬세요|쉬죠|쉽니까|쉬어|쉬나)/g;
 const REST_WORD = '쉬는날';
-// 「하면 쉽니다」처럼 「쉽다(어렵지 않다)」는 뺀다.
-const REST_VALUE = /((?<!면\s?)쉽니다|쉬어요|쉬고|휴무|휴진|휴일|휴업|정기\s*휴)/;
+// 「하면 쉽니다」처럼 「쉽다(어렵지 않다)」는 뺀다. 「연중무휴」, 「쉬는 날 없이」도 쉬는 날 안내다.
+const REST_VALUE = /((?<!면\s?)쉽니다|쉬어요|쉬고|쉬는\s*날|휴무|무휴|휴진|휴업|정기\s*휴)/;
+/** 「휴일」만 있고 영업한다는 줄(「공휴일도 정상 영업합니다」)은 약하게 친다 — 「언제 쉬어요」에 쉬는 날 줄이 먼저 나가게. */
+const REST_OPEN = /(정상|영업|운영|진료|엽니다|열어)/;
+function restHit(raw: string): number {
+  if (REST_VALUE.test(raw)) return 2;
+  if (/휴일/.test(raw)) return REST_OPEN.test(raw) ? 1 : 2;
+  return 0;
+}
 /** 「언제 (문) 열어요·닫아요」도 시각을 묻는 말이다(「택배 언제 와요」는 아님). 시각이 있으면 더 맞는 대목으로 본다. */
 const ASK_OPEN = /언제\s*(?:문\s*)?(?:열|닫|오픈|마감|영업)/;
 
@@ -90,6 +100,8 @@ interface Word {
   hours?: boolean;
   /** 쉬는 날을 묻는 말 — 쉬는 날이 적힌 대목에만 맞는다 */
   rest?: boolean;
+  /** 시각을 묻는 말(「몇 시에」, 「언제 열어요」) — 시각 값이 적힌 대목에만 맞는다 */
+  clock?: boolean;
   price: boolean;
   time: boolean;
 }
@@ -108,7 +120,8 @@ function formsOf(w: string): string[] {
 
 function wordsOf(q: string): Word[] {
   const asksHours = /몇\s*시간/.test(q);
-  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' 시간 ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
+  const asksClock = /몇\s*시(?!간)/.test(q);
+  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
   const words: Word[] = [];
   for (const w of raw) {
     const forms = formsOf(compact(w));
@@ -128,8 +141,12 @@ function wordsOf(q: string): Word[] {
     });
   }
   if (asksHours) words.push({ forms: [], variants: [], predicate: false, hours: true, price: false, time: false });
-  if (ASK_OPEN.test(q) && !words.some((w) => w.time)) {
-    words.push({ forms: ['시간'], variants: ['시간'], predicate: false, optional: true, price: false, time: true });
+  if (asksClock) {
+    words.push({ forms: [], variants: [], predicate: false, clock: true, price: false, time: true });
+    // 「영업 시간」 제목이 있으면 더 쳐 준다(없어도 된다) — 시각이 든 대목이 여럿일 때 영업시간 대목이 먼저.
+    words.push({ forms: ['시간'], variants: ['시간'], predicate: false, optional: true, price: false, time: false });
+  } else if (ASK_OPEN.test(q) && !words.some((w) => w.time)) {
+    words.push({ forms: [], variants: [], predicate: false, optional: true, clock: true, price: false, time: true });
   }
   return words;
 }
@@ -137,7 +154,8 @@ function wordsOf(q: string): Word[] {
 /** 낱말이 글에 있으면 점수(원래 꼴 2, 같은 뜻 말이나 값 1), 없으면 0. 숫자는 더 큰 수 안에서 걸리지 않는다. */
 function hit(word: Word, textCompact: string, raw: string): number {
   if (word.hours) return HOURS_VALUE.test(raw) ? 2 : 0;
-  if (word.rest) return REST_VALUE.test(raw) ? 2 : 0;
+  if (word.rest) return restHit(raw);
+  if (word.clock) return CLOCK_VALUE.test(raw) ? 2 : 0;
   if (word.forms.some((f) => includesTerm(textCompact, f))) return 2;
   if (word.variants.some((v) => includesTerm(textCompact, v))) return 1;
   if (word.price && PRICE_VALUE.test(raw)) return 1;
