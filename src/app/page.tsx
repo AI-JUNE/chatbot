@@ -3,7 +3,8 @@ import ChatWidget from '@/components/ChatWidget';
 import PublicFooter from '@/components/PublicFooter';
 import TryIt from '@/components/TryIt';
 import { fallbackStarters } from '@/lib/tenantKB';
-import { CONTACT_MAILTO } from '@/lib/site';
+import InquiryForm from '@/components/InquiryForm';
+import { CONTACT_EMAIL, CONTACT_MAILTO, CONTACT_PHONE, CONTACT_PHONE_TEL } from '@/lib/site';
 
 /**
  * 랜딩 — AICC Portal 과 같은 디자인 시스템(globals.css 토큰)만 쓴다.
@@ -399,10 +400,12 @@ export default function Home() {
             <h2 id="contact-h">도입 문의</h2>
             <p>업종과 자주 받는 문의를 알려 주시면, 그 안내문으로 답하는 시험 주소를 먼저 보여 드립니다.</p>
           </div>
-          {/* 주소·제목은 `lib/site` 한 곳에서 온다 — 푸터도 같은 값을 본다(사본이 없으면 갈라지지 않는다). */}
-          <a href={CONTACT_MAILTO} className="lp-btn lp-btn-lg lp-btn-ondark">
-            도입 문의 보내기
-          </a>
+          {/* 화면 안 양식으로 접수한다(메일 앱이 없는 손님도 끊기지 않는다). 메일 주소는 보조 안내다. */}
+          <InquiryForm />
+          <p className="lp-inq-alt">
+            양식이 어려우면 <a href={CONTACT_MAILTO}>{CONTACT_EMAIL}</a> 또는 대표 전화{' '}
+            <a href={`tel:${CONTACT_PHONE_TEL}`}>{CONTACT_PHONE}</a> 로 문의해 주세요.
+          </p>
         </div>
       </section>
       </main>

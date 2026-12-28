@@ -5120,8 +5120,9 @@ test('랜딩의 누르는 것이 기준 원본 버튼 규격 한 벌에서 온�
   for (const tag of btns) {
     assert.equal(/style=\{\{/.test(tag), false, `버튼에 인라인 스타일이 남아 있다: ${tag.slice(0, 80)}`);
   }
-  // 다섯 자리(상단바 1·히어로 2·체험·최종 CTA)가 모두 그 규격을 쓴다.
-  assert.equal(btns.length, 5, '랜딩 버튼 수가 바뀌었다 — 규격 밖의 자리가 생겼는지 본다');
+  // 네 자리(상단바 1·히어로 2·체험)가 그 규격을 쓰고, 최종 CTA 는 문의 양식 단추(InquiryForm)로 옮겨 같은 규격을 쓴다.
+  assert.equal(btns.length, 4, '랜딩 버튼 수가 바뀌었다 — 규격 밖의 자리가 생겼는지 본다');
+  assert.match(read('src/components/InquiryForm.tsx'), /className="lp-btn lp-btn-main lp-btn-lg"/, '문의 양식 단추가 버튼 규격을 벗어났다');
   // 두 공개 화면의 상단바가 같은 버튼을 쓴다(약관·방침의 「홈으로」).
   assert.match(read('src/app/privacy/LegalLayout.tsx'), /className="lp-btn"/, '약관·방침 상단바가 랜딩과 다른 버튼 규격을 쓴다');
   assert.equal(/\.lg-home\{/.test(css), false, '「홈으로」 전용 규격이 되살아났다 — 같은 버튼이 두 벌이 된다');

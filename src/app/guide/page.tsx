@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import BrandMark from '@/components/BrandMark';
 import PublicFooter from '@/components/PublicFooter';
-import { CONTACT_MAILTO } from '@/lib/site';
 
 export const metadata = { title: '사용법 | GOWON Chat', alternates: { canonical: '/guide' } };
 
@@ -87,7 +86,7 @@ export default function GuidePage() {
                 </details>
               ))}
             </div>
-            <p className="lp-guide-contact"><a href={CONTACT_MAILTO} className="lp-btn lp-btn-main">문의 보내기</a></p>
+            <p className="lp-guide-contact"><a href="/#contact" className="lp-btn lp-btn-main">문의 보내기</a></p>
           </div>
         </section>
       </main>

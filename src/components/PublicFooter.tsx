@@ -17,7 +17,7 @@
  */
 import Link from 'next/link';
 import BrandMark from './BrandMark';
-import { CONTACT_EMAIL, CONTACT_MAILTO } from '@/lib/site';
+import { CONTACT_EMAIL, CONTACT_MAILTO, CONTACT_PHONE, CONTACT_PHONE_TEL, COMPANY_NAME, COMPANY_BIZ_NO } from '@/lib/site';
 
 /** 섹션으로 가는 길 — 약관·방침에서도 눌릴 수 있게 **루트 기준**(`/#…`)으로 적는다. */
 const PRODUCT = [
@@ -73,7 +73,7 @@ export default function PublicFooter() {
             {SUPPORT.map(([href, label]) => (
               <a key={href} href={href} className="lp-footlink">{label}</a>
             ))}
-            <a href={CONTACT_MAILTO} className="lp-footlink">도입 문의 보내기</a>
+            <a href="/#contact" className="lp-footlink">도입 문의 보내기</a>
           </nav>
 
           <nav aria-labelledby="foot-legal" className="lp-footcol">
@@ -86,7 +86,10 @@ export default function PublicFooter() {
 
         <div className="lp-footbot">
           <span className="lp-footnote">© 주식회사 고원. 약관과 개인정보처리방침은 법률 검토 전 초안입니다.</span>
-          <span className="lp-footnote">사업자등록번호와 대표 연락처는 확정 후 이 자리에 표기합니다.</span>
+          <span className="lp-footnote">
+            상호 {COMPANY_NAME}, 사업자등록번호 {COMPANY_BIZ_NO}, 대표 전화{' '}
+            <a href={`tel:${CONTACT_PHONE_TEL}`} className="lp-footmail">{CONTACT_PHONE}</a>
+          </span>
         </div>
       </div>
     </footer>

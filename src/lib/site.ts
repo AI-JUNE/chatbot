@@ -42,4 +42,9 @@ export const LEGAL_UPDATED = '2026-08-12';
  */
 export const CONTACT_EMAIL = 'info@gowon.co.kr';
 export const CONTACT_SUBJECT = 'GOWON Chat 도입 문의';
-export const CONTACT_MAILTO = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(CONTACT_SUBJECT)}`;
+/** 상호·사업자등록번호·대표 전화 — 꼬리말과 문의 실패 안내가 같은 값을 본다. */
+export const COMPANY_NAME = '주식회사 고원';
+export const COMPANY_BIZ_NO = '231-87-03617';
+export const CONTACT_PHONE = '0507-1419-0185';
+export const CONTACT_PHONE_TEL = '050714190185';
+export const CONTACT_MAILTO =`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(CONTACT_SUBJECT)}`;

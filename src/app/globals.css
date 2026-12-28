@@ -534,6 +534,26 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .lp-sech[data-size="sm"] p{font-size:14.5px}
 .lp-sec[data-face="brand"] .lp-sech{max-width:620px;margin:0 auto 26px}
 .lp-sec[data-face="brand"] .lp-sech p{color:var(--on-brand-mut)}
+/* 도입 문의 양식 — 파란 띠 위의 흰 상자. 글자는 왼쪽 정렬, 칸은 좁은 화면에서 한 줄씩. */
+.lp-inq{max-width:640px;margin:0 auto;background:var(--surface);color:var(--ink);border-radius:16px;padding:24px;text-align:left}
+.lp-inq-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lp-inq label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;min-width:0}
+.lp-inq label em{font-style:normal;font-weight:500;color:var(--sub)}
+.lp-inq .lp-inq-wide{grid-column:1/-1}
+.lp-inq input:not([type="checkbox"]),.lp-inq select,.lp-inq textarea{font:inherit;font-weight:400;font-size:15px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.lp-inq input:focus-visible,.lp-inq select:focus-visible,.lp-inq textarea:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+.lp-inq-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.lp-inq-note{font-size:12.5px;color:var(--sub);margin:12px 0 0}
+.lp-inq-consent{flex-direction:row!important;align-items:flex-start;gap:10px!important;margin:14px 0;font-weight:400!important}
+.lp-inq-consent input{width:20px;height:20px;margin-top:2px;flex:none}
+.lp-inq a{color:var(--brand-600);text-decoration:underline}
+.lp-inq-err{color:var(--danger);font-size:13.5px;font-weight:600;margin:0 0 12px}
+.lp-inq .lp-btn{width:100%}
+.lp-inq-done b{font-size:17px}
+.lp-inq-done p{margin:8px 0 0;color:var(--sub);font-size:14.5px}
+.lp-inq-alt{margin:16px auto 0;max-width:640px;font-size:13.5px;color:var(--on-brand-mut)}
+.lp-inq-alt a{color:#fff;text-decoration:underline}
+@media (max-width:600px){.lp-inq-grid{grid-template-columns:1fr}.lp-inq{padding:18px}}
 /* 섹션 이름표 — 약관·방침 제목 위의 이름표와 같은 규격이다(두 공개 화면이 한 자를 본다). */
 .lp-kicker,.lg-eyebrow{display:block;font-size:12.5px;font-weight:700;letter-spacing:.06em;
   color:var(--brand-600);text-transform:uppercase}
