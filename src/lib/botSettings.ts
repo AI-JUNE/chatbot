@@ -4,7 +4,7 @@
  * 모든 값의 기본은 「꺼짐」이다 — 설정을 한 번도 저장하지 않은 배포본은 종전과 똑같이 답한다.
  * 기본 구성에만 적용한다(고객사 프리셋 대화는 자기 프리셋을 따른다).
  */
-import { loadJson, scheduleSave } from '@/lib/storage';
+import { loadJson, saveNow, savedInfo, scheduleSave, type SavedInfo } from '@/lib/storage';
 import { toNfc } from '@/lib/normalize';
 import { sentenceEndAt } from '@/lib/prose';
 
@@ -42,12 +42,16 @@ export function parseSettings(input: unknown): { ok: true; value: BotSettings } 
   return { ok: true, value: { maxLength: n, clarify, empathy } };
 }
 
-export function saveSettings(input: unknown): { ok: true; value: BotSettings } | { ok: false; error: string } {
+/**
+ * B17: 「저장했습니다」라고 말하기 전에 보관을 끝내고 결과를 돌려준다 — 종전에는 보관이 실패해도 화면이 저장했다고 했고
+ * 다시 켜면 설정이 사라졌다(답변 지식과 같은 `saveNow` 방식).
+ */
+export function saveSettings(input: unknown): { ok: true; value: BotSettings; saved: SavedInfo } | { ok: false; error: string } {
   const r = parseSettings(input);
   if (!r.ok) return r;
   current = r.value;
   scheduleSave(SETTINGS_NS, () => getSettings());
-  return { ok: true, value: getSettings() };
+  return { ok: true, value: getSettings(), saved: savedInfo(saveNow(SETTINGS_NS)) };
 }
 
 export function resetSettings(): void {

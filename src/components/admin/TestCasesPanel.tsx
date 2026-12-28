@@ -2,6 +2,7 @@
 // 관리 콘솔 「응답 테스트」 아래의 테스트 케이스 일괄 확인. 판정은 서버(`/api/admin/testcases`)가 하고, 이 화면은 편집과 표시만 한다.
 import { useEffect, useRef, useState } from 'react';
 import { tenantLabel } from '@/lib/tenants';
+import { unsavedNote } from '@/components/admin/savedNote';
 
 type Status = 'pass' | 'fail' | 'no_basis';
 interface Row { question: string; expect: string; tenant: string }
@@ -81,6 +82,9 @@ export default function TestCasesPanel({ call, tenantIds }: {
       if (!res.ok || !Array.isArray(d?.cases)) { setError(typeof d?.message === 'string' ? d.message : '저장하지 못했습니다.'); return false; }
       const list: Row[] = d.cases.map((c: Row) => ({ question: c.question, expect: c.expect, tenant: c.tenant }));
       setRows(list); setSaved(list); setNote(`${list.length}건을 저장했습니다.`);
+      // B17: 서버 보관에 실패했으면 「저장했습니다」만 남기지 않는다.
+      const warn = unsavedNote(d.saved);
+      if (warn) setError(warn);
       return true;
     } catch {
       setError('저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
@@ -91,8 +95,10 @@ export default function TestCasesPanel({ call, tenantIds }: {
   };
 
   const run = async () => {
+    const justSaved = dirty;
     if (dirty && !(await save())) return;
-    setBusy('run'); setError(''); setNote('');
+    // 방금 저장하며 띄운 보관 실패 안내(B17)는 실행하면서 지우지 않는다.
+    setBusy('run'); if (!justSaved) setError(''); setNote('');
     try {
       const res = await callRef.current('/api/admin/testcases', { method: 'POST', body: '{}' });
       if (!res) return;

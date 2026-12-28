@@ -5,7 +5,7 @@
  * 목록에는 질문 문장과 기대 자료만 있고 고객 정보는 없다(`testcases`, pii: false).
  * 질문에 전화번호나 이메일이 있으면 저장하지 않는다 — 실행 중 상담원 접수가 만들어질 수 있는 입력이다.
  */
-import { loadJson, scheduleSave } from '@/lib/storage';
+import { loadJson, saveNow, savedInfo, scheduleSave, type SavedInfo } from '@/lib/storage';
 import { maskPii } from '@/lib/pii';
 import { cut, KB_QUESTION_LEN } from '@/lib/limits';
 import { isValidTenantId } from '@/lib/tenants';
@@ -58,7 +58,7 @@ function hasContact(text: string): boolean {
   return maskPii(text).masked;
 }
 
-export type SaveResult = { ok: true; cases: TestCase[] } | { ok: false; error: string };
+export type SaveResult = { ok: true; cases: TestCase[]; saved: SavedInfo } | { ok: false; error: string };
 
 /** 목록 전체를 바꿔 저장한다. 한 줄이라도 어긋나면 아무것도 바꾸지 않는다. */
 export function saveTestCases(input: unknown): SaveResult {
@@ -85,7 +85,8 @@ export function saveTestCases(input: unknown): SaveResult {
   // 번호는 저장 순서로 새로 매긴다 — 화면이 보낸 값은 믿지 않는다.
   cases = next.map((c, i) => ({ ...c, id: `tc_${String(i + 1).padStart(3, '0')}` }));
   scheduleSave(TESTCASE_NS, exportCases);
-  return { ok: true, cases: listTestCases() };
+  // B17: 보관을 지금 끝내고 결과를 돌려준다 — 실패하면 화면이 「보관되지 않았습니다」를 보인다.
+  return { ok: true, cases: listTestCases(), saved: savedInfo(saveNow(TESTCASE_NS)) };
 }
 
 /**

@@ -2,6 +2,7 @@
 // 관리 콘솔 「답변 지식」 아래의 추천 질문 편집. 검증과 저장은 서버(`/api/admin/starters`)가 하고, 이 화면은 편집과 표시만 한다.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tenantLabel } from '@/lib/tenants';
+import { unsavedNote } from '@/components/admin/savedNote';
 
 interface Suggestion { question: string; count: number }
 
@@ -60,6 +61,9 @@ export default function StartersPanel({ call, tenantIds }: {
       setRows(d.starters); setSaved(d.starters);
       setSuggestions((s) => s.filter((x) => !d.starters.includes(x.question)));
       setNote(d.starters.length ? `${d.starters.length}건을 저장했습니다.` : '저장된 추천 질문이 없어 등록된 안내 자료의 앞 질문을 보여 줍니다.');
+      // B17: 서버 보관에 실패했으면 「저장했습니다」만 남기지 않는다.
+      const warn = unsavedNote(d.saved);
+      if (warn) setError(warn);
     } catch {
       setError('저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {

@@ -1,6 +1,7 @@
 'use client';
 // 관리 콘솔 「시나리오」 아래의 답변 설정: 최대 답변 길이, 되묻기 문구, 공감 한 줄.
 import { useEffect, useRef, useState } from 'react';
+import { unsavedNote } from '@/components/admin/savedNote';
 
 const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', padding: 20, marginTop: 16, marginBottom: 16, display: 'grid', gap: 14 } as const;
 const input = { width: '100%', border: '1px solid var(--line-2)', borderRadius: 10, padding: '8px 10px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
@@ -52,6 +53,9 @@ export default function BotSettingsPanel({ call }: {
       const d = await res.json().catch(() => null);
       if (!res.ok) { setError(typeof d?.message === 'string' ? d.message : '저장하지 못했습니다.'); return; }
       setNote('저장했습니다. 다음 답변부터 적용됩니다.');
+      // B17: 서버 보관에 실패했으면 「저장했습니다」만 남기지 않는다.
+      const warn = unsavedNote(d?.saved);
+      if (warn) setError(warn);
     } catch {
       setError('저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {

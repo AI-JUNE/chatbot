@@ -5,7 +5,7 @@
  * 저장된 목록이 없으면 종전 동작(등록된 FAQ 앞 4건)을 그대로 쓴다.
  * 목록에는 질문 문장만 있고 고객 정보는 없다(`starters`, pii: false) — 전화번호나 이메일이 든 문장은 저장하지 않는다.
  */
-import { loadJson, scheduleSave } from '@/lib/storage';
+import { loadJson, saveNow, savedInfo, scheduleSave, type SavedInfo } from '@/lib/storage';
 import { maskPii } from '@/lib/pii';
 import { cut } from '@/lib/limits';
 import { isValidTenantId } from '@/lib/tenants';
@@ -46,7 +46,7 @@ export function isUsableStarter(text: string): boolean {
   return Boolean(text) && text.length <= STARTER_LEN && !maskPii(text).masked;
 }
 
-export type StarterSaveResult = { ok: true; starters: string[] } | { ok: false; error: string };
+export type StarterSaveResult = { ok: true; starters: string[]; saved: SavedInfo } | { ok: false; error: string };
 
 /** 한 고객사의 목록을 통째로 바꿔 저장한다. 한 줄이라도 어긋나면 아무것도 바꾸지 않는다. 빈 목록은 「종전 동작으로 되돌리기」다. */
 export function saveStarters(tenant: unknown, input: unknown): StarterSaveResult {
@@ -72,7 +72,8 @@ export function saveStarters(tenant: unknown, input: unknown): StarterSaveResult
   if (next.length) store[key] = next;
   else delete store[key];
   scheduleSave(STARTER_NS, exportStarters);
-  return { ok: true, starters: [...next] };
+  // B17: 보관을 지금 끝내고 결과를 돌려준다 — 실패하면 화면이 「보관되지 않았습니다」를 보인다.
+  return { ok: true, starters: [...next], saved: savedInfo(saveNow(STARTER_NS)) };
 }
 
 function exportStarters() {

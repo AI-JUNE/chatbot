@@ -20,5 +20,5 @@ export async function PUT(req: NextRequest) {
   const r = saveSettings(parsed.data);
   if (!r.ok) return fail('invalid_input', r.error);
   logAudit({ action: 'settings.save', target: 'settings', detail: `최대 길이 ${r.value.maxLength || '없음'}`, authed: isAdminAuthed(req) });
-  return ok({ settings: r.value });
+  return ok({ settings: r.value, saved: r.saved });
 }
