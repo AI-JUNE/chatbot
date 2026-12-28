@@ -712,7 +712,8 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
       return { ok: false, message: `${josa(slot.label, '을', '를')} 알려 주세요. 그만두시려면 "취소"라고 보내 주세요. ${slot.hint}` };
     }
     const name = personName(raw);
-    if (compact(name).length < 2 && compact(raw).length < 2) {
+    // 다듬은 뒤의 이름으로 잰다 — 「저는」만 보내면 빈 이름이 접수되던 자리다 (B28 다시 봄).
+    if (compact(name).length < 2) {
       return { ok: false, message: `${josa(slot.label, '을', '를')} 조금 더 자세히 알려주세요. ${slot.hint}` };
     }
     return { ok: true, value: name };
@@ -753,6 +754,12 @@ function personName(raw: string): string {
     const rest = t.slice(0, t.length - n).trim();
     if (rest.length >= 2) t = rest;
   };
+  // 띄어 쓴 꼬리말(「홍길동 이요」, 「김민수 입니다」)은 받침과 상관없이 뗀다 (B28 다시 봄).
+  const spaced = /\s+(?:입니다|이에요|이예요|예요|이요|요)$/u.exec(t);
+  if (spaced) {
+    cut(spaced[0].length);
+    return t;
+  }
   const quoted = /(이)?라고\s*(?:합니다|해요|하고요|합니당|해)$/u.exec(t);
   if (quoted) {
     cut(quoted[0].length);
