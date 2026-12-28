@@ -42,7 +42,6 @@ const ICONS = {
   chat: 'M2.5 3.5h11v7.2H7.6l-3.3 2.7v-2.7H2.5z',
   kakao: 'M8 2.8c-3.1 0-5.6 2-5.6 4.4 0 1.6 1.1 3 2.7 3.8l-.7 2.4 2.7-1.5c.3 0 .6.1.9.1 3.1 0 5.6-2 5.6-4.8S11.1 2.8 8 2.8z',
   call: 'M5.2 2.8 7 5.1 5.6 6.5a7.5 7.5 0 0 0 3.9 3.9L11 9l2.2 1.8v1.7a1.3 1.3 0 0 1-1.4 1.3C7.2 13.4 2.6 8.8 2.2 4.2A1.3 1.3 0 0 1 3.5 2.8z',
-  spark: 'M8 2.4l1.2 3.1 3.1 1.2-3.1 1.2L8 11l-1.2-3.1L3.7 6.7l3.1-1.2zM12.6 10.2l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z',
   arrow: 'M4.5 4.5 11.5 11.5M11.5 6.6v4.9H6.6',
 } as const;
 
@@ -193,7 +192,7 @@ export default function Home() {
         <div className="lp-hero lp-wrap">
           <div>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, color: 'var(--brand-600)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 999, padding: '7px 14px' }}>
-              <Icon name="spark" size={14} /> 인공지능(AI)이 응대합니다
+              인공지능(AI)이 응대합니다
             </span>
             <h1 id="hero-h" style={{ fontSize: 'clamp(32px,5vw,54px)', fontWeight: 800, letterSpacing: '-.035em', lineHeight: 1.14, margin: '18px 0 16px' }}>
               등록한 자료를 <span style={{ color: 'var(--brand)' }}>근거로</span> 답하는<br />상담 챗봇
