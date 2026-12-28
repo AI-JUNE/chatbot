@@ -24,8 +24,8 @@ export function tscPath() {
   return existsSync(bin) ? bin : null;
 }
 
-let cachedOutDir = null;
-let cachedKey = '';
+/** 묶음마다 한 번만 컴파일한다(마지막 묶음 하나만 기억하면 번갈아 부를 때마다 tsc 가 다시 돈다). */
+const compiled = new Map();
 
 /**
  * lib 모듈들을 컴파일하고 출력 디렉터리를 반환한다.
@@ -34,7 +34,8 @@ let cachedKey = '';
  */
 export function compileLibs(names) {
   const key = [...names].sort().join(',');
-  if (cachedOutDir && cachedKey === key) return cachedOutDir;
+  const hit = compiled.get(key);
+  if (hit) return hit;
 
   const tsc = tscPath();
   if (!tsc) throw new Error('typescript가 설치되어 있지 않습니다(npm ci 필요).');
@@ -70,14 +71,16 @@ export function compileLibs(names) {
   writeFileSync(cfgPath, JSON.stringify(tsconfig), 'utf8');
 
   // 타입 오류가 있어도 emit은 진행된다(타입 검증은 별도 `npm run typecheck` 책임).
+  let tscFail = '';
   try {
     execFileSync(process.execPath, [tsc, '-p', cfgPath], { stdio: 'pipe' });
-  } catch {
-    /* emit만 확인한다 */
+  } catch (e) {
+    /* emit만 확인한다. tsc 가 죽어 산출물이 없으면(메모리 부족 등) 아래에서 까닭을 보인다 */
+    tscFail = `종료 ${e.status ?? e.signal ?? e.code}, ${String(e.stdout ?? '').slice(0, 300)} ${String(e.stderr ?? '').slice(0, 300)}`;
   }
 
   const libDir = path.join(outDir, 'lib');
-  if (!existsSync(libDir)) throw new Error('컴파일 산출물이 없습니다.');
+  if (!existsSync(libDir)) throw new Error(`컴파일 산출물이 없습니다. ${tscFail}`);
 
   // 테넌트 FAQ 등 data/*.json 정적 import 대응 — 컴파일 산출물(out/lib)에서 '../../data/x.json'이
   // 가리키는 <work>/data 위치에 원본을 그대로 복사한다.
@@ -100,8 +103,7 @@ export function compileLibs(names) {
     renameSync(p, p.replace(/\.js$/, '.mjs'));
   }
 
-  cachedOutDir = libDir;
-  cachedKey = key;
+  compiled.set(key, libDir);
   return libDir;
 }
 

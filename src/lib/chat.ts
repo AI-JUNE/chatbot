@@ -840,6 +840,22 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     const ov = getRuleOverride(r.intent);
     if (ov && ov.enabled === false) continue;
     if (matchRule(r, text, pre.compact)) {
+      /**
+       * 운영자가 올린 문서가 이 질문에 답하면 **내장 안내보다 문서가 먼저다** (B2).
+       *
+       * 내장 규칙(반품, 배송 등)의 문구는 고원 기본 안내라서, 처음 온 고객이 자기 가게 안내 문서를
+       * 올려도 「반품은 며칠 안에 되나요」에 일반 문구가 나가고 올린 자료는 한 번도 쓰이지 않았다.
+       * 상담사 연결·접수 규칙과 접수 폼이 붙은 규칙은 그대로 둔다(사람을 부르는 말은 늘 먼저 통한다).
+       * 판정은 지식베이스 답변과 같은 문턱(`matchKnowledge`)이라, 문서가 못 맞히면 종전과 같다.
+       */
+      if (!tenant && r.escalate !== true && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
+        const docs = entriesFor(tenant).filter((e) => e.id.startsWith('doc_'));
+        const docHit = docs.length ? matchKnowledge(text, 2, docs) : null;
+        if (docHit) {
+          updateSession(sessionId, { pendingSuggestions: undefined });
+          return kbReply(docHit.entry, text, docHit.matched, docHit.score);
+        }
+      }
       const baseReply = tenant?.preset.ruleReplies?.[r.intent] || ov?.reply || r.reply;
       if (r.escalate === true) return escalateWith(baseReply, r.intent, POLICY_INTENTS.has(r.intent) ? 'policy' : 'customer_request');
 
