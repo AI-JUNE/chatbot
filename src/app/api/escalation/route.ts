@@ -1,7 +1,7 @@
 // 상담원 연결(에스컬레이션) 접수 API — 고객용(위젯에서 호출).
 // 인메모리 스텁 — [승인 필요] 실제 상담원 알림·DB 영구 저장.
 import { NextRequest } from 'next/server';
-import { createTicket, getTicketForSession, queuePosition, toReasonCode, STATUS_LABELS } from '@/lib/escalation';
+import { addTicketMessage, createTicket, getTicketForSession, queuePosition, toReasonCode, STATUS_LABELS } from '@/lib/escalation';
 import { buildHandoffSummary } from '@/lib/handoff';
 import { intentLabelMap } from '@/lib/intents';
 import { tenantLabel } from '@/lib/tenants';
@@ -15,6 +15,29 @@ import { ok, fail, readJson, optStr, reqQuery, withRequestId } from '@/lib/http'
 import { startRequest, hashId } from '@/lib/logger';
 
 export const dynamic = 'force-dynamic';
+
+/** 상담 중인 고객이 상담원에게 보내는 말(`action: 'message'`). 접수를 만든 세션만 지난다. */
+function customerMessage(data: Record<string, unknown>, rl: ReturnType<typeof startRequest>) {
+  const end = (status: number, res: ReturnType<typeof ok>, code?: string) => {
+    rl.end({ status, ...(code ? { code } : {}) });
+    return withRequestId(res, rl.requestId);
+  };
+  const id = optStr(data.id, 'id', 60);
+  if (!id.ok) return end(400, id.res, 'invalid_input');
+  const sid = optStr(data.sessionId, 'sessionId', 60);
+  if (!sid.ok) return end(400, sid.res, 'invalid_input');
+  const text = optStr(data.text, 'text', 1000);
+  if (!text.ok) return end(400, text.res, 'invalid_input');
+  const key = optStr(data.key, 'key', 60);
+  if (!key.ok) return end(400, key.res, 'invalid_input');
+  if (!getTicketForSession(id.value, sid.value)) return end(404, fail('not_found', '해당 접수번호가 없습니다.'), 'not_found');
+  const r = addTicketMessage(id.value, 'customer', text.value, key.value);
+  if (!r.ok) {
+    const code = r.code === 'closed' ? 'conflict' : 'invalid_input';
+    return end(code === 'conflict' ? 409 : 400, fail(code, r.error), code);
+  }
+  return end(200, ok({ message: r.message }));
+}
 
 export async function POST(req: NextRequest) {
   // 요청 로그: 상담 사유·연락처 원문은 기록하지 않는다(사유 코드와 세션 해시만).
@@ -31,6 +54,8 @@ export async function POST(req: NextRequest) {
     rl.end({ status: parsed.res.status, code: 'invalid_json' });
     return withRequestId(parsed.res, rl.requestId);
   }
+
+  if (parsed.data.action === 'message') return customerMessage(parsed.data, rl);
 
   const sid = optStr(parsed.data.sessionId, 'sessionId', 60, '');
   if (!sid.ok) {
@@ -224,7 +249,9 @@ export async function POST(req: NextRequest) {
  */
 export async function GET(req: NextRequest) {
   const rl = startRequest('/api/escalation', 'GET', req.headers.get('x-request-id'));
-  const limited = rateGuard('escalation-lookup', req.headers, 30);
+  // 상담 중에는 상담창이 5초마다 답장을 확인한다 — 접수번호 조회와 횟수를 나눠 센다.
+  const polling = req.nextUrl.searchParams.get('messages') === '1';
+  const limited = polling ? rateGuard('escalation-poll', req.headers, 120) : rateGuard('escalation-lookup', req.headers, 30);
   if (limited) {
     rl.end({ status: 429, code: 'rate_limited' });
     return withRequestId(limited, rl.requestId);
@@ -260,6 +287,8 @@ export async function GET(req: NextRequest) {
         // 연락처 원문은 어느 쪽에도 싣지 않는다.
         contactOnFile: Boolean(t.contact),
       },
+      // 이 세션의 접수에 쌓인 상담 대화.
+      ...(polling ? { messages: t.thread ?? [] } : {}),
       ...(q ? { queue: q } : {}),
     }),
     rl.requestId,

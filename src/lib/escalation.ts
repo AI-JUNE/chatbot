@@ -9,6 +9,7 @@ import { isHandoffReason, type HandoffReason } from '@/lib/handoff';
 import { maskPii, mergeKinds } from '@/lib/pii';
 import { SUMMARY_TEXT_LEN, TICKET_CONTACT_LEN, TICKET_MESSAGE_LEN, TICKET_NOTE_LEN, clip, cut } from '@/lib/limits';
 import { isReadableInstant, readInstant } from '@/lib/kst';
+import { envNumber } from '@/lib/num';
 import { loadJson, scheduleSave } from '@/lib/storage';
 import { isSharedSessionKey } from '@/lib/session';
 import { revOf } from '@/lib/rev';
@@ -40,6 +41,23 @@ export const CLOSED_STATUSES: EscalationStatus[] = ['resolved', 'canceled'];
 
 export function isClosedStatus(status: string | undefined): boolean {
   return CLOSED_STATUSES.includes(status as EscalationStatus);
+}
+
+export interface TicketMessage {
+  /** 보낸 쪽이 만든 열쇠 — 같은 말을 다시 보내도 두 번 쌓이지 않는다. */
+  id: string;
+  from: 'agent' | 'customer';
+  text: string;
+  at: string;
+}
+
+/** 접수 한 건에 쌓는 말의 수 한도. */
+export const THREAD_MAX = 200;
+
+/** 끝난 상담의 대화를 지우기까지의 날수. `TICKET_RETENTION_DAYS` 로 바꾼다(기본 30, 1~365). */
+export function threadRetentionDays(): number {
+  const v = envNumber('TICKET_RETENTION_DAYS');
+  return v !== null && v >= 1 && v <= 365 ? Math.floor(v) : 30;
 }
 
 export interface EscalationTicket {
@@ -92,6 +110,8 @@ export interface EscalationTicket {
   contactPurgedAt?: string;
   status: EscalationStatus;
   note?: string; // 상담원 메모
+  /** 상담원과 고객이 이어서 주고받은 말. 접수와 같은 저장 게이트(PERSIST_PII)를 따른다. */
+  thread?: TicketMessage[];
   /** 규칙 기반 이관 요약(마스킹 완료 평문). lib/handoff.buildHandoffSummary 산출물. */
   summary?: string;
   createdAt: string;
@@ -210,6 +230,7 @@ export function importTickets(input: unknown): { ok: true; count: number } | { o
       status: c.status,
       ...(typeof c.note === 'string' && c.note.trim() ? { note: clip(c.note.trim(), TICKET_NOTE_LEN) } : {}),
       ...(brief.text ? { summary: clip(brief.text, SUMMARY_TEXT_LEN) } : {}),
+      ...(readThread(c.thread).length ? { thread: readThread(c.thread) } : {}),
       // 시각 칸은 **읽을 수 있을 때만** 들고 온다 (DS 54-3) — 접수 큐·상세 서랍이 그대로 그린다.
       createdAt: readInstant(c.createdAt, now()),
       updatedAt: readInstant(c.updatedAt, now()),
@@ -319,7 +340,64 @@ export function createTicket(input: {
   return { ticket: { ...ticket }, created: true };
 }
 
+/** 보관 기간이 지난 끝난 상담의 대화를 지운다. 접수 기록 자체는 남긴다. */
+export function purgeThreads(at: number = Date.now()): number {
+  const limit = threadRetentionDays() * 86_400_000;
+  let purged = 0;
+  for (const t of tickets) {
+    if (!t.thread || !isClosedStatus(t.status)) continue;
+    if (at - Date.parse(t.updatedAt) < limit) continue;
+    delete t.thread;
+    purged += 1;
+  }
+  if (purged) persist();
+  return purged;
+}
+
+export type AddMessageResult =
+  | { ok: true; ticket: EscalationTicket; message: TicketMessage }
+  | { ok: false; code: 'gone' | 'closed' | 'empty' | 'full'; error: string };
+
+/**
+ * 상담 대화에 한 줄을 더한다. 상담원의 첫 답장은 「접수」를 「상담 중」으로 바꾼다.
+ * 고객의 말은 접수 본문과 같은 가림을 거친다. 상담원의 말은 안내할 전화번호가 있을 수 있어 그대로 둔다.
+ */
+export function addTicketMessage(id: string, from: TicketMessage['from'], text: string, key?: string): AddMessageResult {
+  const t = tickets.find((x) => x.id === id);
+  if (!t) return { ok: false, code: 'gone', error: STALE_TARGET_MESSAGE };
+  const mid = String(key || '').trim().slice(0, 60) || `${from}-${Date.now().toString(36)}-${(t.thread?.length ?? 0) + 1}`;
+  const same = t.thread?.find((m) => m.id === mid && m.from === from);
+  if (same) return { ok: true, ticket: { ...t }, message: same };
+  if (isClosedStatus(t.status)) return { ok: false, code: 'closed', error: '끝난 상담입니다.' };
+  const raw = String(text || '').trim();
+  if (!raw) return { ok: false, code: 'empty', error: '보낼 내용을 입력해 주세요.' };
+  if ((t.thread?.length ?? 0) >= THREAD_MAX) return { ok: false, code: 'full', error: '이 상담에 쌓을 수 있는 말의 수를 넘었습니다.' };
+  const message: TicketMessage = {
+    id: mid,
+    from,
+    text: clip(from === 'customer' ? maskPii(raw).text : raw, TICKET_MESSAGE_LEN),
+    at: now(),
+  };
+  t.thread = [...(t.thread ?? []), message];
+  if (from === 'agent' && t.status === 'open') {
+    t.status = 'in_progress';
+    t.updatedAt = now();
+  }
+  persist();
+  return { ok: true, ticket: { ...t }, message };
+}
+
+/** 복원해 온 대화를 걸러 받는다. */
+function readThread(input: unknown): TicketMessage[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter((m): m is TicketMessage => Boolean(m) && typeof m.id === 'string' && (m.from === 'agent' || m.from === 'customer') && typeof m.text === 'string' && isReadableInstant(m.at))
+    .slice(-THREAD_MAX)
+    .map((m) => ({ id: m.id.slice(0, 60), from: m.from, text: clip(m.from === 'customer' ? maskPii(m.text).text : m.text, TICKET_MESSAGE_LEN), at: m.at }));
+}
+
 export function getTicket(id: string): EscalationTicket | undefined {
+  purgeThreads();
   const t = tickets.find((x) => x.id === id);
   return t ? { ...t } : undefined;
 }
@@ -384,6 +462,7 @@ export interface TicketPage {
  * 화면에서 사라진다** — 이 화면의 일이 바로 그것을 보여 주는 것이다.
  */
 export function queryTickets(limit: number = TICKET_PAGE_DEFAULT): TicketPage {
+  purgeThreads();
   const n = Number.isFinite(limit) && limit > 0 ? Math.min(Math.floor(limit), TICKET_PAGE_MAX) : TICKET_PAGE_DEFAULT;
   const all = listTickets();
   if (all.length <= n) return { tickets: all, total: all.length, limit: n, truncated: false };

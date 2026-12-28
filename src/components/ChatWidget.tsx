@@ -86,6 +86,8 @@ interface Msg {
    */
   failedId?: string;
   escalate?: boolean;
+  /** 상담원이 쓴 답장. `agentId` 는 서버의 열쇠라 같은 답장을 두 번 그리지 않는다. */
+  agentId?: string;
   suggestions?: Suggestion[];
   ticketId?: string;
   citation?: Citation;
@@ -1488,6 +1490,73 @@ export default function ChatWidget({
     }
   }
 
+  // ── 상담원 답장 ──
+  // 접수번호가 있는 동안 5초마다 새 답장을 확인한다. 상담원이 들어온 뒤의 말은 챗봇이 아니라 상담원에게 간다.
+  const liveTicketId = handoff?.ticket?.id ?? [...msgs].reverse().find((m) => m.ticketId)?.ticketId ?? '';
+  /** 지금 상담원과 이어져 있는 접수번호. 비어 있으면 챗봇이 답한다. */
+  const [liveId, setLiveId] = useState('');
+  const liveRef = useRef('');
+  const endedRef = useRef('');
+  useEffect(() => {
+    if (!mounted || !open || !sessionId || !liveTicketId || endedRef.current === liveTicketId) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const gen = genRef.current;
+    const tick = async () => {
+      let again = true;
+      try {
+        const { r, data } = await getJson(
+          `/api/escalation?id=${encodeURIComponent(liveTicketId)}&sessionId=${encodeURIComponent(sessionId)}&messages=1`,
+          POST_TIMEOUT_MS,
+        );
+        if (!alive || gen !== genRef.current) return;
+        if (r.ok && data?.ok && data.ticket) {
+          const list: { id: string; from: string; text: string; at: string }[] = Array.isArray(data.messages) ? data.messages : [];
+          const replies = list.filter((m) => m.from === 'agent');
+          if (replies.length) {
+            setMsgs((cur) => {
+              const have = new Set(cur.map((m) => m.agentId).filter(Boolean));
+              const add = replies.filter((m) => !have.has(m.id));
+              if (!add.length) return cur;
+              return [...cur, ...add.map((m) => ({ key: nextKey(), role: 'bot' as const, text: m.text, at: Date.parse(m.at) || Date.now(), agentId: m.id }))];
+            });
+          }
+          const closed = ticketClosed(data.ticket.status);
+          const joined = !closed && (data.ticket.status === 'in_progress' || replies.length > 0);
+          if (closed) {
+            endedRef.current = liveTicketId;
+            again = false;
+            if (liveRef.current === liveTicketId) pushBot({ text: '상담이 끝났습니다. 이어서 말씀하시면 AI가 안내합니다.' });
+          }
+          liveRef.current = joined ? liveTicketId : '';
+          setLiveId(liveRef.current);
+        } else if (r.status === 404) {
+          again = false;
+          liveRef.current = '';
+          setLiveId('');
+        }
+      } catch {
+        /* 한 번 놓쳐도 다음 확인에서 받는다 */
+      }
+      if (alive && again) timer = setTimeout(tick, 5000);
+    };
+    tick();
+    return () => { alive = false; if (timer) clearTimeout(timer); };
+  }, [mounted, open, sessionId, liveTicketId]);
+  const agentOn = Boolean(liveId) && liveId === liveTicketId;
+
+  /** 상담 중의 말을 상담원에게 보낸다. 그 사이 상담이 끝났으면 false. */
+  async function sendToAgent(text: string, sendKey: string): Promise<boolean> {
+    try {
+      const { r, data } = await postJson('/api/escalation', { action: 'message', id: liveId, sessionId, text, key: sendKey }, POST_TIMEOUT_MS);
+      if (r.status === 409 || r.status === 404) { liveRef.current = ''; setLiveId(''); return false; }
+      if (!r.ok || data?.ok === false) pushBot({ text: errorText(data, r), failed: text, failedId: sendKey });
+    } catch {
+      pushBot({ text: '연결이 원활하지 않아 메시지를 보내지 못했습니다. 잠시 후 다시 보내 주세요.', failed: text, failedId: sendKey });
+    }
+    return true;
+  }
+
   function pushBot(patch: Omit<Msg, 'key' | 'role' | 'at'>) {
     setMsgs((m) => [...m, { key: nextKey(), role: 'bot', at: Date.now(), ...patch }]);
   }
@@ -1517,6 +1586,12 @@ export default function ChatWidget({
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       pushBot({ text: '인터넷 연결이 끊겨 메시지를 보내지 못했습니다. 연결이 돌아오면 다시 보내 주세요.', failed: text, failedId: msgId });
       return;
+    }
+    if (agentOn) {
+      setBusy(true);
+      const sent = await sendToAgent(text, msgId);
+      setBusy(false);
+      if (sent) return;
     }
     // ── 한동안 비워 둔 대화 (DS 24-3) ──
     // 화면은 자리를 비우기 전의 사진이다 — 「예약 접수 · 성함을 알려주세요」 카드가 그대로 떠
@@ -1765,9 +1840,9 @@ export default function ChatWidget({
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
                   <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff', display: 'inline-block' }} />
-                  AI가 응대합니다
+                  {agentOn ? '상담원 연결됨' : 'AI가 응대합니다'}
                 </span>
-                <span style={{ fontSize: 12, opacity: .92, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{tenant?.headerNote || '등록 자료 기반 안내'}</span>
+                <span style={{ fontSize: 12, opacity: .92, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agentOn ? '상담 담당이 답합니다' : tenant?.headerNote || '등록 자료 기반 안내'}</span>
               </div>
             </div>
             <button onClick={() => closePanel(false)} aria-label="대화 최소화 (대화 내용 유지)" title="최소화" style={headerBtn}><WIcon name="minimize" /></button>
@@ -1853,11 +1928,14 @@ export default function ChatWidget({
                     </span>
                   )}
                   <div style={{ maxWidth: mine ? '82%' : '88%', minWidth: 0 }}>
+                    {m.agentId && (
+                      <div style={{ fontSize: 12, fontWeight: 600, color: '#C2410C', marginBottom: 4 }}>상담 담당 (상담원)</div>
+                    )}
                     <div
                       style={{
-                        background: mine ? 'var(--brand)' : 'var(--surface)',
+                        background: mine ? 'var(--brand)' : m.agentId ? '#FFF3EC' : 'var(--surface)',
                         color: mine ? '#fff' : 'var(--ink)',
-                        border: mine ? '1px solid transparent' : '1px solid var(--line)',
+                        border: mine ? '1px solid transparent' : m.agentId ? '1.5px solid #FF8A57' : '1px solid var(--line)',
                         boxShadow: mine ? 'none' : 'var(--shadow-card)',
                         borderRadius: 14,
                         borderBottomRightRadius: mine ? 4 : 14,
@@ -2285,7 +2363,7 @@ export default function ChatWidget({
             </div>
           )}
           <div style={{ padding: '0 14px 10px', background: 'var(--surface)', fontSize: 12, lineHeight: 1.5, color: 'var(--sub)', textAlign: 'center' }}>
-            <p style={{ margin: 0 }}>{tenant?.aiNotice || 'AI 자동응답입니다. 정확한 확인이 필요하면 상담사 전환을 요청해 주세요.'}</p>
+            <p style={{ margin: 0 }}>{agentOn ? '상담 담당에게 전달됩니다. 상담이 끝나면 AI가 이어서 안내합니다.' : tenant?.aiNotice || 'AI 자동응답입니다. 정확한 확인이 필요하면 상담사 전환을 요청해 주세요.'}</p>
             {/* 테넌트가 바꿀 수 없는 자리에 둔다 — 고원이 방침으로 한 약속이지 고객사 문구가 아니다. */}
             <p id="gw-pii" style={{ margin: '3px 0 0' }}>{SENSITIVE_INPUT_NOTICE}</p>
           </div>

@@ -1,13 +1,15 @@
 // 관리 콘솔 에스컬레이션 API — 목록·상태 변경 + 운영 통계(자동처리율).
 // 인증: lib/http requireAdmin. 시크릿은 Vercel 환경변수로만.
 import { NextRequest } from 'next/server';
-import { queryTickets, updateTicket, getTicket, escalationStats, ticketRev, ESCALATION_STATUSES, STATUS_LABELS, TICKET_PAGE_DEFAULT, TICKET_PAGE_MAX, EscalationStatus } from '@/lib/escalation';
+import { addTicketMessage, threadRetentionDays, queryTickets, updateTicket, getTicket, escalationStats, ticketRev, ESCALATION_STATUSES, STATUS_LABELS, TICKET_PAGE_DEFAULT, TICKET_PAGE_MAX, EscalationStatus } from '@/lib/escalation';
 import { convStats, queryTurns, sessionTurnCounts, unansweredQuestions, TURN_PAGE_DEFAULT, TURN_PAGE_MAX } from '@/lib/convlog';
 import { feedbackSummary } from '@/lib/feedback';
 import { intentLabel, intentLabelMap } from '@/lib/intents';
 import { piiKindLabels } from '@/lib/pii';
 import { tenantLabel } from '@/lib/tenants';
-import { kbLabelMap } from '@/lib/tenantKB';
+import { kbLabelMap, resolveTenant } from '@/lib/tenantKB';
+import { matchKnowledge } from '@/lib/knowledge';
+import { listKB } from '@/lib/adminStore';
 import { listCustomRules } from '@/lib/adminStore';
 import { logAudit } from '@/lib/audit';
 import { ok, fail, readJson, reqStr, optStr, intQuery, requireAdmin, isAdminAuthed } from '@/lib/http';
@@ -18,6 +20,20 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: NextRequest) {
   const denied = requireAdmin(req);
   if (denied) return denied;
+  // 답 후보 — 그 고객이 마지막으로 물은 말을 자료에서 찾는다(글자 대조만, 유료 호출 없음).
+  const suggestFor = req.nextUrl.searchParams.get('suggest');
+  if (suggestFor) {
+    const t = getTicket(suggestFor);
+    if (!t) return fail('not_found', '해당 접수번호가 없습니다.');
+    const kb = t.tenant ? (resolveTenant(t.tenant)?.kb ?? []) : listKB();
+    const said = [t.message, ...(t.thread ?? []).filter((m) => m.from === 'customer').map((m) => m.text)];
+    // 가장 최근 말부터 — 「상담사 연결해 주세요」처럼 자료에 없는 말은 건너뛴다.
+    for (const q of said.reverse()) {
+      const hit = q ? matchKnowledge(q, 2, kb) : null;
+      if (hit) return ok({ suggestion: { question: q, answer: hit.entry.answer, source: hit.entry.source || hit.entry.question } });
+    }
+    return ok({ suggestion: null });
+  }
   const withLogs = req.nextUrl.searchParams.get('logs') === 'true';
   // 주제(인텐트)는 엔진 식별자다 — 화면이 사전을 따로 들고 있으면 어휘가 늘 때마다 어긋나
   // 운영자에게 `kb:환불`·`cr_m1x2`·`form:reservation:datetime` 같은 코드가 그대로 보인다.
@@ -32,6 +48,7 @@ export async function GET(req: NextRequest) {
   // `stats.escalation`(상태별 전체 수)이 말하므로, 화면은 보여 준 수를 전체라고 말하지 않는다.
   const page = queryTickets(intQuery(req, 'tickets', TICKET_PAGE_DEFAULT, 1, TICKET_PAGE_MAX));
   return ok({
+    threadRetentionDays: threadRetentionDays(),
     // 고객사 이름도 같은 규칙으로 서버가 붙인다(`@/lib/tenants` → `tenantLabel` 필드) — 콘솔이
     // 사전을 따로 들고 있으면 테넌트가 늘 때마다 어긋나 운영자 화면에 `eum` 같은 코드가 뜬다(DS 36-2).
     // 「무엇을 가렸는가」의 이름도 서버가 붙인다(`@/lib/pii` → `piiLabels` · DS 39-2) —
@@ -153,4 +170,22 @@ export async function PATCH(req: NextRequest) {
   if (hadContact && !result.ticket.contact) parts.push('연락처 파기');
   logAudit({ action: 'escalation.update', target: id.value, detail: parts.join(', '), authed: isAdminAuthed(req) });
   return ok({ ticket: { ...result.ticket, rev: ticketRev(result.ticket) } });
+}
+
+/** 상담원 답장. 내용은 변경 이력에 적지 않는다. */
+export async function POST(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return denied;
+  const parsed = await readJson<{ id?: unknown; text?: unknown; key?: unknown }>(req);
+  if (!parsed.ok) return parsed.res;
+  const id = reqStr(parsed.data.id, 'id', 60);
+  if (!id.ok) return id.res;
+  const text = reqStr(parsed.data.text, 'text', 1000);
+  if (!text.ok) return text.res;
+  const key = optStr(parsed.data.key, 'key', 60);
+  if (!key.ok) return key.res;
+  const r = addTicketMessage(id.value, 'agent', text.value, key.value);
+  if (!r.ok) return fail(r.code === 'gone' ? 'not_found' : r.code === 'closed' ? 'conflict' : 'invalid_input', r.error);
+  logAudit({ action: 'escalation.update', target: id.value, detail: '상담원 답장', authed: isAdminAuthed(req) });
+  return ok({ message: r.message, ticket: { ...r.ticket, rev: ticketRev(r.ticket) } });
 }

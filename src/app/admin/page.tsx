@@ -12,6 +12,7 @@ import StartersPanel from '@/components/admin/StartersPanel';
 import KbSourcePicker from '@/components/admin/KbSourcePicker';
 import BotSettingsPanel from '@/components/admin/BotSettingsPanel';
 import BrandMark from '@/components/BrandMark';
+import InboxPanel from '@/components/admin/InboxPanel';
 
 interface KBEntryView {
   id: string;
@@ -6507,6 +6508,8 @@ export default function AdminPage() {
               <KpiCard label="완료" value={String(totals.resolved)} note={`취소 ${totals.canceled}건 별도`} />
               <KpiCard label="자동 응대 완료율" value={autoRate} empty={autoRate === MEASURING} note={turnsTotal > 0 ? `전체 ${turnsTotal}쌍 중 ${stats?.conversation.autoHandled ?? 0}쌍은 챗봇이 마무리` : '대화가 쌓이면 계산합니다'} />
             </div>
+
+            <InboxPanel headers={authHeaders} onChanged={() => loadEsc(true)} />
 
             <section style={{ ...S.card, padding: 0 }} aria-labelledby="esc-h">
               <div className="ac-toolbar">

@@ -51,7 +51,8 @@ async function loadConsole() {
     .replace("import TestCasesPanel from '@/components/admin/TestCasesPanel';", 'const TestCasesPanel = (_props: any) => null;')
     .replace("import OpenStepsCard from '@/components/admin/OpenStepsCard';", 'const OpenStepsCard = (_props: any) => null;')
     // 「추천 질문」 패널도 같다(저장 규칙은 starters.test.mjs).
-    .replace("import StartersPanel from '@/components/admin/StartersPanel';", 'const StartersPanel = (_props: any) => null;');
+    .replace("import StartersPanel from '@/components/admin/StartersPanel';", 'const StartersPanel = (_props: any) => null;')
+    .replace("import InboxPanel from '@/components/admin/InboxPanel';", 'const InboxPanel = (_props: any) => null;');
   writeFileSync(path.join(dir, 'AdminPage.tsx'), page);
   linkNodeModules(dir);
   writeFileSync(
