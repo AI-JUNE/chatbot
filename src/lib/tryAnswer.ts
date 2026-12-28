@@ -1,10 +1,17 @@
 /**
- * 첫 화면의 「그 자리에서 답하는 체험」 — 안내문 한 장을 문서 등록과 **같은 방식으로** 나누고, 질문의 낱말이 가장 많이 겹치는 대목으로 답한다.
+ * 첫 화면의 「그 자리에서 답하는 체험」 — 안내문 한 장을 나누고, 질문의 **핵심 낱말이 모두 들어 있는** 대목으로 답한다.
  * 저장, 대화 기록, 집계, 생성 모델 호출이 없다. 요청이 끝나면 아무것도 남지 않는다.
+ *
+ * B9(12-28): 낱말 하나만 겹쳐도 가장 점수가 높은 대목으로 답하던 것을 고쳤다 — 「임플란트 비용」에 스케일링
+ * 값이 나갔다. 이제 핵심 낱말(뜻을 싣는 말) 가운데 하나라도 안내문의 그 대목에 없으면 「못 찾음」이다.
+ * 같은 뜻 말은 `normalize.ts` 의 묶음을 쓰고, 체험에서만 쓰는 묶음(반품, 체크인 등)은 이 파일에만 둔다 —
+ * 등록 자료의 답(`knowledge.ts`)은 바뀌지 않는다.
+ * 제목(`#`)이 있는 대목은 문서 등록과 같은 방식으로 나눠 대목째 답하고, 제목 없는 글은 줄과 문장으로 나눠
+ * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
  */
 import { ingestDocument } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
-import { toNfc } from '@/lib/normalize';
+import { compact, includesTerm, toNfc, variantsOf } from '@/lib/normalize';
 
 export const TRY_TEXT_MAX = 5000;
 export const TRY_QUESTION_MAX = 200;
@@ -12,6 +19,8 @@ export const TRY_QUESTION_MAX = 200;
 export type TryResult =
   | { found: true; answer: string; source: string; excerpt: string }
   | { found: false };
+
+const SOURCE = '안내문';
 
 /** 조각의 첫 줄이 제목과 같으면 말풍선에서는 뺀다 — 제목은 근거 칸이 이미 말한다. */
 function bodyOf(answer: string, question: string): string {
@@ -21,45 +30,190 @@ function bodyOf(answer: string, question: string): string {
 }
 
 /** 질문에서 뜻을 싣지 않는 말. 이것만 겹쳐서는 근거가 되지 않는다. */
-const FILLER = /^(알려|주세요|되나|있나|있어|없나|인가|뭔가|뭐예|무엇|어떻게|어떤|얼마|언제|며칠|어디|하나요|해요|걸려|가능|문의|조건|방법|안에|정도|우리|저희|제가|혹시)/;
+const FILLER = /^(알려|주세요|되나|있나|있어|없나|인가|뭔가|뭐예|뭐야|무엇|어떻게|어떤|어때|얼마|언제|며칠|어디|하나요|해요|해야|해도|걸려|가능|문의|조건|방법|안에|정도|우리|저희|제가|혹시|궁금|여기|거기|이거|그거|보통|요즘|되요|돼요|할까)/;
 
-function terms(q: string): string[] {
-  return q.toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w));
+/** 낱말 끝의 조사와 어미 — 길이가 긴 것부터 떼어 본다. */
+const SUFFIXES = ['이에요', '인가요', '인데요', '하나요', '하려면', '까지는', '예요', '이요', '까지', '부터', '에서', '에는', '에도', '으로', '이랑', '하면', '해야', '하고', '이면', '은', '는', '이', '가', '을', '를', '에', '도', '만', '로', '의', '요', '랑', '와', '과', '면'];
+
+/** 동사·형용사로 끝나는 말 — 안내문에 없으면 핵심 낱말로 치지 않는다(「와요」, 「데려가도」, 「열어요」). */
+const PREDICATE = /(요|까|니|죠|줘|돼|해|나|[가아어여해써와봐려러]도|[가아어여해와봐]서|[하되]면|[하되]고|[하되]지)$/;
+
+/** 체험에서만 쓰는 같은 뜻 말 — 손님 가게 안내문에 흔한 말이다. 등록 자료 검색에는 쓰지 않는다. */
+const TRY_SYNONYMS: string[][] = [
+  ['반품', '환불', '교환', '반송'],
+  ['체크인', '입실'],
+  ['체크아웃', '퇴실'],
+  ['강아지', '반려견', '반려동물', '애견', '소형견'],
+  ['휴무', '휴진', '휴일', '휴업', '쉬는날'],
+];
+
+/** 값을 묻는 말 — 대목에 금액이 적혀 있으면 그 말이 있는 것으로 본다(「커트 2만 원」에 「커트 가격」). */
+const PRICE_WORDS = new Set(variantsOf('요금'));
+const PRICE_VALUE = /\d[\d,]*\s*(만|천)?\s*원|[일이삼사오육칠팔구십백천만]\s*원/;
+/** 시각을 묻는 말 — 대목에 「오후 3시」처럼 시각이 있으면 있는 것으로 본다. */
+const TIME_WORDS = new Set(['시간', '몇시', '시각'].map(compact));
+const TIME_VALUE = /\d+\s*시/;
+
+/** 앞 문장에 이어지는 조건·예외 문장의 첫머리. */
+const CONTINUES = /^(단[,\s]|단$|다만|하지만|그러나|그 외|그외|이 경우|이때|이 때|※|\*|\(|제외|또는|및)/;
+
+interface Word {
+  /** 원래 낱말에서 조사·어미를 뗀 꼴들(압축형, 2자 이상) */
+  forms: string[];
+  /** 같은 뜻 말까지 넓힌 꼴들 */
+  variants: string[];
+  predicate: boolean;
+  price: boolean;
+  time: boolean;
 }
 
-/** 제목에 있으면 3, 본문에 있으면 1. 조사 때문에 통째로 없으면 앞 두 글자로 한 번 더 본다. */
-function score(entry: KBEntry, words: string[]): number {
-  const head = entry.question.toLowerCase();
-  const body = entry.answer.toLowerCase();
-  let total = 0;
-  for (const w of words) {
-    const stem = w.slice(0, 2);
-    if (head.includes(w)) total += 4;
-    else if (head.includes(stem)) total += 3;
-    else if (body.includes(w)) total += 2;
-    else if (body.includes(stem)) total += 1;
+function formsOf(w: string): string[] {
+  const out = new Set<string>();
+  const queue = [w];
+  while (queue.length) {
+    const cur = queue.shift() as string;
+    if (cur.length < 2 || out.has(cur)) continue;
+    out.add(cur);
+    for (const s of SUFFIXES) if (cur.endsWith(s) && cur.length - s.length >= 2) queue.push(cur.slice(0, -s.length));
   }
-  return total;
+  return [...out];
+}
+
+function wordsOf(q: string): Word[] {
+  const raw = q.toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w));
+  const words: Word[] = [];
+  for (const w of raw) {
+    const forms = formsOf(compact(w));
+    if (!forms.length) continue;
+    const variants = new Set<string>();
+    for (const f of forms) {
+      for (const v of variantsOf(f)) variants.add(v);
+      for (const g of TRY_SYNONYMS) if (g.map(compact).includes(f)) for (const t of g) variants.add(compact(t));
+    }
+    words.push({
+      forms,
+      variants: [...variants],
+      predicate: PREDICATE.test(w),
+      price: forms.some((f) => PRICE_WORDS.has(f)),
+      time: forms.some((f) => TIME_WORDS.has(f)),
+    });
+  }
+  return words;
+}
+
+/** 낱말이 글에 있으면 점수(원래 꼴 2, 같은 뜻 말이나 값 1), 없으면 0. 숫자는 더 큰 수 안에서 걸리지 않는다. */
+function hit(word: Word, textCompact: string, raw: string): number {
+  if (word.forms.some((f) => includesTerm(textCompact, f))) return 2;
+  if (word.variants.some((v) => includesTerm(textCompact, v))) return 1;
+  if (word.price && PRICE_VALUE.test(raw)) return 1;
+  if (word.time && TIME_VALUE.test(raw)) return 1;
+  return 0;
+}
+
+interface Piece {
+  head: string;
+  body: string;
+  /** 말풍선에 낼 글 */
+  answer: string;
+  source: string;
+  entry: KBEntry;
+}
+
+/** 제목 없는 글을 줄과 문장으로 나눈다. 조건·예외 문장과 「:」 뒤 목록은 앞 덩이에 붙인다. */
+function unitsOf(block: string): string[] {
+  const units: string[] = [];
+  for (const line of block.split('\n')) {
+    const t = line.trim();
+    if (!t) continue;
+    const sentences = t.split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter(Boolean);
+    sentences.forEach((s, i) => {
+      const prev = units[units.length - 1];
+      const joinsPrev = prev !== undefined && (CONTINUES.test(s) || (i === 0 && /:$/.test(prev)));
+      if (joinsPrev) units[units.length - 1] = `${prev}${i === 0 ? '\n' : ' '}${s}`;
+      else units.push(s);
+    });
+  }
+  return units;
+}
+
+function unitEntry(text: string, i: number): KBEntry {
+  return { id: `try_line_${i}`, category: '체험', question: text, keywords: [], answer: text, source: SOURCE } as KBEntry;
+}
+
+/** 첫 제목(`#`) 앞의 글 — 제목 없는 안내문이면 글 전체다. */
+function leadBlock(doc: string): { lead: string; hasHeading: boolean } {
+  const lines = doc.split('\n');
+  const at = lines.findIndex((l) => /^#{1,6}\s+\S/.test(l.trim()));
+  if (at < 0) return { lead: doc, hasHeading: false };
+  return { lead: lines.slice(0, at).join('\n'), hasHeading: true };
+}
+
+function piecesOf(doc: string): { singles: Piece[]; pairs: Piece[] } {
+  const singles: Piece[] = [];
+  const pairs: Piece[] = [];
+  const { lead, hasHeading } = leadBlock(doc);
+  if (hasHeading) {
+    const { candidates } = ingestDocument(doc, { title: SOURCE, category: '체험', maxChars: 400 });
+    // 제목이 없는 조각(첫 제목 앞 글)은 아래에서 줄 단위로 따로 다룬다.
+    for (const c of candidates) {
+      if (lead.trim() && !c.source.includes(' — ')) continue;
+      const head = c.source.includes(' — ') ? c.source.split(' — ').slice(1).join(' ') : '';
+      singles.push({ head, body: c.answer, answer: bodyOf(c.answer, c.question), source: c.source, entry: c as KBEntry });
+    }
+  }
+  const units = lead.trim() ? unitsOf(lead) : [];
+  units.forEach((u, i) => singles.push({ head: '', body: u, answer: u, source: SOURCE, entry: unitEntry(u, i) }));
+  // 묻는 말이 이웃한 두 줄에 나뉘어 있을 때(「진료 시간은…」 + 「일요일은 휴진」)만 두 줄을 함께 본다.
+  for (let i = 0; i + 1 < units.length; i += 1) {
+    const both = `${units[i]}\n${units[i + 1]}`;
+    pairs.push({ head: '', body: both, answer: both, source: SOURCE, entry: unitEntry(both, 1000 + i) });
+  }
+  return { singles, pairs };
+}
+
+/** 핵심 낱말이 모두 들어 있으면 점수, 하나라도 없으면 -1. 동사로 끝나는 말은 없어도 된다. */
+function scorePiece(p: Piece, words: Word[]): number {
+  const head = compact(p.head);
+  const body = compact(p.body);
+  let total = 0;
+  let core = 0;
+  for (const w of words) {
+    const h = hit(w, head, p.head);
+    const b = hit(w, body, p.body);
+    if (!h && !b) {
+      if (w.predicate) continue;
+      return -1;
+    }
+    core += 1;
+    total += h ? h * 2 : b;
+  }
+  return core ? total : -1;
+}
+
+function pick(list: Piece[], words: Word[]): Piece | null {
+  let best: Piece | null = null;
+  let top = 0;
+  for (const p of list) {
+    const n = scorePiece(p, words);
+    if (n > top) { top = n; best = p; }
+  }
+  return best;
 }
 
 export function tryAnswer(text: string, question: string): TryResult {
-  const doc = toNfc(text).trim();
+  const doc = toNfc(text).replace(/\r\n?/g, '\n').trim();
   const q = toNfc(question).trim();
   if (!doc || !q) return { found: false };
-  const { candidates } = ingestDocument(doc, { title: '안내문', category: '체험', maxChars: 400 });
-  const words = terms(q);
-  let best: KBEntry | null = null;
-  let top = 0;
-  for (const c of candidates) {
-    const n = score(c, words);
-    if (n > top) { top = n; best = c; }
-  }
+  const words = wordsOf(q);
+  if (!words.length) return { found: false };
+  const { singles, pairs } = piecesOf(doc);
+  const best = pick(singles, words) ?? pick(pairs, words);
   if (!best) return { found: false };
-  const c = buildCitation(best, q);
+  const c = buildCitation(best.entry, q);
   return {
     found: true,
-    answer: bodyOf(best.answer, best.question),
-    source: c.source,
+    answer: best.answer,
+    source: best.source,
     excerpt: c.snippet,
   };
 }
