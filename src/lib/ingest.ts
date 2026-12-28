@@ -128,7 +128,8 @@ function isHeadingLine(line: string): { level: number; title: string } | null {
 const LIST_ITEM_RE = /^제?\s?\d+(?:[.\-]\d+)*\s?(?:조|장|절)?[.)]\s+\S/;
 
 /** 금액·시각·비율이 든 줄 — 제목이 아니라 값이다(「1. 커트 20,000원」, 「1. 평일 10:00~20:00」). */
-const VALUE_IN_LINE = /\d[\d,]*\s*(?:만|천)?\s*원|\d{1,2}:\d{2}|\d+\s*시(?!간)|\d+(?:\.\d+)?\s*%/;
+// 수와 「원·시」 사이가 띄어 있으면 뒤에 한글이 붙지 않을 때만 값이다 — 「1.2 시스템」, 「3.1 원인 분석」, 「2 시설 안내」는 제목이다(B15 다시 봄).
+const VALUE_IN_LINE = /\d[\d,]*\s*(?:만|천)\s*원|\d[\d,]*원|\d[\d,]*\s+원(?![가-힣])|\d{1,2}:\d{2}|\d+시(?!간)|\d+\s+시(?![가-힣])|\d+(?:\.\d+)?\s*%/;
 const NUMBER_HEAD = /^제?\s?(\d+(?:[.\-]\d+)*)/;
 
 function numberOf(line: string): string {
@@ -300,7 +301,11 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
     const f = buf.length ? recordFields(buf) : null;
     if (f && f.some(([k]) => (keyCount.get(k) ?? 0) >= 2)) {
       flush();
-      push(buf.join('\n'));
+      // 한 행은 한 답이라 「한 항목 길이」로 가르지 않는다(자료 답변 상한 `CHUNK_CHARS_MAX` 까지) — 갈리면 앞 토막이
+      // 「질문: … 답변: …」 그대로 손님에게 나가고 같은 행이 자료 두 건이 됐다(B16 다시 봄).
+      const row = buf.join('\n').trim();
+      if (row.length <= Math.max(maxChars, CHUNK_CHARS_MAX)) cur = { heading: headingPath(stack), parts: [row] };
+      else push(row);
       const made = cur as { fields?: [string, string][] } | null;
       if (made) made.fields = f;
       flush();
@@ -709,8 +714,10 @@ function rowParts(fields: [string, string][]): { values: string; headers: Set<st
   for (const w of fields.map(([, v]) => v).join(' ').split(/[^0-9a-zA-Z가-힣]+/)) {
     if (/(?:가|와|해|어|아|여|려|셔|와)도$/.test(w)) for (const t of keywordTokens(w)) headers.add(t);
   }
-  const q = fields.find(([k]) => QUESTION_KEY.test(k.trim()))?.[1] ?? '';
   const a = fields.find(([k]) => ANSWER_KEY.test(k.trim()))?.[1] ?? '';
+  // 글자 없는 값(전화번호)은 질문이 아니고, 「문의」 열은 답변 열이 있을 때만 질문 열이다 — 매장 표의 「문의: 02-…」(B16 다시 봄).
+  const qf = fields.find(([k, v]) => QUESTION_KEY.test(k.trim()) && /[가-힣a-z]/i.test(v) && (a || !/^문의$/.test(k.trim())));
+  const q = qf?.[1] ?? '';
   return { values: fields.map(([, v]) => v).join('\n'), headers, question: q, answer: a };
 }
 
