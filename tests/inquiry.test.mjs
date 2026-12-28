@@ -28,18 +28,65 @@ test('B8 정상: ok:true 일 때만 접수, 본문 값은 명세대로', async (
   assert.equal(body.name, '홍길동');
 });
 
-test('B8 실패 경로: ok:false, 본문 이상, 서버 오류, 끊김, 8초 초과는 모두 fail', async () => {
+test('B8 실패 경로: ok:false, 본문 이상, 서버 오류, 끊김은 fail(접수 안 됨)', async () => {
   const { submitInquiry } = await inq();
-  assert.deepEqual(await submitInquiry(base, ok({ ok: false })), { status: 'fail' });
-  assert.deepEqual(await submitInquiry(base, ok(null)), { status: 'fail' });
-  assert.deepEqual(await submitInquiry(base, ok({ ok: 'true' })), { status: 'fail' }, '문자열 true 는 접수가 아니다');
-  assert.deepEqual(await submitInquiry(base, async () => ({ ok: false, json: async () => ({ ok: true }) })), { status: 'fail' });
-  assert.deepEqual(await submitInquiry(base, async () => { throw new Error('network'); }), { status: 'fail' });
+  const fail = { status: 'fail', reason: 'server' };
+  assert.deepEqual(await submitInquiry(base, ok({ ok: false })), fail);
+  assert.deepEqual(await submitInquiry(base, ok(null)), fail);
+  assert.deepEqual(await submitInquiry(base, ok({ ok: 'true' })), fail, '문자열 true 는 접수가 아니다');
+  assert.deepEqual(await submitInquiry(base, async () => ({ ok: false, json: async () => ({ ok: true }) })), fail);
+  assert.deepEqual(await submitInquiry(base, async () => ({ ok: true, json: async () => { throw new Error('html'); } })), fail, '본문이 JSON 이 아님');
+  assert.deepEqual(await submitInquiry(base, async () => { throw new Error('network'); }), fail);
+});
+
+test('B8 다시 봄: 시간 초과는 「접수 안 됨」이 아니라 「확인 못 함」(unknown)', async () => {
+  const { submitInquiry } = await inq();
   // 응답이 끝내 오지 않는 서버(취소 신호도 무시) — 제한 시간에 끊는다.
   const t0 = Date.now();
-  const r = await submitInquiry(base, () => new Promise(() => {}), 50);
-  assert.deepEqual(r, { status: 'fail' });
+  assert.deepEqual(await submitInquiry(base, () => new Promise(() => {}), 50), { status: 'unknown' });
   assert.ok(Date.now() - t0 < 2000);
+  // 취소 신호를 따르는 서버 — 끊긴 뒤 던지는 오류도 unknown 으로 남는다.
+  const abortable = (_u, init) => new Promise((_, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
+  assert.deepEqual(await submitInquiry(base, abortable, 30), { status: 'unknown' });
+});
+
+test('B8 다시 봄: 서버가 알려 준 까닭(tel, mail, rate)마다 다른 안내, 모르는 값은 server', async () => {
+  const { submitInquiry, FAIL_MESSAGES, failReasonOf } = await inq();
+  for (const reason of ['tel', 'mail', 'rate']) {
+    const r = await submitInquiry(base, async () => ({ ok: false, json: async () => ({ ok: false, error: reason }) }));
+    assert.deepEqual(r, { status: 'fail', reason });
+    assert.ok(FAIL_MESSAGES[reason].length > 0);
+  }
+  assert.equal(failReasonOf({ ok: false, reason: 'rate' }), 'rate');
+  assert.equal(failReasonOf({ ok: false, error: '<script>' }), 'server');
+  assert.equal(failReasonOf('rate'), 'server');
+  assert.equal(new Set(Object.values(FAIL_MESSAGES)).size, 4, '까닭마다 문구가 다르다');
+});
+
+test('B8 다시 봄: 연락처 형식(숫자 8~15자리), 큰 값은 잘라서 보냄', async () => {
+  const { validateInquiry, buildLeadBody } = await inq();
+  for (const bad of ['1234', '010-abcd-5678', '1'.repeat(16)]) {
+    assert.ok(validateInquiry({ ...base, tel: bad }), `${bad} 는 거절`);
+  }
+  for (const good of ['010-1234-5678', '02 123 4567', '+82 10-1234-5678', '(02)123-4567']) {
+    assert.equal(validateInquiry({ ...base, tel: good }), null, `${good} 는 통과`);
+  }
+  const body = buildLeadBody({ ...base, name: '가'.repeat(500), msg: '나'.repeat(9000) });
+  assert.equal(body.name.length, 60);
+  assert.equal(body.msg.length, 2000);
+});
+
+test('B8 다시 봄: 스크립트가 안 돌아도 주소줄에 값이 안 붙고, 실패해도 쓴 내용이 남고, 동의 내용이 구체적', () => {
+  const form = read('src/components/InquiryForm.tsx');
+  assert.match(form, /<form[^>]*method="post"/, 'GET 이면 이름·연락처가 주소에 붙는다');
+  // 양식을 비우는 곳은 접수 성공 한 곳뿐.
+  assert.equal((form.match(/setForm\(EMPTY\)/g) || []).length, 1);
+  assert.match(form, /status === 'ok'\) \{\s*setState\('ok'\);\s*setForm\(EMPTY\)/);
+  for (const w of ['수집 항목', '목적', '보관 기간: 접수 후 6개월', '동의하지 않을 수 있으며']) {
+    assert.ok(form.includes(w), `동의 안내에 「${w}」`);
+  }
+  assert.match(form, /접수 여부를 확인하지 못했습니다/);
+  assert.doesNotMatch(form, /접수되지 않았습니다/);
 });
 
 test('B8 보내기 전 확인: 이름, 연락처나 이메일 중 하나, 이메일 형식, 동의', async () => {
