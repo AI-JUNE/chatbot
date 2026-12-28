@@ -50,6 +50,17 @@ test('B27: 올린 자료의 영업시간·위치·주차가 기본 안내보다 
   }
 });
 
+test('B29: 올린 자료에 전화가 있으면 연락처 질문에 그 번호로 답하고, 메일을 물으면 전화로 답하지 않는다', async () => {
+  const { chat } = await fresh(FIELDS);
+  for (const q of ['연락처가 어떻게 되나요', '대표번호가 뭐예요', '전화번호 알려주세요']) {
+    assert.match(chat.previewReply(q).reply, /02-123-4567/, q);
+  }
+  assert.equal(/02-123-4567/.test(chat.previewReply('이메일 주소 알려주세요').reply), false, '메일을 물었는데 전화로 답했다');
+  // 자료가 없으면 기본 안내 그대로
+  const { chat: c0 } = await fresh(null);
+  assert.match(c0.previewReply('연락처가 어떻게 되나요').reply, /상담사/);
+});
+
 test('B27: 콜론이 든 보통 문장은 쪼개지 않고, 자료가 없으면 기본 안내 그대로', async () => {
   const prose = ['안내 말씀: 이번 달부터 예약제로 바뀝니다. 방문 전 꼭 전화 주세요. 예약은 전화와 문자로 받습니다.'].join('\n');
   const { res } = await fresh(prose);

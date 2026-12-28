@@ -171,9 +171,13 @@ const TOPIC_TERMS: Record<string, string[]> = {
   hours: ['영업시간', '영업 시간', '운영시간', '운영 시간', '여는 시간', '오픈 시간', '이용시간', '이용 시간'],
   location: ['주소', '위치', '오시는 길', '오시는길', '찾아오시는', '약도'],
   parking: ['주차'],
+  // B29: 「연락처가 어떻게 되나요?」가 올린 전화번호 대신 기본 안내로 답하던 것. 메일을 물으면 메일 대목만 본다.
+  contact: ['전화', '연락처', '대표번호'],
+  email: ['이메일', '메일'],
 };
 function docByTopic(intent: string, text: string, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
-  const key = intent === 'location' && /주차/.test(text) ? 'parking' : intent;
+  const key =
+    intent === 'location' && /주차/.test(text) ? 'parking' : intent === 'contact' && /메일/.test(text) ? 'email' : intent;
   for (const term of TOPIC_TERMS[key] ?? []) {
     const entry = docs.find((e) => `${e.question} ${(e.keywords ?? []).join(' ')}`.includes(term));
     if (entry) return { entry, term };
