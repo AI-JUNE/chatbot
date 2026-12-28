@@ -47,6 +47,33 @@ export const FAIL_MESSAGES: Record<LeadFailReason, string> = {
 const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cut = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
+/**
+ * 접수 서버(`0. 홈피/worker/home.js` 의 MAX, parseLead)와 같은 상한 (B10).
+ * 서버는 넘는 글을 말없이 자르고, 0으로 시작하는 9~11자리가 아닌 번호는 버린 채 「접수됨」으로 답한다.
+ * 그래서 화면이 같은 기준으로 **보내기 전에** 알린다 — 문의 글은 자르지 않고 줄여 달라고 한다.
+ */
+export const LEAD_MAX = { name: 30, shop: 60, mail: 100, plan: 40, msg: 1000 } as const;
+
+/** 국내 번호 꼴로 바꾼 숫자만(+82 10… → 010…). 숫자가 없으면 빈 글자. */
+export function normalizeTel(tel: string): string {
+  const raw = (tel || '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (/^\+?\s*\(?82/.test(raw) && d.startsWith('82')) {
+    d = d.slice(2);
+    if (!d.startsWith('0')) d = `0${d}`;
+  }
+  return d;
+}
+
+/** 접수 서버가 받는 번호인가. 아니면 손님에게 보일 까닭. */
+export function telProblem(tel: string): string | null {
+  const d = normalizeTel(tel);
+  if (/^0\d{8,10}$/.test(d)) return null;
+  if (/^050\d{9}$/.test(d)) return '0507 같은 안심번호(12자리)는 접수할 수 없습니다. 휴대폰 번호나 이메일을 적어 주세요.';
+  if (/^1[5-9]\d{6}$/.test(d)) return '1588 같은 대표번호는 접수할 수 없습니다. 휴대폰 번호나 이메일을 적어 주세요.';
+  return '연락처는 0으로 시작하는 9~11자리 번호로 입력해 주세요(예: 010-1234-5678).';
+}
+
 /** 서버 답의 `error`(또는 `reason`) 값을 아는 까닭으로 좁힌다. */
 export function failReasonOf(data: unknown): LeadFailReason {
   if (!data || typeof data !== 'object') return 'server';
@@ -57,15 +84,22 @@ export function failReasonOf(data: unknown): LeadFailReason {
 
 /** 보내기 전 확인. 문제가 있으면 사람이 읽을 까닭을 돌려준다. */
 export function validateInquiry(input: InquiryInput): string | null {
-  if (!cut(input.name, 60)) return '이름을 입력해 주세요.';
-  if (!cut(input.tel, 40) && !cut(input.mail, 120)) return '연락처나 이메일 중 하나는 입력해 주세요.';
+  const name = cut(input.name, 500);
+  if (!name) return '이름을 입력해 주세요.';
+  if (name.length > LEAD_MAX.name) return `이름은 ${LEAD_MAX.name}자 안으로 입력해 주세요.`;
+  if (!cut(input.tel, 40) && !cut(input.mail, 500)) return '연락처나 이메일 중 하나는 입력해 주세요.';
   const tel = cut(input.tel, 40);
   if (tel) {
-    const digits = tel.replace(/\D/g, '').length;
-    if (digits < 8 || digits > 15 || /[^\d\s()+\-.]/.test(tel)) return '연락처는 숫자로 입력해 주세요(예: 010-1234-5678).';
+    if (/[^\d\s()+\-.]/.test(tel)) return '연락처는 숫자로 입력해 주세요(예: 010-1234-5678).';
+    const why = telProblem(tel);
+    if (why) return why;
   }
-  const mail = cut(input.mail, 120);
-  if (mail && !MAIL_RE.test(mail)) return '이메일 형식을 확인해 주세요.';
+  const mail = cut(input.mail, 500);
+  if (mail && (mail.length > LEAD_MAX.mail || !MAIL_RE.test(mail))) return '이메일 형식을 확인해 주세요.';
+  const msg = typeof input.msg === 'string' ? input.msg.trim() : '';
+  if (msg.length > LEAD_MAX.msg) {
+    return `문의 내용은 ${LEAD_MAX.msg.toLocaleString('ko-KR')}자 안으로 줄여 주세요(지금 ${msg.length.toLocaleString('ko-KR')}자). 쓴 글은 그대로 남아 있습니다.`;
+  }
   if (!input.consent) return '개인정보 수집·이용에 동의해 주세요.';
   return null;
 }
@@ -75,12 +109,12 @@ export function buildLeadBody(input: InquiryInput) {
     service: 'chatbot',
     consent: input.consent === true,
     website: cut(input.website, 200),
-    name: cut(input.name, 60),
-    shop: cut(input.shop, 100),
-    tel: cut(input.tel, 40),
-    mail: cut(input.mail, 120),
-    plan: cut(input.plan, 60),
-    msg: cut(input.msg, 2000),
+    name: cut(input.name, LEAD_MAX.name),
+    shop: cut(input.shop, LEAD_MAX.shop),
+    tel: normalizeTel(cut(input.tel, 40)),
+    mail: cut(input.mail, LEAD_MAX.mail),
+    plan: cut(input.plan, LEAD_MAX.plan),
+    msg: cut(input.msg, LEAD_MAX.msg),
     src: 'chat.gowon.co.kr',
     page: cut(input.page, 300),
   };

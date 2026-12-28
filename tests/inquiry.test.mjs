@@ -63,7 +63,7 @@ test('B8 다시 봄: 서버가 알려 준 까닭(tel, mail, rate)마다 다른 �
   assert.equal(new Set(Object.values(FAIL_MESSAGES)).size, 4, '까닭마다 문구가 다르다');
 });
 
-test('B8 다시 봄: 연락처 형식(숫자 8~15자리), 큰 값은 잘라서 보냄', async () => {
+test('B8 다시 봄: 연락처 형식(B10 부터 0으로 시작하는 9~11자리), 큰 값은 잘라서 보냄', async () => {
   const { validateInquiry, buildLeadBody } = await inq();
   for (const bad of ['1234', '010-abcd-5678', '1'.repeat(16)]) {
     assert.ok(validateInquiry({ ...base, tel: bad }), `${bad} 는 거절`);
@@ -71,9 +71,53 @@ test('B8 다시 봄: 연락처 형식(숫자 8~15자리), 큰 값은 잘라서 �
   for (const good of ['010-1234-5678', '02 123 4567', '+82 10-1234-5678', '(02)123-4567']) {
     assert.equal(validateInquiry({ ...base, tel: good }), null, `${good} 는 통과`);
   }
+  // B10: 상한은 접수 서버(home.js MAX)와 같다 — 이름 30, 글 1,000.
   const body = buildLeadBody({ ...base, name: '가'.repeat(500), msg: '나'.repeat(9000) });
-  assert.equal(body.name.length, 60);
-  assert.equal(body.msg.length, 2000);
+  assert.equal(body.name.length, 30);
+  assert.equal(body.msg.length, 1000);
+});
+
+test('B10 문의 글: 1,000자는 보내고, 넘으면 자르지 않고 보내기 전에 줄여 달라고 한다', async () => {
+  const { submitInquiry, validateInquiry, LEAD_MAX } = await inq();
+  assert.equal(LEAD_MAX.msg, 1000);
+  assert.equal(validateInquiry({ ...base, msg: '가'.repeat(1000) }), null);
+  assert.equal(validateInquiry({ ...base, msg: `  ${'가'.repeat(1000)}  ` }), null, '앞뒤 빈칸은 세지 않음(서버도 trim)');
+  assert.equal(validateInquiry({ ...base, msg: '' }), null, '빈 글도 된다');
+  let called = 0;
+  const r = await submitInquiry({ ...base, msg: '가'.repeat(1001) }, async () => { called++; return { ok: true, json: async () => ({ ok: true }) }; });
+  assert.equal(r.status, 'invalid');
+  assert.match(r.reason, /1,000자/);
+  assert.match(r.reason, /1,001자/);
+  assert.equal(called, 0, '잘린 채 「접수됨」이 뜨지 않게 서버로 보내지 않는다');
+  assert.match(validateInquiry({ ...base, name: '가'.repeat(31) }), /30자/);
+});
+
+test('B10 번호: 서버가 받는 0으로 시작하는 9~11자리만, +82 는 국내 번호로, 안심번호·대표번호는 까닭과 함께', async () => {
+  const { validateInquiry, buildLeadBody, normalizeTel } = await inq();
+  assert.equal(normalizeTel('+82 10-1234-5678'), '01012345678');
+  assert.equal(normalizeTel('+82-2-123-4567'), '021234567');
+  assert.equal(normalizeTel('82 010 1234 5678'), '01012345678');
+  assert.equal(normalizeTel('010-1234-5678'), '01012345678');
+  assert.equal(buildLeadBody({ ...base, tel: '+82 10-1234-5678' }).tel, '01012345678');
+  for (const good of ['010-1234-5678', '02-123-4567', '031-123-4567', '+82 10 1234 5678', '0101234567']) {
+    assert.equal(validateInquiry({ ...base, tel: good }), null, good);
+  }
+  assert.match(validateInquiry({ ...base, tel: '0507-1419-0185' }), /안심번호/);
+  assert.match(validateInquiry({ ...base, tel: '1588-1234' }), /대표번호/);
+  assert.match(validateInquiry({ ...base, tel: '1588-1234', mail: 'a@b.co' }), /대표번호/, '메일이 있어도 번호가 말없이 사라지지 않게 알린다');
+  assert.match(validateInquiry({ ...base, tel: '12345678' }), /0으로 시작/);
+  assert.match(validateInquiry({ ...base, tel: '010-1234-56789' }), /0으로 시작/, '12자리');
+  assert.match(validateInquiry({ ...base, tel: '', mail: `${'a'.repeat(95)}@b.com` }), /이메일/, '서버 상한 100자 넘는 메일');
+});
+
+test('B10 화면: 입력칸 상한이 서버와 같고, 글자 수를 보이며, 글 칸은 붙여 넣은 글을 자르지 않는다', () => {
+  const form = read('src/components/InquiryForm.tsx');
+  assert.doesNotMatch(form, /maxLength=\{2000\}/);
+  assert.match(form, /maxLength=\{LEAD_MAX\.name\}/);
+  assert.match(form, /LEAD_MAX\.msg\.toLocaleString/);
+  assert.match(form, /0507 안심번호, 1588 대표번호는 받지 않습니다/);
+  const m = form.match(/<textarea name="msg"[\s\S]*?maxLength=\{(\d+)\}/);
+  assert.ok(m && Number(m[1]) > 1000, '글 칸이 1,000자에서 잘리면 손님이 쓴 글이 사라진다');
 });
 
 test('B8 다시 봄: 스크립트가 안 돌아도 주소줄에 값이 안 붙고, 실패해도 쓴 내용이 남고, 동의 내용이 구체적', () => {
