@@ -4536,7 +4536,8 @@ test('사람이 말한 날은 달력에 있는 날만 받는다 (DS 68-1)', () =
   const s = stripComments(read('src/lib/slots.ts'));
   assert.match(s, /isRealYmd/, '사람이 말한 날을 받는 자리가 달력을 묻지 않는다');
   // 연도를 적은 쪽·적지 않은 쪽 **둘 다** 지난다.
-  assert.match(s, /if \(isRealYmd\(y, m, d\)\) date =/, '연도를 적은 날이 달력을 지나지 않는다');
+  // B26 에서 날짜 읽기를 `parseDatePart` 로 떼어 내 값을 돌려주는 꼴이 되었다.
+  assert.match(s, /if \(isRealYmd\(y, m, d\)\) (?:date =|return \{ date: )/, '연도를 적은 날이 달력을 지나지 않는다');
   assert.match(s, /\.filter\(\(y\) => isRealYmd\(y, m, d\)\)/, '연도 미기재 날이 달력을 지나지 않는다');
   // 없는 날은 **옮기지 않는다** — 그 사실을 들고 나가는 칸이 있어야 되묻는 문장이 달라진다.
   assert.match(s, /impossible\?: string/, '「없는 날」과 「못 알아들었다」가 같은 값이 된다');
