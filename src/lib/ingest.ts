@@ -66,6 +66,57 @@ function recordFields(lines: string[]): [string, string][] | null {
 const QUESTION_KEY = /^(질문|문의|물음|자주\s*묻는\s*질문|q|question)$/i;
 const ANSWER_KEY = /^(답변|답|응답|a|answer)$/i;
 
+/**
+ * 「Q. 주차 되나요?」 / 「A. 건물 지하…」 꼴의 질문·답 표시 (B21 체험, B22 자료 가져오기가 함께 쓴다).
+ * 「문의:」, 「답례품」처럼 「문」·「답」으로 시작하는 말은 표시가 아니다.
+ */
+export const QA_Q = /^(?:[Qq]\s*\d*\s*[.:)：]|질문\s*\d*\s*[:：)]|문\s*\d*\s*[).:：])\s*/;
+export const QA_A = /^(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[).:：])\s*/;
+/** 질문 줄 안에 이어 적은 답(「Q. 콘센트 있나요? A. 창가 자리마다…」) */
+export const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[):：])\s*/;
+
+/**
+ * B22(12-29): 「Q. … / A. …」 FAQ 글을 엑셀 행과 같은 「질문: … / 답변: …」 문단으로 바꾼다 — 그러면 B16 의 행 처리가
+ * 쌍마다 자료 한 건(대표 질문은 그 질문, 답은 답 글만)으로 만든다. 종전에는 빈 줄 없이 적은 다섯 쌍이 자료 한 건이 되어
+ * 어느 질문에나 다섯 쌍을 이어 붙인 글이 나갔다.
+ * 답은 다음 질문이나 제목 앞까지 한 덩이(여러 줄은 한 줄로 잇는다). 답이 없는 질문은 질문 글만으로 자료를 만들지 않는다.
+ * 질문 표시가 두 줄 이상일 때만 바꾼다(한 쌍뿐이면 행으로 보지 않는 B16 과 같다).
+ */
+export function qaToRows(text: string): string {
+  const lines = text.split('\n');
+  if (lines.filter((l) => QA_Q.test(l.trim())).length < 2) return text;
+  const out: string[] = [];
+  let cur: { q: string; a: string[] } | null = null;
+  const close = () => {
+    const c = cur as { q: string; a: string[] } | null;
+    const a = c ? c.a.join(' ').replace(/\s+/g, ' ').trim() : '';
+    if (c && c.q && a) out.push('', `질문: ${c.q}`, `답변: ${a}`, '');
+    cur = null;
+  };
+  for (const line of lines) {
+    const t = line.trim();
+    if (HEADING_RE.test(line)) {
+      close();
+      out.push(line);
+      continue;
+    }
+    if (QA_Q.test(t)) {
+      close();
+      const body = t.replace(QA_Q, '');
+      const m = QA_A_INLINE.exec(body);
+      cur = { q: (m ? body.slice(0, m.index) : body).trim(), a: m ? [body.slice(m.index + m[0].length)] : [] };
+      continue;
+    }
+    if (cur) {
+      if (t) (cur as { a: string[] }).a.push(t.replace(QA_A, ''));
+      continue;
+    }
+    out.push(line);
+  }
+  close();
+  return out.join('\n');
+}
+
 export interface ChunkOptions {
   /**
    * 한 조각의 길이 **상한**(문자) — 운영자가 「한 항목 길이」로 고르는 값이다 (DS 74-2).
@@ -725,7 +776,8 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const title = (opts.title || '').trim() || '업로드 문서';
   const category = (opts.category || '').trim() || '문서';
   const prefix = (opts.idPrefix || '').trim() || docIdPrefix(title);
-  const chunks = chunkDocument(raw, opts);
+  // 「Q. … / A. …」 FAQ 는 엑셀 행과 같은 꼴로 바꿔 쌍마다 자료 한 건(B22).
+  const chunks = chunkDocument(qaToRows(String(raw ?? '').replace(/\r\n?/g, '\n')), opts);
   // 제목마다 조각이 몇인가 — 대표 질문이 그 조각 하나를 가리키는지 가리는 수다 (DS 78-3).
   const perHeading = new Map<string, number>();
   for (const c of chunks) perHeading.set(c.heading, (perHeading.get(c.heading) ?? 0) + 1);

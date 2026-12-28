@@ -10,7 +10,7 @@
  * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
  * 「Q. / A.」 꼴의 질문 답변 글은 질문과 답을 한 쌍으로 보고 답만 낸다(B21, `qaSplit`).
  */
-import { ingestDocument } from '@/lib/ingest';
+import { ingestDocument, QA_A, QA_A_INLINE, QA_Q } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
 import { compact, includesTerm, toNfc, variantsOf } from '@/lib/normalize';
 
@@ -206,12 +206,8 @@ function leadBlock(doc: string): { lead: string; hasHeading: boolean } {
  * B21(12-29): 「Q. 주차 되나요?」 다음 「A. 건물 지하…」 꼴의 질문 답변 글에 질문 줄(「주차 되나요?」)로 답하던 것.
  * 질문 표시(Q. Q: Q1. 질문: 문))가 있는 글은 질문과 답을 한 쌍으로 묶고, 답은 다음 질문이나 제목 앞까지 한 덩이로 둔다.
  * 쌍은 질문 글을 제목처럼(점수 두 배) 보고 답 글만 말풍선에 낸다. 답이 없는 질문은 쌍을 만들지 않아 못 찾음이다.
- * 「문의:」, 「답례품」처럼 「문」·「답」으로 시작하는 말은 표시가 아니다.
+ * 표시(`QA_Q`, `QA_A`)는 자료 가져오기(`ingest.ts`, B22)와 같은 것을 쓴다.
  */
-const QA_Q = /^(?:[Qq]\s*\d*\s*[.:)：]|질문\s*\d*\s*[:：)]|문\s*\d*\s*[).:：])\s*/;
-const QA_A = /^(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[).:：])\s*/;
-/** 질문 줄 안에 이어 적은 답(「Q. 콘센트 있나요? A. 창가 자리마다…」) */
-const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[):：])\s*/;
 const HEADING = /^#{1,6}\s+\S/;
 
 interface QaPair { q: string; a: string; heading: string }
