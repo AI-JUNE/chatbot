@@ -46,6 +46,22 @@ test('B24: 괄호·기호 제목 안내문 — 제목 줄만 답하지 않고 �
   assert.deepEqual(wrong, []);
 });
 
+test('B24 콘솔 쪽: 자료 가져오기도 괄호·기호 제목마다 자료 한 건, 목록·HTML 줄은 제목이 아님', async () => {
+  const { ingestDocument } = await importLib('ingest', ['knowledge', 'normalize', 'prose', 'text', 'limits', 'num', 'csv']);
+  const one = (doc) => ingestDocument(doc, { title: '안내', category: '문서', maxChars: 500 }).candidates;
+  // 고치기 전: 글 전체가 자료 1건, 「주차」는 검색어에 없음
+  const br = one(BR);
+  assert.deepEqual(br.map((c) => c.answer), ['평일 10시~20시', '건물 뒤 2대 무료', '커트 2만 원 염색 5만 원']);
+  assert.ok(br[1].keywords.includes('주차'));
+  assert.deepEqual(one(SQ).map((c) => c.source), ['안내 — 영업시간', '안내 — 주차', '안내 — 휴무']);
+  // 있던 # 제목 아래로 들어간다
+  assert.deepEqual(one('# 매장 안내\n■ 주차\n건물 뒤 2대\n■ 휴무\n매주 월요일').map((c) => c.source), ['안내 — 매장 안내 > 주차', '안내 — 매장 안내 > 휴무']);
+  // 같은 기호 목록, 「<br>」 같은 한글 없는 줄은 제목이 아니다 — 글 그대로 한 덩이
+  const list = one('● 주차 가능\n● 포장 가능\n<br>\n● 커트 2만 원');
+  assert.equal(list.length, 1);
+  assert.match(list[0].answer, /주차 가능[\s\S]*포장 가능[\s\S]*커트 2만 원/);
+});
+
 test('B24: 제목에만 맞으면 제목 아래 글 전체, 줄 글에 맞으면 그 줄만, 다른 제목 아래 값은 섞지 않음', async () => {
   const { tryAnswer } = await load();
   assert.equal(tryAnswer(MULTI, '주차 되나요').answer, '건물 뒤 2대 무료\n주말은 1시간 2천 원');

@@ -105,6 +105,52 @@ export type QaSeg =
   | { kind: 'pair'; q: string; a: string[] }
   | { kind: 'record'; lines: string[]; q: string; a: string };
 
+/**
+ * B24(12-29): 「[주차 안내]」, 「■ 주차」, 「▶ 오시는 길」, 「【가격】」처럼 괄호나 기호로 단 제목 줄의 제목 글. 제목이 아니면 null.
+ * 숫자가 든 줄(「● 커트 2만 원」)과 문장으로 끝나는 줄은 제목이 아니다. 다음 글 줄도 같은 꼴이면(목록) 쓰는 쪽에서 뺀다.
+ * 체험(`tryAnswer.ts`)과 자료 가져오기(`labelsToHeadings`)가 함께 쓴다.
+ */
+const LABEL_LINE = /^(?:\[([^\]\d]{1,30})\]|【([^】\d]{1,30})】|〔([^〕\d]{1,30})〕|<([^>\d]{1,30})>|〈([^〉\d]{1,30})〉|[■□▶▷►●○◆◇★☆▣◎◈]\s*([^\d]{1,30}))$/;
+export function labelOf(t: string): string | null {
+  const m = LABEL_LINE.exec(t);
+  if (!m) return null;
+  const label = m.slice(1).find((x) => x !== undefined)?.trim() ?? '';
+  // 한글이 없는 것(「<br>」, 「[x]」)은 제목이 아니다
+  return label && /[가-힣]/.test(label) && !/[.。!?？]$/.test(label) ? label : null;
+}
+
+/**
+ * B24 콘솔 쪽(12-29): 괄호·기호 제목 안내문을 올리면 글 전체가 자료 한 건이 되어 어느 질문에나 전체가 나가고, 「주차」는 검색어
+ * 여덟 칸에도 들지 않았다. 그런 제목 줄을 가장 아래 단계 제목(`######`)으로 바꿔 제목마다 자료 한 건이 되게 한다(있던 `#` 제목
+ * 아래에 들어간다). 다음 글 줄이 없거나 같은 꼴(목록)이면 그대로 둔다.
+ */
+export function labelsToHeadings(text: string): string {
+  const lines = text.split('\n');
+  return lines
+    .map((line, i) => {
+      const label = labelHeadingAt(lines, i);
+      return label ? `###### ${label}` : line;
+    })
+    .join('\n');
+}
+
+/**
+ * `lines[i]` 가 괄호·기호 제목 줄이면 제목 글, 아니면 null. 다음 글 줄이 있고 제목 꼴도 `#` 제목도 아니어야 하며,
+ * 앞이나 뒤의 글 줄이 같은 기호로 시작하면(「● 주차 가능 / ● 포장 가능」) 목록이라 제목이 아니다.
+ */
+export function labelHeadingAt(lines: string[], i: number): string | null {
+  const t = lines[i].trim();
+  const label = labelOf(t);
+  if (!label) return null;
+  const mark = t[0];
+  let prev = '';
+  for (let k = i - 1; k >= 0; k -= 1) if (lines[k].trim()) { prev = lines[k].trim(); break; }
+  const next = lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '';
+  if (!next || labelOf(next) || HEADING_RE.test(next)) return null;
+  if (next[0] === mark || prev[0] === mark) return null;
+  return label;
+}
+
 /** 답 다음에 빈 줄을 두고 이어 적어도 답으로 보는 줄(목록) */
 const LIST_LINE = /^(?:[-•·*▪◦]\s|\d{1,2}[.)]\s)/;
 
@@ -895,7 +941,8 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const category = (opts.category || '').trim() || '문서';
   const prefix = (opts.idPrefix || '').trim() || docIdPrefix(title);
   // 「Q. … / A. …」 FAQ 는 엑셀 행과 같은 꼴로 바꿔 쌍마다 자료 한 건(B22).
-  const chunks = chunkDocument(qaToRows(String(raw ?? '').replace(/\r\n?/g, '\n')), opts);
+  // 괄호·기호 제목 줄은 제목으로 바꿔 제목마다 자료 한 건(B24).
+  const chunks = chunkDocument(labelsToHeadings(qaToRows(String(raw ?? '').replace(/\r\n?/g, '\n'))), opts);
   // 제목마다 조각이 몇인가 — 대표 질문이 그 조각 하나를 가리키는지 가리는 수다 (DS 78-3).
   const perHeading = new Map<string, number>();
   for (const c of chunks) perHeading.set(c.heading, (perHeading.get(c.heading) ?? 0) + 1);

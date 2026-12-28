@@ -10,7 +10,7 @@
  * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
  * 「Q. / A.」 꼴의 질문 답변 글은 질문과 답을 한 쌍으로 보고 답만 낸다(B21, `qaSplit`).
  */
-import { ingestDocument, parseQa, qaQuestionCount } from '@/lib/ingest';
+import { ingestDocument, labelHeadingAt, parseQa, qaQuestionCount } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
 import { compact, includesTerm, toNfc, variantsOf } from '@/lib/normalize';
 
@@ -182,14 +182,7 @@ interface Piece {
  * 맞아 제목 줄만(「[주차 안내]」) 답으로 나갔다. 제목 줄은 답 줄로 두지 않고 아래 줄들의 제목으로 붙인다.
  * 숫자가 든 줄(「● 커트 2만 원」)과, 다음 글 줄도 같은 꼴인 줄(「● 주차 가능 / ● 포장 가능」 목록)은 제목이 아니다.
  */
-const LABEL_LINE = /^(?:\[([^\]\d]{1,30})\]|【([^】\d]{1,30})】|〔([^〕\d]{1,30})〕|<([^>\d]{1,30})>|〈([^〉\d]{1,30})〉|[■□▶▷►●○◆◇★☆▣◎◈]\s*([^\d]{1,30}))$/;
-function labelOf(t: string): string | null {
-  const m = LABEL_LINE.exec(t);
-  if (!m) return null;
-  const label = m.slice(1).find((x) => x !== undefined)?.trim() ?? '';
-  // 문장(「~합니다.」)은 제목이 아니다
-  return label && !/[.。!?？]$/.test(label) ? label : null;
-}
+// 제목 줄 판정(`labelOf`)은 자료 가져오기(`ingest.ts`)와 한 벌이다.
 
 interface Unit { text: string; head: string; section: string }
 
@@ -207,14 +200,11 @@ function unitsOf(block: string): Unit[] {
   lines.forEach((line, li) => {
     const t = line.trim();
     if (!t) return;
-    const label = labelOf(t);
+    const label = labelHeadingAt(lines, li);
     if (label) {
-      const next = lines.slice(li + 1).find((l) => l.trim())?.trim();
-      if (next && !labelOf(next)) {
-        closeSection();
-        head = label;
-        return;
-      }
+      closeSection();
+      head = label;
+      return;
     }
     const sentences = t.split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter(Boolean);
     sentences.forEach((s, i) => {
