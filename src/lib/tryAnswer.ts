@@ -33,7 +33,8 @@ function bodyOf(answer: string, question: string): string {
 /** 질문에서 뜻을 싣지 않는 말. 이것만 겹쳐서는 근거가 되지 않는다. */
 const FILLER = /^(알려|주세요|되나|있나|있어|없나|인가|뭔가|뭐예|뭐야|무엇|어떻게|어떤|어때|얼마|언제|며칠|어디|하나요|해요|해야|해도|걸려|가능|문의|조건|방법|안에|정도|제가|혹시|궁금|되요|돼요|할까)/;
 /** 다른 말 앞에 붙어 이름이 되기도 하는 말(「우리카드」, 「보통예금」) — 조사만 붙었을 때만 뜻 없는 말로 본다. */
-const FILLER_WORD = /^(우리|저희|여기|거기|이거|그거|보통|요즘)(은|는|이|가|도|를|을|에|의|요|에서|에는|도요)?$/;
+// B25: 「수건 요금 따로 있나요」의 「따로·별도」는 묻는 말을 꾸밀 뿐이라 안내문에 없어도 된다.
+const FILLER_WORD = /^(우리|저희|여기|거기|이거|그거|보통|요즘|따로|별도)(은|는|이|가|도|를|을|에|의|요|에서|에는|도요)?$/;
 
 /** 낱말 끝의 조사와 어미 — 길이가 긴 것부터 떼어 본다. */
 const SUFFIXES = ['이에요', '인가요', '인데요', '하나요', '하려면', '까지는', '예요', '이요', '까지', '부터', '에서', '에는', '에도', '으로', '이랑', '하면', '해야', '하고', '이면', '은', '는', '이', '가', '을', '를', '에', '도', '만', '로', '의', '요', '랑', '와', '과', '면'];
@@ -56,7 +57,14 @@ const TRY_SYNONYMS: string[][] = [
 const PRICE_WORDS = new Set(variantsOf('요금'));
 // 한글 금액은 십·백·천·만이 든 말로 시작할 때만(「삼만 원」, 「오천원」) — 「사원증」, 「일원동」은 금액이 아니다.
 const PRICE_VALUE = /\d[\d,]*\s*(만|천)?\s*원|(?:^|[^가-힣])[일이삼사오육칠팔구]*[십백천만][일이삼사오육칠팔구십백천만]*\s*원/;
-/** 시각을 묻는 말 — 대목에 「오후 3시」처럼 시각이 있으면 있는 것으로 본다. */
+/** B25: 「1시간 무료」, 「수건은 무료입니다」도 값을 묻는 말의 답이다(「주차 요금 얼마예요」가 못 찾음이었다). */
+const FREE_VALUE = /무료|유료|공짜|추가\s*요금\s*없/;
+/**
+ * B25: 「주차비」, 「포장비」, 「주차료」처럼 「비·료·값」이 붙은 말 — 안내문에는 「주차 1시간 무료」, 「포장 용기 500원」처럼
+ * 앞말과 값만 적는 일이 흔해 못 찾음이었다. 앞말(두 글자 이상)이 있고 같은 줄에 금액이나 「무료」가 있을 때만 맞게 본다
+ * (「배송 주문 다음 날 출발」처럼 값이 없는 줄은 「배송비」의 답이 아니다).
+ */
+const FEE_WORD = /^(.{2,}?)(요금|비용|비|료|값)$/;
 const TIME_WORDS = new Set(['시간', '몇시', '시각'].map(compact));
 const TIME_VALUE = /\d+\s*시|\d{1,2}:\d{2}/;
 /**
@@ -105,6 +113,8 @@ interface Word {
   rest?: boolean;
   /** 시각을 묻는 말(「몇 시에」, 「언제 열어요」) — 시각 값이 적힌 대목에만 맞는다 */
   clock?: boolean;
+  /** 「주차비」의 「주차」 — 같은 줄에 금액이나 「무료」가 있으면 맞는다(B25) */
+  feeBase?: string[];
   price: boolean;
   time: boolean;
 }
@@ -134,11 +144,14 @@ function wordsOf(q: string): Word[] {
       for (const v of variantsOf(f)) variants.add(v);
       for (const g of TRY_SYNONYMS) if (g.map(compact).includes(f)) for (const t of g) variants.add(compact(t));
     }
+    const price = forms.some((f) => PRICE_WORDS.has(f));
+    const feeBase = price ? [] : [...new Set(forms.map((f) => FEE_WORD.exec(f)?.[1] ?? '').filter((b) => b.length >= 2))];
     words.push({
       forms,
       variants: [...variants],
+      ...(feeBase.length ? { feeBase } : {}),
       predicate: PREDICATE.test(w),
-      price: forms.some((f) => PRICE_WORDS.has(f)),
+      price,
       time: forms.some((f) => TIME_WORDS.has(f)),
       rest: forms.includes(REST_WORD),
     });
@@ -161,7 +174,9 @@ function hit(word: Word, textCompact: string, raw: string): number {
   if (word.clock) return CLOCK_VALUE.test(raw) ? 2 : 0;
   if (word.forms.some((f) => includesTerm(textCompact, f))) return 2;
   if (word.variants.some((v) => includesTerm(textCompact, v))) return 1;
-  if (word.price && PRICE_VALUE.test(raw)) return 1;
+  // 앞말과 값은 **같은 줄**에 있어야 한다 — 두 줄 묶음에서 「배송」 줄과 옆 「주차 … 무료」 줄이 「배송비」의 답이 되던 것.
+  if (word.feeBase && raw.split('\n').some((line) => word.feeBase!.some((b) => includesTerm(compact(line), b)) && (PRICE_VALUE.test(line) || FREE_VALUE.test(line)))) return 2;
+  if (word.price && (PRICE_VALUE.test(raw) || FREE_VALUE.test(raw))) return 1;
   if (word.time && TIME_VALUE.test(raw)) return 1;
   return 0;
 }
@@ -349,6 +364,22 @@ function scorePiece(p: Piece, words: Word[]): number {
   return core ? total : -1;
 }
 
+/**
+ * B25: 두 줄 묶음에서 값을 묻는 말(요금, 비용, 이용료, 주차비)은 **그 값이 적힌 줄**에 다른 핵심 낱말도 있어야 한다.
+ * 「수영장 이용료 있나요」가 「바비큐 이용료 2만 원」 줄과 「수영장은 여름에만」 줄을 이어 남의 값으로 답하던 것.
+ */
+function pairKeepsValue(p: Piece, words: Word[]): boolean {
+  const isValue = (w: Word) => w.price || !!w.feeBase || w.forms.some((f) => FEE_WORD.test(f));
+  const values = words.filter(isValue);
+  const others = words.filter((w) => !isValue(w) && !w.predicate && !w.optional);
+  if (!values.length || !others.length) return true;
+  const lines = p.body.split('\n');
+  return values.every((v) => lines.some((line) => {
+    const c = compact(line);
+    return hit(v, c, line) > 0 && others.some((o) => hit(o, c, line) > 0);
+  }));
+}
+
 function pick(list: Piece[], words: Word[]): Piece | null {
   let best: Piece | null = null;
   let top = 0;
@@ -366,7 +397,7 @@ export function tryAnswer(text: string, question: string): TryResult {
   const words = wordsOf(q);
   if (!words.length) return { found: false };
   const { singles, pairs } = piecesOf(doc);
-  let best = pick(singles, words) ?? pick(pairs, words);
+  let best = pick(singles, words) ?? pick(pairs.filter((p) => pairKeepsValue(p, words)), words);
   if (!best) return { found: false };
   // 질문이 제목(「[주차 안내]」)에만 맞고 줄 글에는 안 맞으면 그 제목 아래 글 전체로 답한다(B24).
   if (best.section && best.section !== best.body) {
