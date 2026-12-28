@@ -48,6 +48,8 @@ const TRY_SYNONYMS: string[][] = [
   ['체크아웃', '퇴실'],
   ['강아지', '반려견', '반려동물', '애견', '소형견'],
   ['휴무', '휴진', '휴일', '휴업', '쉬는날'],
+  // B24: 「전화: 02-…」 안내문에 「전화번호 알려주세요」가 못 찾음이었다
+  ['전화번호', '전화', '연락처'],
 ];
 
 /** 값을 묻는 말 — 대목에 금액이 적혀 있으면 그 말이 있는 것으로 본다(「커트 2만 원」에 「커트 가격」). */
@@ -171,22 +173,58 @@ interface Piece {
   answer: string;
   source: string;
   entry: KBEntry;
+  /** 괄호·기호 제목 아래 글 전체 — 질문이 제목에만 맞으면 이 글로 답한다(B24) */
+  section?: string;
 }
 
+/**
+ * B24(12-29): 「[주차 안내]」, 「■ 주차」, 「▶ 오시는 길」, 「【가격】」처럼 괄호나 기호로 단 제목 줄 — 그 줄이 낱말에 가장 잘
+ * 맞아 제목 줄만(「[주차 안내]」) 답으로 나갔다. 제목 줄은 답 줄로 두지 않고 아래 줄들의 제목으로 붙인다.
+ * 숫자가 든 줄(「● 커트 2만 원」)과, 다음 글 줄도 같은 꼴인 줄(「● 주차 가능 / ● 포장 가능」 목록)은 제목이 아니다.
+ */
+const LABEL_LINE = /^(?:\[([^\]\d]{1,30})\]|【([^】\d]{1,30})】|〔([^〕\d]{1,30})〕|<([^>\d]{1,30})>|〈([^〉\d]{1,30})〉|[■□▶▷►●○◆◇★☆▣◎◈]\s*([^\d]{1,30}))$/;
+function labelOf(t: string): string | null {
+  const m = LABEL_LINE.exec(t);
+  if (!m) return null;
+  const label = m.slice(1).find((x) => x !== undefined)?.trim() ?? '';
+  // 문장(「~합니다.」)은 제목이 아니다
+  return label && !/[.。!?？]$/.test(label) ? label : null;
+}
+
+interface Unit { text: string; head: string; section: string }
+
 /** 제목 없는 글을 줄과 문장으로 나눈다. 조건·예외 문장과 「:」 뒤 목록은 앞 덩이에 붙인다. */
-function unitsOf(block: string): string[] {
-  const units: string[] = [];
-  for (const line of block.split('\n')) {
+function unitsOf(block: string): Unit[] {
+  const units: Unit[] = [];
+  const lines = block.split('\n');
+  let head = '';
+  let sectionAt = 0;
+  const closeSection = () => {
+    const section = units.slice(sectionAt).map((u) => u.text).join('\n');
+    for (const u of units.slice(sectionAt)) u.section = section;
+    sectionAt = units.length;
+  };
+  lines.forEach((line, li) => {
     const t = line.trim();
-    if (!t) continue;
+    if (!t) return;
+    const label = labelOf(t);
+    if (label) {
+      const next = lines.slice(li + 1).find((l) => l.trim())?.trim();
+      if (next && !labelOf(next)) {
+        closeSection();
+        head = label;
+        return;
+      }
+    }
     const sentences = t.split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter(Boolean);
     sentences.forEach((s, i) => {
       const prev = units[units.length - 1];
-      const joinsPrev = prev !== undefined && (CONTINUES.test(s) || (i === 0 && /:$/.test(prev)));
-      if (joinsPrev) units[units.length - 1] = `${prev}${i === 0 ? '\n' : ' '}${s}`;
-      else units.push(s);
+      const joinsPrev = prev !== undefined && units.length > sectionAt && (CONTINUES.test(s) || (i === 0 && /:$/.test(prev.text)));
+      if (joinsPrev) prev.text = `${prev.text}${i === 0 ? '\n' : ' '}${s}`;
+      else units.push({ text: s, head, section: '' });
     });
-  }
+  });
+  closeSection();
   return units;
 }
 
@@ -277,11 +315,19 @@ function piecesOf(text: string): { singles: Piece[]; pairs: Piece[] } {
     }
   }
   const units = lead.trim() ? unitsOf(lead) : [];
-  units.forEach((u, i) => singles.push({ head: '', body: u, answer: u, source: SOURCE, entry: unitEntry(u, i) }));
-  // 묻는 말이 이웃한 두 줄에 나뉘어 있을 때(「진료 시간은…」 + 「일요일은 휴진」)만 두 줄을 함께 본다.
+  units.forEach((u, i) => singles.push({
+    head: u.head,
+    body: u.text,
+    answer: u.text,
+    source: u.head ? `${SOURCE} — ${u.head}` : SOURCE,
+    entry: unitEntry(u.text, i),
+    section: u.head ? u.section : undefined,
+  }));
+  // 묻는 말이 이웃한 두 줄에 나뉘어 있을 때(「진료 시간은…」 + 「일요일은 휴진」)만 두 줄을 함께 본다(같은 제목 아래에서만).
   for (let i = 0; i + 1 < units.length; i += 1) {
-    const both = `${units[i]}\n${units[i + 1]}`;
-    pairs.push({ head: '', body: both, answer: both, source: SOURCE, entry: unitEntry(both, 1000 + i) });
+    if (units[i].head !== units[i + 1].head) continue;
+    const both = `${units[i].text}\n${units[i + 1].text}`;
+    pairs.push({ head: units[i].head, body: both, answer: both, source: units[i].head ? `${SOURCE} — ${units[i].head}` : SOURCE, entry: unitEntry(both, 1000 + i) });
   }
   return { singles, pairs };
 }
@@ -322,8 +368,14 @@ export function tryAnswer(text: string, question: string): TryResult {
   const words = wordsOf(q);
   if (!words.length) return { found: false };
   const { singles, pairs } = piecesOf(doc);
-  const best = pick(singles, words) ?? pick(pairs, words);
+  let best = pick(singles, words) ?? pick(pairs, words);
   if (!best) return { found: false };
+  // 질문이 제목(「[주차 안내]」)에만 맞고 줄 글에는 안 맞으면 그 제목 아래 글 전체로 답한다(B24).
+  if (best.section && best.section !== best.body) {
+    const b = best;
+    const inBody = words.some((w) => !w.predicate && !w.optional && hit(w, compact(b.body), b.body) > 0);
+    if (!inBody) best = { ...b, body: b.section as string, answer: b.section as string, entry: unitEntry(b.section as string, 2000) };
+  }
   const c = buildCitation(best.entry, q);
   return {
     found: true,
