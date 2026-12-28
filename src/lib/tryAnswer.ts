@@ -10,7 +10,7 @@
  * **물은 줄만** 답한다. 「단,」「다만」처럼 앞 문장의 조건과 예외를 잇는 문장은 앞 문장과 함께 둔다.
  * 「Q. / A.」 꼴의 질문 답변 글은 질문과 답을 한 쌍으로 보고 답만 낸다(B21, `qaSplit`).
  */
-import { ingestDocument, QA_A, QA_A_INLINE, QA_Q } from '@/lib/ingest';
+import { ingestDocument, parseQa, QA_Q } from '@/lib/ingest';
 import { buildCitation, type KBEntry } from '@/lib/knowledge';
 import { compact, includesTerm, toNfc, variantsOf } from '@/lib/normalize';
 
@@ -222,40 +222,26 @@ function qaSplit(doc: string): { rest: string; qa: QaPair[] } {
   const qaHeads = new Set<number>();
   let heading = '';
   let headAt = -1;
-  let cur: { q: string; a: string[]; heading: string } | null = null;
-  const close = () => {
-    if (cur) {
-      const a = cur.a.join('\n').trim();
-      if (a && cur.q) qa.push({ q: cur.q, a, heading: cur.heading });
-    }
-    cur = null;
-  };
-  for (const line of lines) {
-    const t = line.trim();
-    if (HEADING.test(t)) {
-      close();
-      heading = t.replace(/^#+\s*/, '');
-      rest.push(line);
-      headAt = rest.length - 1;
+  // 읽기는 자료 가져오기와 한 벌(`parseQa`) — 엑셀 한 행 꼴, 꼬리 글, 질문 안의 「A.」(B22 다시 봄).
+  for (const s of parseQa(doc)) {
+    if (s.kind === 'line') {
+      const t = s.line.trim();
+      if (HEADING.test(t)) {
+        heading = t.replace(/^#+\s*/, '');
+        headAt = rest.length;
+      }
+      rest.push(s.line);
       continue;
     }
-    if (QA_Q.test(t)) {
-      close();
-      const body = t.replace(QA_Q, '');
-      const m = QA_A_INLINE.exec(body);
-      const q = (m ? body.slice(0, m.index) : body).trim();
-      cur = { q, a: m ? [body.slice(m.index + m[0].length).trim()] : [], heading };
-      if (headAt >= 0) qaHeads.add(headAt);
+    // 답 표시가 붙은 줄도, 표시 없이 질문 다음에 적은 줄도 답이다(다음 질문이나 제목 앞까지).
+    const a = (s.kind === 'pair' ? s.a.join('\n') : s.a).trim();
+    if (s.kind === 'record' && !(s.q && a)) {
+      rest.push('', ...s.lines, '');
       continue;
     }
-    if (cur) {
-      // 답 표시가 붙은 줄도, 표시 없이 질문 다음에 적은 줄도 답이다(다음 질문이나 제목 앞까지).
-      if (t) (cur as { a: string[] }).a.push(t.replace(QA_A, ''));
-      continue;
-    }
-    rest.push(line);
+    if (headAt >= 0) qaHeads.add(headAt);
+    if (a && s.q) qa.push({ q: s.q, a, heading });
   }
-  close();
   // 질문 답변만 담던 제목은 남은 글에서 뺀다 — 제목 글만으로 답하지 않게.
   const kept = rest.filter((l, i) => {
     if (!qaHeads.has(i)) return true;

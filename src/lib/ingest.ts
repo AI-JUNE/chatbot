@@ -83,38 +83,116 @@ export const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|�
  * 질문 표시가 두 줄 이상일 때만 바꾼다(한 쌍뿐이면 행으로 보지 않는 B16 과 같다).
  */
 export function qaToRows(text: string): string {
-  const lines = text.split('\n');
-  if (lines.filter((l) => QA_Q.test(l.trim())).length < 2) return text;
+  if (text.split('\n').filter((l) => QA_Q.test(l.trim())).length < 2) return text;
   const out: string[] = [];
-  let cur: { q: string; a: string[] } | null = null;
+  for (const s of parseQa(text)) {
+    if (s.kind === 'line') out.push(s.line);
+    else if (s.kind === 'record') out.push('', ...s.lines, '');
+    else {
+      const a = s.a.join(' ').replace(/\s+/g, ' ').trim();
+      if (s.q && a) out.push('', `질문: ${s.q}`, `답변: ${a}`, '');
+    }
+  }
+  return out.join('\n');
+}
+
+/**
+ * 질문 답변 글을 읽은 조각 — 그대로 둘 줄, 질문과 답 한 쌍, 엑셀 한 행(B22 다시 봄).
+ * `record` 는 「번호: 1 / 질문: … / 답변: …」처럼 머리글이 겹치지 않는 「머리글: 값」 줄만으로 된 문단이다.
+ */
+export type QaSeg =
+  | { kind: 'line'; line: string }
+  | { kind: 'pair'; q: string; a: string[] }
+  | { kind: 'record'; lines: string[]; q: string; a: string };
+
+/** 답 다음에 빈 줄을 두고 이어 적어도 답으로 보는 줄(목록) */
+const LIST_LINE = /^(?:[-•·*▪◦]\s|\d{1,2}[.)]\s)/;
+
+/**
+ * 체험(`tryAnswer.ts`, B21)과 자료 가져오기(`qaToRows`, B22)가 함께 쓰는 질문 답변 읽기.
+ *
+ * B22 다시 봄(12-29)에서 고친 것:
+ * - 엑셀·CSV 의 질문 답변 표에 「번호」, 「분류」, 「비고」 열이 있으면 「질문:」 줄만 질문 표시로 보고 다음 행의
+ *   「번호: 2」를 앞 행 답에 붙였고, 첫 행의 「번호: 1」은 그것만으로 자료 한 건이 됐다. 머리글이 겹치지 않는
+ *   「머리글: 값」 문단은 한 행으로 그대로 둔다(B16 행 처리가 답변 열만 답으로 쓴다).
+ * - 마지막 답 뒤에 빈 줄을 두고 적은 꼬리 글(「그 밖의 문의는 02-…」)이 마지막 답에 붙었다. 답이 있는 뒤의 빈 줄
+ *   다음에 질문·답 표시도 목록도 아닌 줄이 오면 쌍을 닫고 그 줄은 일반 글로 둔다.
+ * - 「Q. 비타민 A. 들어 있나요?」처럼 질문 안의 「A.」를 답 표시로 읽어 질문이 「비타민」이 됐다. 같은 줄에 이어 적은
+ *   답은 앞이 물음표로 끝나거나 다음 줄에 답 표시가 없을 때만 떼어 낸다.
+ */
+export function parseQa(text: string): QaSeg[] {
+  const lines = text.split('\n');
+  const segs: QaSeg[] = [];
+  // 엑셀 한 행처럼 보이는 문단(빈 줄로 나뉜 줄 묶음)의 첫 줄 자리 → 끝 자리
+  const records = new Map<number, number>();
+  for (let i = 0; i < lines.length; ) {
+    if (!lines[i].trim()) { i += 1; continue; }
+    let j = i;
+    while (j < lines.length && lines[j].trim()) j += 1;
+    const fields = j - i >= 2 ? recordFields(lines.slice(i, j)) : null;
+    if (fields) {
+      const keys = fields.map(([k]) => k.toLowerCase());
+      if (new Set(keys).size === keys.length && fields.some(([k]) => QUESTION_KEY.test(k))) records.set(i, j);
+    }
+    i = j;
+  }
+  let cur: { q: string; a: string[]; gap: boolean } | null = null;
   const close = () => {
-    const c = cur as { q: string; a: string[] } | null;
-    const a = c ? c.a.join(' ').replace(/\s+/g, ' ').trim() : '';
-    if (c && c.q && a) out.push('', `질문: ${c.q}`, `답변: ${a}`, '');
+    if (cur) segs.push({ kind: 'pair', q: cur.q, a: cur.a });
     cur = null;
   };
-  for (const line of lines) {
+  const nextLine = (from: number) => {
+    for (let k = from; k < lines.length; k += 1) if (lines[k].trim()) return lines[k].trim();
+    return '';
+  };
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
     const t = line.trim();
-    if (HEADING_RE.test(line)) {
+    const end = records.get(i);
+    if (end !== undefined) {
       close();
-      out.push(line);
+      const block = lines.slice(i, end);
+      const fields = recordFields(block) ?? [];
+      const a = fields.find(([k]) => ANSWER_KEY.test(k))?.[1] ?? '';
+      const q = fields.find(([k, v]) => QUESTION_KEY.test(k) && /[가-힣a-z]/i.test(v) && (a || !/^문의$/.test(k)))?.[1] ?? '';
+      segs.push({ kind: 'record', lines: block, q, a });
+      i = end - 1;
+      continue;
+    }
+    if (HEADING_RE.test(t)) {
+      close();
+      segs.push({ kind: 'line', line });
       continue;
     }
     if (QA_Q.test(t)) {
       close();
       const body = t.replace(QA_Q, '');
       const m = QA_A_INLINE.exec(body);
-      cur = { q: (m ? body.slice(0, m.index) : body).trim(), a: m ? [body.slice(m.index + m[0].length)] : [] };
+      if (m && (/[?？]$/.test(body.slice(0, m.index).trim()) || !QA_A.test(nextLine(i + 1)))) {
+        const rest = body.slice(m.index + m[0].length).trim();
+        cur = { q: body.slice(0, m.index).trim(), a: rest ? [rest] : [], gap: false };
+      } else {
+        cur = { q: body.trim(), a: [], gap: false };
+      }
       continue;
     }
     if (cur) {
-      if (t) (cur as { a: string[] }).a.push(t.replace(QA_A, ''));
-      continue;
+      const c = cur as { q: string; a: string[]; gap: boolean };
+      if (!t) {
+        if (c.a.length) c.gap = true;
+        continue;
+      }
+      if (!(c.gap && !QA_A.test(t) && !LIST_LINE.test(t))) {
+        c.a.push(t.replace(QA_A, ''));
+        continue;
+      }
+      close();
+      segs.push({ kind: 'line', line: '' });
     }
-    out.push(line);
+    segs.push({ kind: 'line', line });
   }
   close();
-  return out.join('\n');
+  return segs;
 }
 
 export interface ChunkOptions {
