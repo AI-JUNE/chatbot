@@ -56,6 +56,16 @@ const PRICE_VALUE = /\d[\d,]*\s*(만|천)?\s*원|(?:^|[^가-힣])[일이삼사�
 /** 시각을 묻는 말 — 대목에 「오후 3시」처럼 시각이 있으면 있는 것으로 본다. */
 const TIME_WORDS = new Set(['시간', '몇시', '시각'].map(compact));
 const TIME_VALUE = /\d+\s*시/;
+/**
+ * B13: 「몇 시에」·「몇 시까지」는 시각을 묻는 말이다 — 「시에」가 핵심 낱말로 남아 어느 대목에도 없어 「못 찾음」이던 것을
+ * 「시간」으로 바꿔 시각이 적힌 대목을 찾게 한다. 「몇 시간」(걸리는 시간)은 그대로 둔다.
+ */
+const ASK_CLOCK = /몇\s*시(?!간)(?:에는|에|부터|까지|쯤)?/g;
+/** 「몇 시간」은 걸리는 시간을 묻는 말 — 「2시간」, 「30분」처럼 길이가 적힌 대목만 맞다(「오전 10시」는 아님). */
+const ASK_HOURS = /몇\s*시간/g;
+const HOURS_VALUE = /\d+\s*(시간|분)/;
+/** 「언제 (문) 열어요·닫아요」도 시각을 묻는 말이다(「택배 언제 와요」는 아님). 시각이 있으면 더 맞는 대목으로 본다. */
+const ASK_OPEN = /언제\s*(?:문\s*)?(?:열|닫|오픈|마감|영업)/;
 
 /** 앞 문장에 이어지는 조건·예외 문장의 첫머리. */
 const CONTINUES = /^(단[,\s]|단$|다만|하지만|그러나|그 외|그외|이 경우|이때|이 때|※|\*|\(|제외|또는|및)/;
@@ -66,6 +76,10 @@ interface Word {
   /** 같은 뜻 말까지 넓힌 꼴들 */
   variants: string[];
   predicate: boolean;
+  /** 대목에 있으면 맞는 낱말로 치고, 없어도 「못 찾음」으로 만들지 않는다(「언제 열어요」의 시각) */
+  optional?: boolean;
+  /** 「몇 시간」 — 길이가 적힌 대목에만 맞는다 */
+  hours?: boolean;
   price: boolean;
   time: boolean;
 }
@@ -83,7 +97,8 @@ function formsOf(w: string): string[] {
 }
 
 function wordsOf(q: string): Word[] {
-  const raw = q.toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
+  const asksHours = /몇\s*시간/.test(q);
+  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' 시간 ').toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
   const words: Word[] = [];
   for (const w of raw) {
     const forms = formsOf(compact(w));
@@ -101,11 +116,16 @@ function wordsOf(q: string): Word[] {
       time: forms.some((f) => TIME_WORDS.has(f)),
     });
   }
+  if (asksHours) words.push({ forms: [], variants: [], predicate: false, hours: true, price: false, time: false });
+  if (ASK_OPEN.test(q) && !words.some((w) => w.time)) {
+    words.push({ forms: ['시간'], variants: ['시간'], predicate: false, optional: true, price: false, time: true });
+  }
   return words;
 }
 
 /** 낱말이 글에 있으면 점수(원래 꼴 2, 같은 뜻 말이나 값 1), 없으면 0. 숫자는 더 큰 수 안에서 걸리지 않는다. */
 function hit(word: Word, textCompact: string, raw: string): number {
+  if (word.hours) return HOURS_VALUE.test(raw) ? 2 : 0;
   if (word.forms.some((f) => includesTerm(textCompact, f))) return 2;
   if (word.variants.some((v) => includesTerm(textCompact, v))) return 1;
   if (word.price && PRICE_VALUE.test(raw)) return 1;
@@ -184,7 +204,7 @@ function scorePiece(p: Piece, words: Word[]): number {
     const h = hit(w, head, p.head);
     const b = hit(w, body, p.body);
     if (!h && !b) {
-      if (w.predicate) continue;
+      if (w.predicate || w.optional) continue;
       return -1;
     }
     core += 1;
