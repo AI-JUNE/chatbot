@@ -166,10 +166,101 @@ function unzip(buf: Buffer, want: (name: string) => boolean): Map<string, string
 
 const xmlText = (xml: string) => decodeEntities((xml.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').match(/<t(?:\s[^>]*)?>[\s\S]*?<\/t>/g) || []).map((t) => t.replace(/<[^>]*>/g, '')).join(''));
 
+/**
+ * 칸 서식 하나가 무엇을 보이는가 (B18). 엑셀은 날짜·시각·퍼센트를 수로 적고 서식으로만 보이므로, 서식을 읽지 않으면
+ * 날짜는 46023, 여는 시각은 0.375, 할인 10%는 0.1 로 등록되어 손님에게 그대로 나갔다.
+ */
+type CellKind = { kind: 'date' | 'time' | 'datetime'; seconds: boolean; elapsed: boolean } | { kind: 'percent'; decimals: number } | null;
+
+/** 기본 서식 번호(엑셀 규격 18.8.30, 한국어판의 27~36·50~58 날짜 포함). */
+function builtinKind(id: number): CellKind {
+  if (id === 9) return { kind: 'percent', decimals: 0 };
+  if (id === 10) return { kind: 'percent', decimals: 2 };
+  if ((id >= 14 && id <= 17) || (id >= 27 && id <= 31) || (id >= 34 && id <= 36) || (id >= 50 && id <= 58)) return { kind: 'date', seconds: false, elapsed: false };
+  if (id === 18 || id === 20 || id === 32) return { kind: 'time', seconds: false, elapsed: false };
+  if (id === 19 || id === 21 || id === 33 || id === 45 || id === 47) return { kind: 'time', seconds: true, elapsed: false };
+  if (id === 46) return { kind: 'time', seconds: true, elapsed: true };
+  if (id === 22) return { kind: 'datetime', seconds: false, elapsed: false };
+  return null;
+}
+
+/** 사용자 서식 글(`yyyy-mm-dd`, `h:mm`, `0.0%`)을 읽는다. 따옴표 글자·역슬래시 글자·[색]·[$-412] 는 서식 글자가 아니다. */
+function customKind(code: string): CellKind {
+  const section = code.split(';')[0];
+  const bare = section.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(/\[(?![hms]+\])[^\]]*\]/gi, '');
+  if (bare.includes('%')) return { kind: 'percent', decimals: (/\.(0+)/.exec(bare)?.[1].length) ?? 0 };
+  const hasTime = /[hs]/i.test(bare);
+  // 「m」은 달도 되고 분도 된다 — 시·초가 함께 있으면 분, 수 자리(#, 0)가 없고 혼자면 달(`mmm`).
+  const hasDate = /[yd]/i.test(bare) || (/m/i.test(bare) && !hasTime && !/[#0?]/.test(bare));
+  const seconds = /s/i.test(bare);
+  const elapsed = /\[h+\]|\[m+\]/i.test(bare);
+  if (hasDate && hasTime) return { kind: 'datetime', seconds, elapsed: false };
+  if (hasDate) return { kind: 'date', seconds: false, elapsed: false };
+  if (hasTime) return { kind: 'time', seconds, elapsed };
+  return null;
+}
+
+const attr = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
+
+/** `xl/styles.xml` 의 칸 서식 목록 → 서식 번호(`s="n"`)마다 무엇을 보이는가. 서식 파일이 없으면 빈 목록(모두 수 그대로). */
+function cellKinds(styles: string | undefined): CellKind[] {
+  if (!styles) return [];
+  const custom = new Map<number, string>();
+  for (const f of styles.match(/<numFmt\b[^>]*>/g) || []) {
+    const id = Number(attr(f, 'numFmtId'));
+    const code = attr(f, 'formatCode');
+    if (Number.isFinite(id) && code !== undefined) custom.set(id, decodeEntities(code));
+  }
+  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(styles)?.[1] ?? '';
+  return (xfs.match(/<xf\b[^>]*>/g) || []).map((xf) => {
+    const id = Number(attr(xf, 'numFmtId') ?? 0);
+    const code = custom.get(id);
+    return code !== undefined ? customKind(code) : builtinKind(id);
+  });
+}
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * 엑셀의 날짜 수(일 단위, 소수는 하루 안의 시각)를 글로 (B18).
+ * 1900 체계는 엑셀이 1900-02-29 를 있는 날로 세므로 60 앞뒤로 기준일이 하루 다르다. 1904 체계는 1904-01-01 이 0 이다.
+ * 시각은 초 단위로 반올림한다(0.375 가 0.37499999… 로 적혀도 09:00).
+ */
+function serialToText(serial: number, kind: Exclude<CellKind, null | { kind: 'percent' }>, date1904: boolean): string {
+  let days = Math.floor(serial);
+  let secs = Math.round((serial - days) * 86400);
+  if (secs >= 86400) { days += 1; secs -= 86400; }
+  const time = () => {
+    const h = kind.elapsed ? Math.floor((Math.round(serial * 86400)) / 3600) : Math.floor(secs / 3600);
+    const t = `${pad(h)}:${pad(Math.floor((secs % 3600) / 60))}`;
+    return kind.seconds ? `${t}:${pad(secs % 60)}` : t;
+  };
+  if (kind.kind === 'time') return time();
+  const base = date1904 ? Date.UTC(1904, 0, 1) : days < 60 ? Date.UTC(1899, 11, 31) : Date.UTC(1899, 11, 30);
+  const d = new Date(base + days * 86400000);
+  const date = date1904 || days !== 60 ? `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` : '1900-02-29';
+  return kind.kind === 'date' ? date : `${date} ${time()}`;
+}
+
+/** 서식이 있으면 사람이 읽는 글로, 없으면 수 그대로(끝자리 오차 `0.30000000000000004` 만 15자리로 다듬는다). */
+function numberText(v: string, kind: CellKind, date1904: boolean): string {
+  const n = Number(v);
+  if (!v.trim() || !Number.isFinite(n)) return v;
+  if (kind?.kind === 'percent') {
+    const p = Number((n * 100).toFixed(Math.min(kind.decimals, 10)));
+    return `${kind.decimals ? p.toFixed(kind.decimals) : String(p)}%`;
+  }
+  if (kind && n >= 0 && n < 2958466) return serialToText(n, kind, date1904);
+  return /[.eE]/.test(v) ? String(Number(n.toPrecision(15))) : v;
+}
+
 /** XLSX → 시트 순서대로, 한 행이 한 줄. 첫 행을 머리글로 보고 「머리글: 값」으로 적는다. */
 export function xlsxToText(buf: Buffer): string {
-  const files = unzip(buf, (n) => n === 'xl/sharedStrings.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
-  const shared = (files.get('xl/sharedStrings.xml')?.match(/<si>[\s\S]*?<\/si>/g) || []).map(xmlText);
+  const files = unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/styles.xml' || n === 'xl/workbook.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  // 빈 글자 항목(`<si/>`)도 한 칸이다 — 세지 않으면 뒤 값이 한 칸씩 밀린다(B18).
+  const shared = (files.get('xl/sharedStrings.xml')?.match(/<si\b[^>]*?(?:\/>|>[\s\S]*?<\/si>)/g) || []).map(xmlText);
+  const kinds = cellKinds(files.get('xl/styles.xml'));
+  const date1904 = /<workbookPr\b[^>]*\bdate1904="(?:1|true)"/.test(files.get('xl/workbook.xml') ?? '');
   const names = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
   const blocks: string[] = [];
   for (const name of names) {
@@ -182,7 +273,11 @@ export function xlsxToText(buf: Buffer): string {
         if (ref) col = [...ref].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
         const type = /\bt="(\w+)"/.exec(c)?.[1];
         const v = /<v>([\s\S]*?)<\/v>/.exec(c)?.[1];
-        let val = type === 'inlineStr' ? xmlText(c) : v === undefined ? '' : type === 's' ? shared[Number(v)] ?? '' : decodeEntities(v);
+        const ctag = /^<c\b[^>]*>/.exec(c)?.[0] ?? c;
+        const style = attr(ctag, 's');
+        let val = type === 'inlineStr' ? xmlText(c) : v === undefined ? '' : type === 's' ? shared[Number(v)] ?? ''
+          : !type || type === 'n' ? numberText(decodeEntities(v), style === undefined ? null : kinds[Number(style)] ?? null, date1904)
+          : decodeEntities(v);
         val = val.replace(/\s+/g, ' ').trim();
         if (col < 200) cells[col] = val;
       }
