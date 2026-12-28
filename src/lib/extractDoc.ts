@@ -1,5 +1,5 @@
 /**
- * 답변 지식 가져오기 (채널톡 벤치마킹 7순위) — 웹페이지 1장, PDF, XLSX 에서 본문 글자만 뽑는다.
+ * 답변 지식 가져오기 (채널톡 벤치마킹 7순위) — 웹페이지 1장, PDF, XLSX, CSV, 글 파일(txt)에서 본문 글자만 뽑는다.
  * 뽑은 글은 기존 문서 등록 폼에 채워질 뿐이다. 나누기, 미리보기, 등록은 종전 경로가 한다.
  */
 import { lookup as dnsLookup } from 'node:dns';
@@ -283,16 +283,66 @@ export function xlsxToText(buf: Buffer): string {
       }
       if (cells.some(Boolean)) rows.push(cells);
     }
-    if (!rows.length) continue;
-    const [head, ...body] = rows;
-    if (!body.length) { blocks.push(head.filter(Boolean).join(' ')); continue; }
-    for (const r of body) {
-      const lines: string[] = [];
-      r.forEach((val, i) => { if (val) lines.push(head[i] ? `${head[i]}: ${val}` : val); });
-      blocks.push(lines.join('\n'));
-    }
+    blocks.push(...rowBlocks(rows));
   }
   return tidy(blocks.join('\n\n'));
+}
+
+/** 표의 행들 → 첫 행을 머리글로 보고 행마다 「머리글: 값」 덩이(엑셀과 CSV 가 같은 모양이다). */
+function rowBlocks(rows: string[][]): string[] {
+  if (!rows.length) return [];
+  const [head, ...body] = rows;
+  if (!body.length) return [head.filter(Boolean).join(' ')];
+  return body.map((r) => {
+    const lines: string[] = [];
+    r.forEach((val, i) => { if (val) lines.push(head[i] ? `${head[i]}: ${val}` : val); });
+    return lines.join('\n');
+  }).filter(Boolean);
+}
+
+/**
+ * 글 파일의 글자 체계를 가린다. 한국어판 엑셀과 메모장은 CSV·txt 를 흔히 CP949(EUC-KR)로 저장하므로,
+ * UTF-8 로 읽어 깨지면 EUC-KR 로 다시 읽는다. 맨 앞의 BOM 은 뗀다.
+ */
+export function decodeTextFile(buf: Buffer): string {
+  const bytes = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf ? buf.subarray(3) : buf;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    try { return new TextDecoder('euc-kr').decode(bytes); } catch { return new TextDecoder('utf-8').decode(bytes); }
+  }
+}
+
+/** CSV(쉼표, 탭이면 탭) → 행 배열. 따옴표 안의 쉼표·줄바꿈과 `""` 를 읽는다. */
+export function parseCsv(text: string): string[][] {
+  const first = text.split(/\r?\n/, 1)[0] ?? '';
+  const sep = !first.includes(',') && first.includes('\t') ? '\t' : ',';
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (ch === sep) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i += 1;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows
+    .map((r) => r.slice(0, 200).map((v) => v.replace(/\s+/g, ' ').trim()))
+    .filter((r) => r.some(Boolean));
+}
+
+/** CSV → 엑셀과 같은 「머리글: 값」 글. */
+export function csvToText(buf: Buffer): string {
+  return tidy(rowBlocks(parseCsv(decodeTextFile(buf))).join('\n\n'));
 }
 
 export async function pdfToText(buf: Buffer): Promise<string> {
@@ -318,5 +368,19 @@ export async function fileToText(name: string, buf: Buffer): Promise<{ title: st
     if (!text) throw new ExtractError('엑셀에서 내용을 찾지 못했습니다.');
     return { title, text };
   }
-  throw new ExtractError('PDF 또는 XLSX 파일만 가져올 수 있습니다.');
+  // 한국어판 엑셀의 「CSV 로 저장」과 메모장 글도 받는다 — 처음 온 고객이 가진 자료가 흔히 이 꼴이다.
+  if (/\.(csv|tsv)$/i.test(name)) {
+    const text = csvToText(buf);
+    if (!text) throw new ExtractError('CSV 에서 내용을 찾지 못했습니다.');
+    return { title, text };
+  }
+  if (/\.(txt|md)$/i.test(name)) {
+    const text = tidy(decodeTextFile(buf).replace(/\r\n?/g, '\n'));
+    if (!text) throw new ExtractError('글 파일에 내용이 없습니다.');
+    return { title, text };
+  }
+  if (/\.(xls|hwp|hwpx|docx?|pptx?)$/i.test(name)) {
+    throw new ExtractError('이 파일 형식은 바로 읽지 못합니다. 엑셀은 xlsx 나 CSV 로, 문서는 PDF 로 저장해 올리거나 내용을 본문 칸에 붙여 주세요.');
+  }
+  throw new ExtractError('PDF, 엑셀(xlsx), CSV, 글 파일(txt)만 가져올 수 있습니다.');
 }
