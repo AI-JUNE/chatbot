@@ -947,7 +947,13 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
 
   // 2) 지식베이스(FAQ) 매칭 — 관리 콘솔 편집분(런타임 스토어) 사용
   const entries = entriesFor(tenant);
-  const kb = matchKnowledge(text, 2, entries);
+  /**
+   * 올린 문서(`doc_`)가 있으면 **문서만으로 먼저** 찾는다 (B19). 섞어 찾으면 문서에 결제 대목이 있어도 「카드 되나요」가
+   * 고원 기본 자료와 동점이라 후보 목록으로 가고, 「결제 청구 카드」는 기본 자료가 이겼다. 문서가 못 맞히면 종전과 같다.
+   * 고객사 대화는 고객사 자료만 보므로 그대로다.
+   */
+  const docEntries = tenant ? [] : entries.filter((e) => e.id.startsWith('doc_'));
+  const kb = (docEntries.length ? matchKnowledge(text, 2, docEntries) : null) ?? matchKnowledge(text, 2, entries);
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
