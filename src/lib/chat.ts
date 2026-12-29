@@ -6,7 +6,7 @@
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
 import { applyAnswerStyle } from '@/lib/botSettings';
-import { isSoleKeywordTie, matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
+import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
@@ -1172,6 +1172,14 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       updateSession(sessionId, { pendingSuggestions: undefined });
       return kbReply(entry, text, [{ keyword: '인원', kind: 'keyword' }], 2);
     }
+  }
+
+  // B37: 「테라스 있어요?」(검색어 「테라스석」), 「룸 있어요?」(한 글자라 검색어에 없음)처럼 손님 말이 검색어보다 짧으면
+  // 못 찾았다. 핵심 낱말이 모두 한 올린 대목의 낱말과 맞을 때만 그 대목으로 답한다(맞는 대목이 여럿이거나 없으면 그대로).
+  const short = docEntries.length ? matchDocShortWord(text, docEntries) : null;
+  if (short) {
+    updateSession(sessionId, { pendingSuggestions: undefined });
+    return kbReply(short.entry, text, [{ keyword: short.word, kind: 'keyword' }], 2);
   }
 
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
