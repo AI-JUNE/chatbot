@@ -135,6 +135,8 @@ export interface KBMatch {
    * 겹치는 키워드를 거른 뒤의 값이라 「같은 글자를 여러 번 센 수」가 아니다(DS 77-3).
    */
   coverage: number;
+  /** B58: 걸린 표기가 질의에서 가장 뒤에 놓인 자리(없으면 -1) — 올린 대목끼리 동점일 때 「안경 수리」의 중심말 「수리」를 가리는 데만 쓴다. */
+  lastPos?: number;
 }
 
 /**
@@ -223,6 +225,8 @@ function questionHit(questionCompact: string, queryCompact: string, order: numbe
  * 항목 1건을 준비된 질의에 대해 채점한다.
  * @param withQuestion 대표 질문의 겹침까지 표현으로 볼 것인가(연관 질문 목록 쪽 · DS 77-2)
  */
+/** B58: 무엇이든 묻는 말(값, 무료 여부, 가능 여부)은 중심말 자리를 가리는 데 쓰지 않는다. */
+const GENERIC_LAST = /^(물건|상품|제품|비용|가격|요금|금액|값|돈|무료|유료|가능|불가|시간|여부|안내|문의|정보)$/;
 function scoreEntry(pre: PreparedText, entry: KBEntry, allowFuzzy: boolean, withQuestion = false): KBMatch {
   const hits: Hit[] = [];
   entry.keywords.forEach((kw, order) => {
@@ -241,6 +245,7 @@ function scoreEntry(pre: PreparedText, entry: KBEntry, allowFuzzy: boolean, with
     score: kept.reduce((acc, h) => acc + h.points, 0),
     matched: kept.filter((h) => !h.fromQuestion).map((h) => ({ keyword: h.keyword, kind: h.kind })),
     coverage: kept.reduce((acc, h) => acc + h.term.length, 0),
+    lastPos: kept.reduce((acc, h) => (h.fromQuestion || GENERIC_LAST.test(h.term) ? acc : Math.max(acc, pre.compact.lastIndexOf(h.term))), -1),
   };
 }
 
@@ -266,6 +271,9 @@ function better(a: KBMatch & { index: number }, b: KBMatch & { index: number }):
   if (a.score !== b.score) return a.score > b.score;
   if (a.coverage !== b.coverage) return a.coverage > b.coverage;
   if (a.matched.length !== b.matched.length) return a.matched.length > b.matched.length;
+  // B58: 올린 대목끼리 여기까지 같으면 말의 중심말(한국어는 뒤쪽)에 걸린 대목이 답한다. 「안경 수리 무료예요?」는
+  // 「안경」(가게 이름 같은 말)으로 걸린 「안경 맞춤」보다 「수리」로 걸린 AS 대목이다. 내장 자료는 종전 차례 그대로.
+  if (a.entry.id.startsWith('doc_') && b.entry.id.startsWith('doc_') && (a.lastPos ?? -1) !== (b.lastPos ?? -1)) return (a.lastPos ?? -1) > (b.lastPos ?? -1);
   return a.index > b.index;
 }
 
@@ -349,7 +357,11 @@ const SHORT_COUNT = /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|
 /** B55(12-30): 무엇이든 가리키는 말(「오늘 받은 물건 반품돼요?」의 「물건」) — 문서에 없어도 다른 것을 묻는 말로 치지 않는다. */
 // B56(12-30): 값을 묻는 말(「수리 비용 있어요?」의 「비용」)도 같다 — AS 대목(「무상 수리」)을 버리고 렌즈 가격으로 답했다.
 const SHORT_GENERIC = /^(물건|상품|제품|주문품|구매품|산거|시킨거|비용|가격|요금|금액|값|돈)$/;
-const SHORT_ADVERB = /^(따로|미리|같이|함께|그냥|꼭|많이|보통|주로|직접|바로|먼저|다시|계속|아직|이미|정말|너무|진짜|제일|가장|항상|자주|매번|혼자|처음|원래|요즘|보통|대충|최대|최소|전부|모두|다)$/;
+/** B58: 앞에서 꾸미는 미래 꼴 풀이말(「보낼」, 「받을」, 「가져올」) — 값이나 이름이 아니라 하려는 일이다. */
+const SHORT_ADNOMINAL = /(낼|갈|올|볼|쓸|할|될|받을|먹을|입을|사용할|이용할)$/;
+/** B58: 「○는」 꼴에서 문서에 안 적혀도 흔히 쓰는 한 글자 풀이말(있는, 하는, 되는, 가는, 오는, 보는, 주는, 받는, 쓰는, 걸리는, 사는). */
+const SHORT_COMMON_STEM = /^[있없하되가오보주받쓰걸사나]$/;
+const SHORT_ADVERB =/^(따로|미리|같이|함께|그냥|꼭|많이|보통|주로|직접|바로|먼저|다시|계속|아직|이미|정말|너무|진짜|제일|가장|항상|자주|매번|혼자|처음|원래|요즘|보통|대충|최대|최소|전부|모두|다)$/;
 
 /**
  * **낱말 하나로만 맞은 올린 대목이 손님이 물은 것과 다른가** (B44).
@@ -383,9 +395,17 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
     // 앞말이 문서에 있으면(「대표 메뉴」) 그대로 답한다.
     const toks = shortTokens(message);
     const at = toks.findIndex((t) => compact(stripParticle(t)).startsWith(key) || compact(t).startsWith(key));
+    // B58: 제목 낱말 바로 뒤에 한 글자 풀이말이 붙은 「안경 닦는 거 무료예요?」의 「닦는」 — 하려는 일이 문서 어디에도 없으면
+    // 제목 낱말(「안경」) 하나로 맞은 대목(안경 맞춤)이 다른 일을 답하는 것이다. 흔한 풀이말(있는, 하는, 걸리는 ...)은 제외.
+    if (at >= 0 && at + 1 < toks.length) {
+      const nm = /^([가-힣])는$/.exec(toks[at + 1]);
+      if (nm && !SHORT_COMMON_STEM.test(nm[1]) && !body.includes(nm[1])) return true;
+    }
     if (at <= 0) return false;
     const prevRaw = toks[at - 1];
     if (SHORT_PREDICATE.test(prevRaw)) return false;
+    // B58: 「장례식장에 보낼 화환 가격」의 「보낼」처럼 앞에서 꾸미는 풀이말(미래 꼴)은 핵심 낱말이 아니다.
+    if (SHORT_ADNOMINAL.test(prevRaw)) return false;
     // 「어린이」의 「이」처럼 조사로 보이는 끝 글자가 낱말의 일부일 수 있어 원래 꼴과 뗀 꼴을 둘 다 본다(어느 쪽이든 문서에 있으면 그대로).
     const forms = [...new Set([compact(prevRaw), compact(stripParticle(prevRaw))])].filter(Boolean);
     const core = forms.filter((p) => /^[a-z]{3,}$/.test(p) || (p.length >= 2 && /^[가-힣]+$/.test(p)));
