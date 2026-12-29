@@ -35,6 +35,16 @@ test('B49: 요일(일요일, 토요일, 월요일, 일욜)로 여는지 물으�
   }
 });
 
+test('B49 다시 봄(12-29 밤): 「엔」, 「에는」, 「날도」를 붙여 물어도 영업시간 대목으로 답한다', async () => {
+  const chat = await fresh(GYM);
+  for (const q of ['일요일엔 해요?', '일요일에는 해요?', '토요일날도 해요?', '일요일날 하나요?']) {
+    assert.match(chat.replyTo(q, sid()).reply, /08시~20시/, q);
+  }
+  // 대목이 없으면 그대로 지어내지 않는다
+  const noHours = await fresh('PT: 10회 550,000원\n주차: 건물 지하 2시간 무료');
+  assert.doesNotMatch(noHours.replyTo('일요일엔 해요?', sid()).reply, /09:00|18:00|\d+시/);
+});
+
 test('B49 남은 것(12-29 20시 50분): 「문 닫는 시간이 언제예요?」는 운영시간 대목을 답하거나 후보로 묻는다', async () => {
   const chat = await fresh(GYM);
   const r = chat.replyTo('일요일 문 닫는 시간이 언제예요?', sid());
