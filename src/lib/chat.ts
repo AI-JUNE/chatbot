@@ -238,7 +238,8 @@ function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
       // 다시 봄(12-29 네일숍): 「발 네일 얼마예요?」가 「젤네일」의 「네일」로 젤네일 값을 답했다. 뒷부분 바로 앞에 손님이 다른 말을
       // 붙였고(「발」, 「수입」) 그 말이 이 대목에 없으면 다른 것을 묻는 말이라 치지 않는다(지어내지 않고 넘긴다).
       const lead = /([가-힣]+)\s*$/.exec(low.slice(0, at.index));
-      if (lead && !TAIL_LEAD_OK_RE.test(lead[1]) && !compact(`${head} ${e.answer}`).includes(lead[1])) continue;
+      // B52(12-29 밤): 「한 명 추가하면 얼마예요?」의 「명」처럼 수를 세는 말은 다른 것을 가리키지 않는다(「인원 추가」 대목).
+      if (lead && !TAIL_LEAD_OK_RE.test(lead[1]) && !COUNT_LEAD_RE.test(lead[1]) && !compact(`${head} ${e.answer}`).includes(lead[1])) continue;
       return true;
     }
     return false;
@@ -257,6 +258,8 @@ const PAY_ASK_RE = /카드|현금|계좌\s*이체|할부|페이(?!지)|지역\s*
  * 다시 봄(12-29 20시 반): 「그럼 미백 비용이 얼마인가요?」, 「저기요 미백 가격」처럼 말머리가 붙으면 못 찾았다.
  */
 const TAIL_LEAD_OK_RE = /^(?:그|이|저|혹시|좀|지금|오늘|보통|기본|일반|제일|가장|그냥|요즘|혹은|또|그리고|근데|저기|여기|그럼|그러면|그런데|그럼요|저기요|혹시요|아|어|네|음|여기서|거기|거기서|여기는|거기는|그거|이거|저거|제가|저는|저도|저희|우리|아까|다시|대략|대충)$/;
+/** B52: 제목 뒷부분 앞의 수 세는 말 — 「명」, 「한 명」의 「명」, 「두명」, 「1인」의 「인」, 「한 사람」. */
+const COUNT_LEAD_RE = /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)?(?:명|인|분|사람)$/;
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
 const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
@@ -1152,12 +1155,13 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
          */
         const foundRaw = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
         // B45: 규칙이 잡은 말도 B44 와 같다 — 「초등학생 수강료 얼마예요?」가 「수강」 하나로 환불 대목(「수강 시작 전 전액」)에 답했다.
-        const found = foundRaw && soleWordMissesCore(text, foundRaw, docs) ? null : foundRaw;
-        // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
+        const found = foundRaw && soleWordMissesCore(text, foundRaw, docs) ? null : foundRaw;        // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
         const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
-          const better = topicOverride(r.intent, text, docHit, docs);
+          // B52: 손님이 부른 제목(「한 명 추가」 → 「인원 추가」)이 고른 대목이면, 주제 낱말(「요금」)이 제목에 든 다른 대목(「객실 요금」)으로 바꾸지 않는다.
+          const calledByTitle = r.intent === 'pricing' && priceByTitle(text, docs)?.id === docHit.entry.id;
+          const better = calledByTitle ? null : topicOverride(r.intent, text, docHit, docs);
           if (better) return kbReply(better.entry, text, [{ keyword: better.term, kind: 'keyword' }], 2);
           return kbReply(docHit.entry, text, docHit.matched, docHit.score);
         }
@@ -1180,6 +1184,13 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
             updateSession(sessionId, { pendingSuggestions: undefined });
             return kbReply(priced, text, [{ keyword: priced.question.replace(/에 대해 알려주세요$/, ''), kind: 'keyword' }], 2);
           }
+          docOnly = true;
+          break;
+        }
+        // B52(12-29 밤): 펜션 안내(「입실 15시, 퇴실 11시」)를 올려도 「체크인 몇 시예요?」에 고원 상담 운영시간(평일 09:00~18:00)이
+        // 나갔다 — 손님 가게의 시각처럼 읽히는 틀린 값이다. 올린 문서가 있으면 시각 물음을 고원 상담시간으로 답하지 않고
+        // 문서 후보나 「못 찾음」으로 간다(지어내지 않음). 문서가 없으면 종전대로 고원 상담시간이다.
+        if (r.intent === 'hours' && docs.length) {
           docOnly = true;
           break;
         }

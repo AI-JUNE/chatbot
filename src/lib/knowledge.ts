@@ -344,6 +344,8 @@ function stripParticle(t: string): string {
 /** B44: 동사 꼴로 끝나는 말(「예약하고」, 「받으면」, 「가려는데」) — 대목에 없어도 빠진 핵심 낱말로 치지 않는다. */
 const SHORT_VERBISH = /(하고|하면|해서|하는|하려|하러|한데|는데|려고|으면|면|고|서|며|게|지|야|러|려)$/;
 /** B44: 뜻을 더하지만 대목에 적히지 않는 어찌씨(「수건 따로 가져가야 해요?」의 「따로」). */
+/** B52(12-29 밤): 수를 세는 말(「두명 추가 얼마예요?」의 「두명」, 「세분」, 「한사람」) — 문서에 없어도 빠진 핵심 낱말로 치지 않는다. */
+const SHORT_COUNT = /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|\d+)(?:명|분|사람|마리|개)$/;
 const SHORT_ADVERB = /^(따로|미리|같이|함께|그냥|꼭|많이|보통|주로|직접|바로|먼저|다시|계속|아직|이미|정말|너무|진짜|제일|가장|항상|자주|매번|혼자|처음|원래|요즘|보통|대충|최대|최소|전부|모두|다)$/;
 
 /**
@@ -361,7 +363,7 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
     .filter((t) => !SHORT_PREDICATE.test(t))
     .map(stripParticle)
     // 다시 봄(12-29): 영어로 적은 주제(「invisalign 상담 돼요?」)도 핵심 낱말이다 — 세 글자 이상 영문은 함께 본다.
-    .filter((w) => (/^[a-z]{3,}$/.test(w) || (w.length >= 2 && /^[가-힣]+$/.test(w))) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w));
+    .filter((w) => (/^[a-z]{3,}$/.test(w) || (w.length >= 2 && /^[가-힣]+$/.test(w))) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w) && !SHORT_COUNT.test(w));
   const own = compact(`${docTitle(m.entry)} ${m.entry.answer} ${(m.entry.keywords ?? []).join(' ')}`);
   // 맞은 낱말이 제목이면 그대로 둔다. 다만 손님이 말한 것이 그보다 긴 다른 낱말이면(「수업료」 ⊃ 「수업」, 제목은 「수업 시간」)
   // 제목이라는 까닭으로 넘기지 않는다(B45, 「초등부 수업료 알려주세요」가 수업 시간 대목으로 답했다).
@@ -384,7 +386,9 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
     // 「어린이」의 「이」처럼 조사로 보이는 끝 글자가 낱말의 일부일 수 있어 원래 꼴과 뗀 꼴을 둘 다 본다(어느 쪽이든 문서에 있으면 그대로).
     const forms = [...new Set([compact(prevRaw), compact(stripParticle(prevRaw))])].filter(Boolean);
     const core = forms.filter((p) => /^[a-z]{3,}$/.test(p) || (p.length >= 2 && /^[가-힣]+$/.test(p)));
-    if (!core.length || forms.some((p) => SHORT_FILLER.test(p) || SHORT_ADVERB.test(p) || SHORT_VERBISH.test(p))) return false;
+    if (!core.length || forms.some((p) => SHORT_FILLER.test(p) || SHORT_ADVERB.test(p) || SHORT_VERBISH.test(p) || SHORT_COUNT.test(p))) return false;
+    // B52 다시 봄(12-29 밤): 「아기 의자 있어요?」(안내는 「아이 의자」)처럼 앞말과 맞은 낱말을 붙인 말의 다른 말이 문서에 있으면 그대로 답한다.
+    if (forms.some((p) => variantsOf(`${p}${key}`).some((v) => v && body.includes(v)))) return false;
     return !forms.some((p) => variantsOf(p).some((v) => v && body.includes(v)));
   }
   return words.some((w) => {
