@@ -11,6 +11,7 @@
  * - typescript 미설치 등으로 컴파일이 불가하면 예외를 던진다(테스트에서 skip 처리).
  */
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -39,6 +40,16 @@ export function compileLibs(names) {
 
   const tsc = tscPath();
   if (!tsc) throw new Error('typescript가 설치되어 있지 않습니다(npm ci 필요).');
+
+  // 시험 파일마다 따로 프로세스가 뜨므로(node --test) 메모리 안 기억만으로는 tsc 가 파일 수만큼 돈다.
+  // 소스·자료·이 파일의 내용이 같으면 디스크에 만든 결과를 함께 쓴다(B57).
+  const stamp = cacheStamp(names);
+  const cacheRoot = path.join(tmpdir(), `cb-rt-cache-${stamp}`);
+  const cachedLib = path.join(cacheRoot, 'out', 'lib');
+  if (existsSync(path.join(cacheRoot, 'done'))) {
+    compiled.set(key, cachedLib);
+    return cachedLib;
+  }
 
   const work = mkdtempSync(path.join(tmpdir(), 'cb-rt-'));
   const outDir = path.join(work, 'out');
@@ -103,8 +114,42 @@ export function compileLibs(names) {
     renameSync(p, p.replace(/\.js$/, '.mjs'));
   }
 
+  // 끝났다는 표시를 마지막에 두고 통째로 옮긴다. 동시에 만든 다른 프로세스가 먼저 옮겼으면 그 결과를 쓴다.
+  writeFileSync(path.join(work, 'done'), '1', 'utf8');
+  try {
+    renameSync(work, cacheRoot);
+    compiled.set(key, cachedLib);
+    return cachedLib;
+  } catch {
+    if (existsSync(path.join(cacheRoot, 'done'))) {
+      compiled.set(key, cachedLib);
+      return cachedLib;
+    }
+  }
+
   compiled.set(key, libDir);
   return libDir;
+}
+
+/** 이름 묶음과 소스·자료·이 파일의 내용으로 만든 짧은 표(내용이 바뀌면 달라진다). */
+function cacheStamp(names) {
+  const h = createHash('sha1');
+  h.update([...names].sort().join(',') + '\n');
+  h.update(readFileSync(fileURLToPath(import.meta.url)));
+  const walk = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const e of readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(ts|tsx|json)$/.test(e.name)) {
+        h.update(p.slice(REPO.length) + '\n');
+        h.update(readFileSync(p));
+      }
+    }
+  };
+  walk(path.join(REPO, 'src'));
+  walk(path.join(REPO, 'data'));
+  return h.digest('hex').slice(0, 16);
 }
 
 /** 컴파일 후 모듈 하나를 import 한다. */
