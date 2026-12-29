@@ -252,7 +252,7 @@ export default function Home() {
             <div className="lp-sech" data-size="sm">
               <span className="lp-kicker">30초 체험</span>
               <h2 id="demo-h">내 안내문으로 해 보기</h2>
-              <p>가입 없이, 쓰고 있는 안내문을 붙이고 고객이 물어볼 말을 입력해 보세요. 어느 대목을 보고 답했는지까지 나옵니다.</p>
+              <p>가입 없이 쓰고 있는 안내문을 붙이고 고객이 물어볼 말을 넣으면, 답과 함께 근거가 된 대목이 나옵니다.</p>
             </div>
             <TryIt own />
             <p className="lp-note">
