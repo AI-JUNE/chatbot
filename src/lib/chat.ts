@@ -194,9 +194,18 @@ const GARDEN_ASK_RE = /정원\s*(?:이|은|도)?\s*(?:있|없)/g;
 const HEADCOUNT_IN_RE = /\d+\s*(?:명|인(?!분|당|치))/;
 const HEADCOUNT_TITLE_RE = /인원|정원|단체|수용|규모/;
 /** B38: 몇 층인지 묻는 말 — 「몇 층이에요?」, 「매장 몇 층에 있어요?」. 대목 본문의 「3층」, 「지하 1층」으로 답한다. */
-const FLOOR_ASK_RE = /몇\s*층/;
-const FLOOR_IN_RE = /\d+\s*층/;
+const FLOOR_ASK_RE = /몇\s*층|어느\s*층|층수/;
+/** 다시 봄(12-29): 주소에 흔한 「12 2F」, 「B1」도 층으로 읽는다. 「B2B」, 「A1」, 「1F1」 같은 낱말 속 글자는 아니다. */
+const FLOOR_IN_RE = /\d+\s*층|(?<![A-Za-z0-9])(?:B\d{1,2}|\d{1,3}F)(?![A-Za-z0-9])/;
 const FLOOR_TITLE_RE = /위치|주소|오시는|찾아오|매장|건물/;
+/**
+ * B39: 찾아가는 길을 묻는 말 — 「역에서 얼마나 걸려요?」, 「지하철역에서 가까워요?」, 「몇 번 출구예요?」, 「버스 타고 가요」.
+ * 가게 안내를 올려도 문서와 겹치는 낱말이 없어 「이해하지 못했습니다」나 고원 기본 자료(도입 기간 「2~3주」)로 갔다.
+ * 「지역에서」, 「역할」, 「영역」, 「무역」의 「역」은 아니다.
+ */
+const ROUTE_ASK_RE = /지하철|전철|출구|(?<![지영무구경권해수직공번])역\s*(?:에서|까지|근처|이랑|하고)|버스\s*(?:정류장|타고|로|노선)|가는\s*길|찾아가/;
+/** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
+const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
 /**
  * 다시 봄(12-29, B35): 제목이 **부대 요금**(「주차 요금」, 「배달 요금」, 「포장 요금」, 「추가 요금」)이면
@@ -1151,7 +1160,19 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
    * 고객사 대화는 고객사 자료만 보므로 그대로다.
    */
   const docEntries = tenant ? [] : entries.filter((e) => e.id.startsWith('doc_'));
-  const kb = (docEntries.length ? matchKnowledge(text, 2, docEntries) : null) ?? (docTie ? null : matchKnowledge(text, 2, entries));
+  const docKb = docEntries.length ? matchKnowledge(text, 2, docEntries) : null;
+  // B39: 올린 문서가 있는데 찾아가는 길을 물으면 고원 기본 자료로 넓히지 않는다. 위치 대목이 있으면 그 대목으로 답하고,
+  // 없으면 아래 「못 찾음」 길로 간다(지어내지 않음).
+  const routeAsk = !docKb && docEntries.length > 0 && ROUTE_ASK_RE.test(text);
+  if (routeAsk) {
+    // 주소만 있는 위치 대목으로는 「역에서 몇 분」에 답하지 않는다 — 대목에 길 안내(역, 출구, 도보, 버스)가 있을 때만.
+    const topic = docByTopic('location', text, docEntries.filter((e) => ROUTE_IN_RE.test(e.answer)));
+    if (topic) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
+    }
+  }
+  const kb = docKb ?? (docTie || routeAsk ? null : matchKnowledge(text, 2, entries));
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
@@ -1202,7 +1223,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
   // 다시 봄(12-29): 올린 문서에 후보가 있으면 후보도 문서에서만 — 문서 두 대목이 동점일 때 고원 기본 자료가 후보에 끼던 것.
   const docSuggest = docEntries.length ? searchKnowledge(text, 3, docEntries) : [];
-  const suggestions: ChatSuggestion[] = (docSuggest.length ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
+  // B39: 찾아가는 길 물음은 후보도 고원 기본 자료(도입 기간 등)에서 고르지 않는다.
+  const suggestions: ChatSuggestion[] = (docSuggest.length || routeAsk ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
   updateSession(sessionId, { pendingSuggestions: suggestions.length ? suggestions : undefined });
 
   // 결정적 폴백 문구 — LLM이 없거나 실패해도 이 답변이 항상 남는다(빈 화면·무반응 금지).

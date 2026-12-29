@@ -35,6 +35,23 @@ test('B38: 고칠 때 보지 않은 꼴 — 「# 오시는 길」 제목, 「매
   assert.match(chat.replyTo('매장 몇 층에 있어요?', sid()).reply, /엘리베이터/);
 });
 
+test('B38 다시 봄: 주소의 「2F」, 「B1」과 「어느 층이에요?」도 위치 대목으로 답한다', async () => {
+  let chat = await fresh('영업시간: 매일 10시~21시\n위치: 서울 마포구 성미산로 12 2F\n주차: 건물 지하 2시간 무료');
+  assert.match(chat.replyTo('몇 층이에요?', sid()).reply, /2F/);
+  chat = await fresh('영업시간: 매일 10시~21시\n위치: 서울 마포구 성미산로 12 B1');
+  assert.match(chat.replyTo('몇 층이에요?', sid()).reply, /B1/);
+  chat = await fresh('영업시간: 매일 10시~21시\n위치: 서울 마포구 성미산로 12, 3층');
+  assert.match(chat.replyTo('어느 층이에요?', sid()).reply, /3층/);
+});
+
+test('B38 다시 봄: 「B2B」, 「8인」은 층이 아니고, 다른 곳의 층을 물으면 그 대목으로 답한다', async () => {
+  let chat = await fresh('회의실: 최대 8인, B2B 상담 가능\n영업시간: 9시~18시');
+  assert.equal(chat.replyTo('몇 층이에요?', sid()).source, 'fallback');
+  chat = await fresh('위치: 서울 마포구 성미산로 12, 3층\n주차장: 지하 1층~지하 2층, 2시간 무료');
+  assert.match(chat.replyTo('주차장 몇 층이에요?', sid()).reply, /지하 1층/);
+  assert.match(chat.replyTo('몇 층이에요?', sid()).reply, /3층/);
+});
+
 test('B38: 층이 적힌 대목이 없거나 자료가 없으면 지어내지 않는다', async () => {
   let chat = await fresh('영업시간: 매일 10시~21시\n주차: 건물 지하 2시간 무료');
   assert.equal(chat.replyTo('몇 층이에요?', sid()).source, 'fallback');
