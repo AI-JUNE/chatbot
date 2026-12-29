@@ -7085,7 +7085,8 @@ test('폴백 제안의 번호가 새 질문이 되지 않는다 (DS 69-1)', opts
   const fb = chat.replyTo(question, sid);
   const many = (session.getSession(sid).pendingSuggestions ?? []).length;
   assert.ok(many >= 1, '제안이 뜨지 않으면 이 검증은 아무것도 지키지 않는다');
-  assert.match(fb.reply, /번호\(1~/, '번호로 답하라고 안내하지 않는다');
+  // 후보가 하나면 「1번으로」(B30 다시 봄 — 「번호(1~1)」를 쓰지 않음), 둘 이상이면 「번호(1~n)」.
+  assert.match(fb.reply, many === 1 ? /1번으로 답해/ : new RegExp(`번호\\(1~${many}\\)`), '번호로 답하라고 안내하지 않는다');
 
   // ① 「1번이요」가 그 제안의 답으로 처리된다.
   const chosen = chat.replyTo('1번이요', sid);

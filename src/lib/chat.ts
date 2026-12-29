@@ -1127,13 +1127,15 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   updateSession(sessionId, { pendingSuggestions: suggestions.length ? suggestions : undefined });
 
   // 결정적 폴백 문구 — LLM이 없거나 실패해도 이 답변이 항상 남는다(빈 화면·무반응 금지).
+  // B30 다시 봄: 후보가 하나뿐이면 「번호(1~1)」가 아니라 「1번」으로 적는다.
+  const pick = suggestions.length === 1 ? '1번으로' : `번호(1~${suggestions.length})로`;
   const fallbackReply = tenant
     ? tenant.preset.unknownReply +
       (suggestions.length
-        ? `\n\n혹시 아래 질문 중 찾으시는 내용이 있나요? 번호(1~${suggestions.length})로 답하셔도 돼요.`
+        ? `\n\n혹시 아래 질문 중 찾으시는 내용이 있나요? ${pick} 답하셔도 돼요.`
         : '')
     : suggestions.length
-    ? '정확한 답을 찾지 못했습니다. 아래 질문 중 해당하는 내용이 있으면 번호(1~' + suggestions.length + ')로 답해 주세요. 없으면 "상담사"라고 입력해 주세요.'
+    ? '정확한 답을 찾지 못했습니다. 아래 질문 중 해당하는 내용이 있으면 ' + pick + ' 답해 주세요. 없으면 "상담사"라고 입력해 주세요.'
     : '질문을 정확히 이해하지 못했습니다. 내용을 조금 더 구체적으로 입력하시거나, 상담사 전환이 필요하면 "상담사"라고 입력해 주세요.';
   const fallbackConfidence = suggestions.length ? SUGGESTED_FALLBACK_CONFIDENCE : SOURCE_CONFIDENCE.fallback;
 
