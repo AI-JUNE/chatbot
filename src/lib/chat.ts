@@ -10,7 +10,7 @@ import { fullerDocEntry, isSoleKeywordTie, matchDocShortWord, matchKnowledge, se
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
-import { compact, keywordHit, prepare, toNfc, variantsOf } from '@/lib/normalize';
+import { compact, isSoftSynonym, keywordHit, prepare, toNfc, variantsOf } from '@/lib/normalize';
 import { listKB, getRuleOverride, listCustomRules, matchCustomRule } from '@/lib/adminStore';
 import { intentLabelMap } from '@/lib/intents';
 import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
@@ -1361,6 +1361,21 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     if (entry) {
       updateSession(sessionId, { pendingSuggestions: undefined });
       return kbReply(entry, text, [{ keyword: '인원', kind: 'keyword' }], 2);
+    }
+  }
+
+  // B61: 「몇 시에 들어갈 수 있어요?」(입실), 「신발도 빨아 주나요」(운동화), 「석 달 끊으면」(3개월)은 안내의 낱말과 같은 뜻 말 하나로만
+  // 걸려(1.6점) 문턱(2점)에 못 미쳤다. 같은 뜻 말로 걸린 대목이 **하나뿐**이고 손님 말의 다른 핵심 낱말이 문서에서 빠지지 않을 때만
+  // 그 대목으로 답한다. 걸린 대목이 둘 이상이면 그대로 못 찾음(엉뚱한 값을 대는 것보다 낫다).
+  if (docEntries.length) {
+    const soft = matchKnowledge(text, 1.6, docEntries);
+    // 이번에 더한 묶음(`isSoftSynonym`)으로 걸린 것만 다룬다. 학년 낱말과 「요금·가격」 같은 일반 말, 후보를 먼저 묻기로 한 말(B30)은 그대로다.
+    if (soft && soft.matched.length > 0 && soft.matched.every((m) => m.kind === 'synonym' && isSoftSynonym(m.keyword)) && !soleWordMissesCore(text, soft, docEntries)) {
+      const rival = matchKnowledge(text, 1.6, docEntries.filter((e) => e.id !== soft.entry.id));
+      if (!rival) {
+        updateSession(sessionId, { pendingSuggestions: undefined });
+        return kbReply(soft.entry, text, soft.matched, soft.score);
+      }
     }
   }
 
