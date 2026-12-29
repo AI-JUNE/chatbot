@@ -193,6 +193,10 @@ const GARDEN_ASK_RE = /정원\s*(?:이|은|도)?\s*(?:있|없)/g;
 /** 대목 본문에 사람 수가 적혀 있다 — 「20명」, 「4인석」, 「최대 8인」. 「1인분」, 「1인당 15,000원」(값), 「55인치」는 아니다. */
 const HEADCOUNT_IN_RE = /\d+\s*(?:명|인(?!분|당|치))/;
 const HEADCOUNT_TITLE_RE = /인원|정원|단체|수용|규모/;
+/** B38: 몇 층인지 묻는 말 — 「몇 층이에요?」, 「매장 몇 층에 있어요?」. 대목 본문의 「3층」, 「지하 1층」으로 답한다. */
+const FLOOR_ASK_RE = /몇\s*층/;
+const FLOOR_IN_RE = /\d+\s*층/;
+const FLOOR_TITLE_RE = /위치|주소|오시는|찾아오|매장|건물/;
 
 /**
  * 다시 봄(12-29, B35): 제목이 **부대 요금**(「주차 요금」, 「배달 요금」, 「포장 요금」, 「추가 요금」)이면
@@ -1173,6 +1177,17 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     if (entry) {
       updateSession(sessionId, { pendingSuggestions: undefined });
       return kbReply(entry, text, [{ keyword: '인원', kind: 'keyword' }], 2);
+    }
+  }
+
+  // B38: 「몇 층이에요?」는 위치 대목(「성미산로 12, 3층」)과 겹치는 낱말이 없어 못 찾았다. 층이 적힌 대목이 있을 때만
+  // 그 대목으로 답한다(제목이 위치·주소·오시는 길인 대목 먼저, 없으면 그대로).
+  if (docEntries.length && FLOOR_ASK_RE.test(text)) {
+    const withFloor = docEntries.filter((e) => FLOOR_IN_RE.test(e.answer));
+    const entry = withFloor.find((e) => FLOOR_TITLE_RE.test(e.question)) ?? withFloor[0];
+    if (entry) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(entry, text, [{ keyword: '층', kind: 'keyword' }], 2);
     }
   }
 
