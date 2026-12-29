@@ -43,3 +43,14 @@ test('B47: 결제 대목이 있으면 그 대목, 문서가 없으면 고원 결
   const none = await fresh('');
   assert.match(none.replyTo('카드 결제 되나요?', sid()).reply, /계약서/);
 });
+
+test('B47 다시 봄(12-29 20시 반): 「결제 어떻게 해요?」도 가게 문서가 있으면 고원 결제 안내가 아니라 결제 대목이나 못 찾음', async () => {
+  const plain = await fresh(NAIL);
+  for (const q of ['결제 어떻게 해요?', '결제 방법 알려주세요']) {
+    assert.doesNotMatch(plain.replyTo(q, sid()).reply, /계약서|견적/, q);
+  }
+  const shop = await fresh(`${NAIL}\n결제: 카드, 현금, 지역화폐 가능(할부는 5만 원 이상)`);
+  assert.match(shop.replyTo('결제 어떻게 해요?', sid()).reply, /지역화폐/);
+  const none = await fresh('');
+  assert.match(none.replyTo('결제 방법 알려주세요', sid()).reply, /계약서/);
+});

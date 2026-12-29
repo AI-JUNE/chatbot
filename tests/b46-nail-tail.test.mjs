@@ -47,3 +47,11 @@ test('B46: 안내에 없는 말이 뒷부분 앞에 붙으면 그 대목 값으�
   const dental = await fresh('치아미백: 1회 15만 원\n임플란트: 1개 120만 원부터');
   assert.match(dental.replyTo('미백 비용이 얼마인가요?', sid()).reply, /15만/);
 });
+
+test('B46 다시 봄(12-29 20시 반): 말머리(그럼, 그러면, 저기요)가 붙어도 제목 뒷부분으로 찾고, 안내에 없는 말(잇몸)은 그대로 넘긴다', async () => {
+  const dental = await fresh('치아미백: 1회 15만 원\n임플란트: 1개 120만 원부터');
+  for (const q of ['그럼 미백 비용이 얼마인가요?', '그러면 미백 얼마예요?', '저기요 미백 가격 알려주세요']) {
+    assert.match(dental.replyTo(q, sid()).reply, /15만/, q);
+  }
+  assert.doesNotMatch(dental.replyTo('잇몸 미백 얼마예요?', sid()).reply, /15만/);
+});
