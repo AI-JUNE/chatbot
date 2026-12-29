@@ -325,6 +325,14 @@ function docByTopic(intent: string, text: string, docs: KBEntry[], titleOnly = f
  */
 function topicOverride(intent: string, text: string, hit: { entry: KBEntry; matched: unknown[] }, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
   if (!TOPIC_TERMS[intent] || hit.matched.length !== 1) return null;
+  // B56(12-30): 맞은 낱말이 주제 낱말(「주소」)일 때만 바꾼다. 「수리 비용 있어요?」는 「수리」로 AS 대목(무상 수리)을 바로 찾았는데
+  // 제목에 「가격」이 든 렌즈 가격 대목으로 바뀌어 틀린 값을 냈다.
+  const kw = compact(String((hit.matched[0] as { keyword?: unknown })?.keyword ?? ''));
+  const ofTopic = (TOPIC_TERMS[intent] ?? []).some((t) => {
+    const c = compact(t);
+    return !!kw && (kw.includes(c) || c.includes(kw));
+  });
+  if (!ofTopic) return null;
   const titled = docByTopic(intent, text, docs, true);
   if (!titled || titled.entry.id === hit.entry.id) return null;
   const own = docByTopic(intent, text, [hit.entry], true);
