@@ -530,6 +530,10 @@ const DETAIL_QUESTION_RE =
 const DETAIL_VALUE_RE =
   /([0-9０-９]|오늘|내일|모레|글피|이번\s*주|다음\s*주|[월화수목금토일]요일|말일|월말|(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시)/;
 
+/** 주문(계약) 번호를 남기라고 한 안내와, 번호 하나만 보낸 답(전화번호 꼴은 아님). */
+const ORDER_NO_INTENTS = new Set(['delivery', 'refund']);
+const BARE_ORDER_NO_RE = /^\s*(?!01[016-9])\d[\d-]{5,}\d\s*(이요|요|입니다|이에요|예요)?\s*[.!]?\s*$/;
+
 /** 안내 다음 턴의 말이 그 안내가 받겠다고 한 답인가. */
 function isDetailAnswer(text: string): boolean {
   const t = text.trim();
@@ -958,12 +962,15 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       const got = takeContact(text);
       const contact = got.ok ? got.value : undefined;
       if (contact) setSlot(sessionId, 'contact', contact);
+      // 주문번호를 물은 안내 뒤에 번호만 보내면(「20261229-0001」) 그 이름을 붙여 적는다 — 붙이지 않으면 계좌로 가려져 접수에 남지 않는다.
+      const said =
+        ORDER_NO_INTENTS.has(asked.intent) && BARE_ORDER_NO_RE.test(text) && !contact ? `주문번호 ${text.trim()}` : text;
       const { ticket, created } = createTicket({
         sessionId,
         tenant: tenantOf(sessionId),
         reason: `rule:${asked.intent}`,
         reasonCode,
-        message: `[${asked.label}] ${text}`,
+        message: `[${asked.label}] ${said}`,
         ...(contact ? { contact } : {}),
         summary: summaryFor(sessionId, reasonCode),
       });
@@ -981,7 +988,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           renumberedLine(ctx.ticketId, ticket.id, created) +
           (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
           afterHoursLine(tenantOf(sessionId)) +
-          `\n- 남기신 내용: ${maskPii(oneLine(text)).text}\n` +
+          `\n- 남기신 내용: ${maskPii(oneLine(said)).text}\n` +
           (created ? '' : '기존 접수에 이어서 기록했습니다. ') +
           (ticket.contact
             ? '상담사가 확인 후 순서대로 연락합니다.'

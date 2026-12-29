@@ -56,6 +56,23 @@ test('B29: 답에 연락처까지 적으면 다시 묻지 않는다', async () =
   assert.doesNotMatch(r.reply, /전화번호나 이메일을 입력해/);
 });
 
+test('B33 다시 봄: 주문번호를 물은 뒤 번호만 보내도 접수에 그 번호가 남는다', async () => {
+  const { chat, esc } = await load();
+  for (const [first, bare] of [['배송 어디까지 왔어요', '20261229-0001'], ['환불하고 싶어요', '20261203-0007이요']]) {
+    const s = sid();
+    chat.replyTo(first, s);
+    const r = chat.replyTo(bare, s);
+    assert.ok(r.ticketId, r.reply);
+    assert.match(esc.getTicket(r.ticketId).message, /주문번호 2026120?\d{2}-000\d/, esc.getTicket(r.ticketId).message);
+    assert.match(r.reply, /남기신 내용: 주문번호 2026/);
+  }
+  // 전화번호 꼴은 주문번호로 적지 않고 연락처로 받는다.
+  const s = sid();
+  chat.replyTo('배송 어디까지 왔어요', s);
+  const r = chat.replyTo('010-1234-5678', s);
+  assert.doesNotMatch(r.reply, /주문번호 010/);
+});
+
 test('B29: 안내 뒤 다른 질문, 맞장구, 물음은 접수하지 않는다', async () => {
   const { chat, esc } = await load();
   for (const [first, next, intent] of [
