@@ -272,6 +272,8 @@ const SAME_DAY_IN_RE = /(?:당일|오늘|금일)\s*(?:주문|배달|배송|발�
 /** 이미 주문한 것이 안 왔다는 말 — 「오늘 받기로 했는데 아직 안 왔어요」는 묻는 말이 아니라 배송 문제라 종전 길(접수)로 둔다. */
 // 다시 봄(12-30): 「오늘 받은 물건 반품돼요?」, 「오늘 도착한 상품이 깨졌어요」처럼 이미 받은 것을 말하면 배송 안내가 아니다.
 const SAME_DAY_DENY_RE = /안\s*(?:왔|와|오|옵)|못\s*받|아직|왜|늦|기로|했는데|분실|파손|취소|받은|받았|도착한|도착했|왔어|왔는데|배송된|배달된|반품|교환|환불|깨|고장|불량|하자/;
+/** B55: 주문한 것이 안 왔거나 늦거나 상했다는 말. 「안 와도 돼요?」 같은 물음은 드물어 따로 가르지 않는다. */
+const DELIVERY_PROBLEM_RE = /안\s*(?:왔|와요|와서|와\s*[?？.]|오네|오고|옵니다|오는데)|못\s*받|아직\s*(?:안|못|도\s*안)|분실|늦어|늦게|지연|파손|깨져|깨졌|부서졌|찢어졌|상했/;
 function sameDayDoc(text: string, docs: KBEntry[]): KBEntry | null {
   if (!SAME_DAY_ASK_RE.test(text) || SAME_DAY_DENY_RE.test(text)) return null;
   const hits = docs.filter((e) => SAME_DAY_IN_RE.test(`${e.question} ${e.answer}`));
@@ -1166,7 +1168,10 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
        * 상담사 연결·접수 규칙과 접수 폼이 붙은 규칙은 그대로 둔다(사람을 부르는 말은 늘 먼저 통한다).
        * 판정은 지식베이스 답변과 같은 문턱(`matchKnowledge`)이라, 문서가 못 맞히면 종전과 같다.
        */
-      if (!tenant && r.escalate !== true && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
+      // B55(12-30): 「주문했는데 안 와요」, 「택배가 아직 안 왔어요」는 배송 안내를 묻는 말이 아니라 문제 신고다 — 올린 배송 대목으로
+      // 덮지 않고 규칙 안내(주문번호를 받아 접수, B33)로 간다.
+      const deliveryProblem = r.intent === 'delivery' && DELIVERY_PROBLEM_RE.test(text);
+      if (!tenant && r.escalate !== true && !deliveryProblem && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
         const docs = entriesFor(tenant).filter((e) => e.id.startsWith('doc_'));
         // B54: 「몇 시까지 주문해야 오늘 와요?」는 운영시간 규칙이 잡고 규칙 이름을 붙인 재검색이 영업시간 대목을 골랐다.
         // 오늘 받을 수 있는지 묻는 말이고 당일 주문·배달이 적힌 대목이 하나면 그 대목이 먼저다.
