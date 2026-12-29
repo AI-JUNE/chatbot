@@ -16,6 +16,7 @@
  *                     배포는 빌드 폴더를 통째로 갈아 끼우므로, 이 값이 없으면 `<cwd>/data` 에 쓴 자료는
  *                     다음 배포 때 함께 치워진다(docs/STORAGE.md).
  * - `STORAGE_DIR`     파일 드라이버 저장 디렉터리(하위 호환, 기본 `<cwd>/data`)
+ * - `PERSIST_TICKETS` true면 상담원 요청만 영속화
  * - `PERSIST_PII`     true일 때만 개인정보 포함 네임스페이스 영속화 [승인 필요]
  * - `ADMIN_PERSIST=false`     전체 영속화 비활성(하위 호환)
  * - `ADMIN_PERSIST_FILE`      admin 네임스페이스 파일 경로 지정(하위 호환)
@@ -79,6 +80,14 @@ function envDriver(): DriverName {
 /** 개인정보 포함 네임스페이스 영속화 승인 여부. 기본 false. */
 export function piiPersistApproved(): boolean {
   return process.env.PERSIST_PII === 'true';
+}
+
+/**
+ * 상담원 요청(접수와 상담 대화)만 저장하는 스위치 — 2026-12-29 대표 결정(상담 완료 30일 뒤 삭제).
+ * 대화 기록 전체는 여기에 들지 않고 `PERSIST_PII` 를 따른다.
+ */
+export function ticketPersistApproved(): boolean {
+  return process.env.PERSIST_TICKETS === 'true';
 }
 
 /** 운영 데이터 폴더가 지정되었는가 — 지정되면 빌드 폴더 밖에 보관한다는 뜻이다. */
@@ -328,7 +337,7 @@ export type PersistBlock = null | 'disabled' | 'awaiting_approval';
 export function persistBlock(ns: string): PersistBlock {
   if (process.env.ADMIN_PERSIST === 'false') return 'disabled';
   const meta = NAMESPACES[ns];
-  if (meta && meta.pii && !piiPersistApproved()) return 'awaiting_approval';
+  if (meta && meta.pii && !piiPersistApproved() && !(ns === 'tickets' && ticketPersistApproved())) return 'awaiting_approval';
   return null;
 }
 

@@ -49,7 +49,10 @@ test('끝난 상담의 대화는 보관 기간이 지나면 지우고, 열린 �
   esc.updateTicket(t.id, { status: 'resolved' });
   assert.equal(esc.purgeThreads(Date.now()), 0);
   assert.equal(esc.purgeThreads(later), 1);
-  assert.equal(esc.getTicket(t.id).thread, undefined);
+  const gone = esc.getTicket(t.id);
+  assert.equal(gone.thread, undefined);
+  assert.equal(gone.message, '', '접수 내용도 함께 지운다');
+  assert.equal(gone.status, 'resolved', '접수 기록은 남는다');
 });
 
 test('백업에서 되살려도 대화가 남는다', async () => {
@@ -60,4 +63,19 @@ test('백업에서 되살려도 대화가 남는다', async () => {
   esc.resetTickets();
   assert.equal(esc.importTickets(JSON.parse(JSON.stringify(snap))).ok, true);
   assert.equal(esc.getTicket(t.id).thread.length, 1);
+});
+
+test('상담 요청만 저장하는 스위치는 대화 기록을 함께 열지 않는다', async () => {
+  const storage = await importLib('storage', DEPS.filter((d) => d !== 'storage'));
+  const before = { t: process.env.PERSIST_TICKETS, p: process.env.PERSIST_PII };
+  delete process.env.PERSIST_PII;
+  process.env.PERSIST_TICKETS = 'true';
+  try {
+    assert.equal(storage.ticketPersistApproved(), true);
+    assert.equal(storage.piiPersistApproved(), false);
+    assert.equal(storage.loadJson('convlog').reason, 'awaiting_approval');
+    assert.notEqual(storage.loadJson('tickets').reason, 'awaiting_approval');
+  } finally {
+    for (const [k, v] of [['PERSIST_TICKETS', before.t], ['PERSIST_PII', before.p]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
 });

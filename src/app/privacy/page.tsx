@@ -1,5 +1,7 @@
 // 개인정보처리방침 초안 — 공통 런치 P0. 실서비스 게시·수집 항목 확정은 [승인 필요].
 // 현재 구현 기준 사실만 기술: 대화 로그는 인메모리/로컬 스텁, 실개인정보 영구 저장 OFF.
+import { threadRetentionDays } from '@/lib/escalation';
+import { piiPersistApproved, ticketPersistApproved } from '@/lib/storage';
 import type { Metadata } from 'next';
 import LegalLayout from './LegalLayout';
 import { LEGAL_UPDATED } from '@/lib/site';
@@ -27,7 +29,7 @@ export default function PrivacyPage() {
       <h2>2. 수집하는 개인정보 항목</h2>
       <p>서비스는 상담 진행에 필요한 최소한의 정보만 처리합니다.</p>
       <ul>
-        <li>자동 수집: 세션 식별자(무작위 생성), 상담 메시지 내용, 이용 채널(웹/카카오), 접속 일시</li>
+        <li>자동 수집: 세션 식별자(무작위 생성), 상담 메시지 내용(상담원과 주고받은 대화 포함), 이용 채널(웹/카카오), 접속 일시</li>
         <li>이용자가 직접 입력하는 경우에 한해: 연락처(전화번호 또는 이메일) — 상담사 연결 요청 시</li>
       </ul>
 
@@ -41,10 +43,14 @@ export default function PrivacyPage() {
       <h2>4. 보유 및 이용 기간</h2>
       <p>
         수집·이용 목적이 달성되면 지체 없이 파기하는 것을 원칙으로 합니다. 상담사 연결을 위한 연락처는 상담
-        완료 후 지체 없이 파기합니다. 현재 샘플 운영 단계에서는 대화 기록이 서버 재시작 시 삭제되는 임시 저장
-        방식으로 운영되며, 개인정보의 영구 저장 기능은 비활성 상태입니다.{' '}
-        <span className="todo">[미확정]</span> 상용 운영 시 상담 로그·접속 로그의 구체적 보관기간은 관계
-        법령과 운영정책에 맞춰 확정한 뒤 이 방침에 기재합니다.
+        완료 후 지체 없이 파기합니다. 상담원과 주고받은 대화와 접수 내용은 상담 완료 후 {threadRetentionDays()}일이
+        지나면 삭제합니다.{' '}
+        {ticketPersistApproved() || piiPersistApproved()
+          ? '진행 중인 상담은 완료할 때까지 보관합니다.'
+          : '지금은 영구 저장을 켜지 않아, 그 전이라도 서버가 다시 시작되면 삭제됩니다.'}{' '}
+        자동 상담의 대화 기록은 {piiPersistApproved() ? '서버에 저장합니다.' : '서버 재시작 시 삭제되는 임시 저장 방식으로 운영합니다.'}{' '}
+        <span className="todo">[미확정]</span> 상담 로그·접속 로그의 구체적 보관기간은 관계 법령과 운영정책에 맞춰
+        확정한 뒤 이 방침에 기재합니다.
       </p>
 
       <h2>5. 개인정보의 파기 절차 및 방법</h2>

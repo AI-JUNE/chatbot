@@ -54,7 +54,7 @@ export interface TicketMessage {
 /** 접수 한 건에 쌓는 말의 수 한도. */
 export const THREAD_MAX = 200;
 
-/** 끝난 상담의 대화를 지우기까지의 날수. `TICKET_RETENTION_DAYS` 로 바꾼다(기본 30, 1~365). */
+/** 끝난 상담의 대화와 접수 내용을 지우기까지의 날수. `TICKET_RETENTION_DAYS` 로 바꾼다(기본 30, 1~365). */
 export function threadRetentionDays(): number {
   const v = envNumber('TICKET_RETENTION_DAYS');
   return v !== null && v >= 1 && v <= 365 ? Math.floor(v) : 30;
@@ -340,14 +340,18 @@ export function createTicket(input: {
   return { ticket: { ...ticket }, created: true };
 }
 
-/** 보관 기간이 지난 끝난 상담의 대화를 지운다. 접수 기록 자체는 남긴다. */
+/** 보관 기간이 지난 끝난 상담의 대화, 접수 내용, 요약, 메모를 지운다. 접수번호와 상태, 시각은 남긴다. */
 export function purgeThreads(at: number = Date.now()): number {
   const limit = threadRetentionDays() * 86_400_000;
   let purged = 0;
   for (const t of tickets) {
-    if (!t.thread || !isClosedStatus(t.status)) continue;
+    if (!isClosedStatus(t.status) || !(t.thread || t.message || t.summary || t.note)) continue;
     if (at - Date.parse(t.updatedAt) < limit) continue;
     delete t.thread;
+    delete t.summary;
+    delete t.note;
+    delete t.piiKinds;
+    t.message = '';
     purged += 1;
   }
   if (purged) persist();
@@ -567,5 +571,5 @@ export function resetTickets(): void {
 (function loadPersisted() {
   const r = loadJson(TICKETS_NS);
   if (!r.ok) return;
-  importTickets(r.data);
+  if (importTickets(r.data).ok) purgeThreads();
 })();
