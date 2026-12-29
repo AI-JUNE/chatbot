@@ -73,6 +73,20 @@ test('B33 다시 봄: 주문번호를 물은 뒤 번호만 보내도 접수에 �
   assert.doesNotMatch(r.reply, /주문번호 010/);
 });
 
+test('B33 다시 봄: 요금 안내 뒤 「상담원 3명 규모예요」는 규모 답으로 접수, 연결 부탁은 상담사 연결', async () => {
+  const { chat } = await load();
+  let s = sid();
+  chat.replyTo('요금 얼마예요', s);
+  const r = chat.replyTo('상담원 3명 규모예요', s);
+  assert.equal(r.intent, 'rule:pricing:detail', r.reply);
+  assert.match(r.reply, /남기신 내용: 상담원 3명 규모예요/);
+  s = sid();
+  chat.replyTo('요금 얼마예요', s);
+  const p = chat.replyTo('상담원 3명이랑 통화하고 싶어요', s);
+  assert.notEqual(p.intent, 'rule:pricing:detail', p.reply);
+  assert.equal(p.escalate, true);
+});
+
 test('B29: 안내 뒤 다른 질문, 맞장구, 물음은 접수하지 않는다', async () => {
   const { chat, esc } = await load();
   for (const [first, next, intent] of [

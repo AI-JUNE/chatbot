@@ -534,11 +534,21 @@ const DETAIL_VALUE_RE =
 const ORDER_NO_INTENTS = new Set(['delivery', 'refund']);
 const BARE_ORDER_NO_RE = /^\s*(?!01[016-9])\d[\d-]{5,}\d\s*(이요|요|입니다|이에요|예요)?\s*[.!]?\s*$/;
 
+/**
+ * 「상담원 3명 규모예요」처럼 **사람 수로 규모를 말한 답** — 요금 안내가 「이용 규모」를 물었으므로 사람을 부르는 말이 아니다.
+ * 연결·통화·바꿔 같은 부탁 말이 함께 있으면 그대로 사람을 부르는 말로 본다.
+ */
+const STAFF_SCALE_RE = /(상담원|상담사|직원|사람)\s*\d+\s*(명|인)/;
+const PERSON_ASK_RE = /(연결|바꿔|바꾸|통화|불러|원해|원합니다)/;
+function isStaffScale(intent: string, text: string): boolean {
+  return intent === 'pricing' && STAFF_SCALE_RE.test(text) && !PERSON_ASK_RE.test(text);
+}
+
 /** 안내 다음 턴의 말이 그 안내가 받겠다고 한 답인가. */
-function isDetailAnswer(text: string): boolean {
+function isDetailAnswer(text: string, scale = false): boolean {
   const t = text.trim();
   if (!t || t.length > MAX_SLOT_VALUE_LEN) return false;
-  if (AGENT_REQUEST_RE.test(t) || DETAIL_QUESTION_RE.test(t)) return false;
+  if ((!scale && AGENT_REQUEST_RE.test(t)) || DETAIL_QUESTION_RE.test(t)) return false;
   return DETAIL_VALUE_RE.test(t);
 }
 
@@ -956,8 +966,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   if (ctx.awaitingDetail) {
     const asked = ctx.awaitingDetail;
     updateSession(sessionId, { awaitingDetail: undefined });
-    const urgentRule = RULES.some((r) => r.escalate === true && matchRule(r, text, pre.compact));
-    if (!urgentRule && isDetailAnswer(text)) {
+    const scale = isStaffScale(asked.intent, text);
+    const urgentRule = RULES.some((r) => r.escalate === true && !(scale && r.intent === 'agent') && matchRule(r, text, pre.compact));
+    if (!urgentRule && isDetailAnswer(text, scale)) {
       const reasonCode: HandoffReason = 'customer_request';
       const got = takeContact(text);
       const contact = got.ok ? got.value : undefined;
