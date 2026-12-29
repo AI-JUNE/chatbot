@@ -369,10 +369,24 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
     const c = compact(w);
     return c.length > key.length && c.includes(key) && !variantsOf(c).some((v) => v && own.includes(v));
   });
-  if (docTitle(m.entry).includes(key) && !partial) return false;
   // 올린 문서 **어디에도** 없는 낱말만 빠진 것으로 친다. 「당일 진료 돼요?」의 「진료」처럼 문서 다른 대목(진료시간)에 있는
   // 흔한 말은 그 가게의 일반 낱말이라 빼지 않는다(「교정」처럼 문서에 없는 주제만 막는다).
   const body = compact(docs.map((e) => `${docTitle(e)} ${e.answer} ${(e.keywords ?? []).join(' ')}`).join(' '));
+  if (docTitle(m.entry).includes(key) && !partial) {
+    // B51(12-29 밤): 식당 안내의 「대표 메뉴」 대목이 「비건 메뉴 있어요?」, 「어린이 메뉴 있어요?」에 「메뉴」 하나로 확답해
+    // 그런 메뉴가 있는 것처럼 읽혔다. 제목 낱말이어도 **바로 앞에 붙인 핵심 낱말**이 문서 어디에도 없으면 다른 것을 묻는 말이다.
+    // 앞말이 문서에 있으면(「대표 메뉴」) 그대로 답한다.
+    const toks = shortTokens(message);
+    const at = toks.findIndex((t) => compact(stripParticle(t)).startsWith(key) || compact(t).startsWith(key));
+    if (at <= 0) return false;
+    const prevRaw = toks[at - 1];
+    if (SHORT_PREDICATE.test(prevRaw)) return false;
+    // 「어린이」의 「이」처럼 조사로 보이는 끝 글자가 낱말의 일부일 수 있어 원래 꼴과 뗀 꼴을 둘 다 본다(어느 쪽이든 문서에 있으면 그대로).
+    const forms = [...new Set([compact(prevRaw), compact(stripParticle(prevRaw))])].filter(Boolean);
+    const core = forms.filter((p) => /^[a-z]{3,}$/.test(p) || (p.length >= 2 && /^[가-힣]+$/.test(p)));
+    if (!core.length || forms.some((p) => SHORT_FILLER.test(p) || SHORT_ADVERB.test(p) || SHORT_VERBISH.test(p))) return false;
+    return !forms.some((p) => variantsOf(p).some((v) => v && body.includes(v)));
+  }
   return words.some((w) => {
     const c = compact(w);
     if (key.includes(c)) return false;
