@@ -5,7 +5,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import { readFileSync as readFileRaw, existsSync, readdirSync } from 'node:fs';
+
+/**
+ * 글자로 읽을 때는 줄바꿈을 LF 로 맞춘다(12-29). 저장소는 LF 인데 Windows 작업 폴더가 CRLF 로 체크아웃되면
+ * `\n` 을 적은 소스 검사 정규식이 내용이 같아도 실패했다(전체 1018건 중 22건). 검사 내용은 바꾸지 않는다.
+ */
+function readFileSync(p, enc) {
+  const v = readFileRaw(p, enc);
+  return typeof v === 'string' ? v.replace(/\r\n/g, '\n') : v;
+}
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const has = (p) => existsSync(new URL(`../${p}`, import.meta.url));
