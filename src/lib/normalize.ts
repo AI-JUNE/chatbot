@@ -317,6 +317,13 @@ export function includesTerm(textCompact: string, term: string): boolean {
   }
 }
 
+const GRADE_WORDS = ['유치', '초등', '중등', '고등', '대학'];
+/** B60: 표기에 학년 낱말이 있고, 문장에는 그와 다른 학년 낱말이 있는가(「초등학생」 ↔ 「고등학생」은 오타가 아니다). */
+function otherGradeInText(variant: string, textCompact: string): boolean {
+  const grade = GRADE_WORDS.find((g) => variant.includes(g));
+  return !!grade && GRADE_WORDS.some((g) => g !== grade && textCompact.includes(g));
+}
+
 /**
  * 키워드가 문장에 나타나는지 판정한다. 정확 일치 → 동의어 일치 → 자모 오타 허용 순으로 완화한다.
  * @param textCompact compact()로 압축한 사용자 문장
@@ -334,6 +341,8 @@ export function keywordHit(textCompact: string, textJamo: string, keyword: strin
   if (!allowFuzzy || HAS_DIGIT.test(key)) return NONE;
 
   for (const v of variants) {
+    // B60: 「고등학생」을 「초등학생」의 오타로 보면 없는 고등 수강료 대신 초·중등 값이 나간다. 학년 낱말이 서로 다르면 다른 말이다.
+    if (otherGradeInText(v, textCompact)) continue;
     const jamo = decomposeJamo(v);
     const tol = toleranceFor(jamo.length);
     if (tol > 0 && approxIncludes(textJamo, jamo, tol)) return { kind: 'fuzzy', term: v };

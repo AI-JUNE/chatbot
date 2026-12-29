@@ -266,7 +266,8 @@ const COUNT_LEAD_RE = /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|�
  * 꽃집 안내의 「당일 주문: 오후 3시까지 주문하면 당일 배달」과 겹치는 낱말이 없어 못 찾거나, 운영시간 규칙이 영업시간 대목을 답했다.
  * 「오늘 영업해요?」, 「오늘 와도 돼요?」(찾아가는 말), 「오늘 예약 돼요?」는 아니다.
  */
-const SAME_DAY_ASK_RE = /(?:오늘|당일|금일)\s*(?:안에|중에|중으로|내로|내에|안으로)?\s*(?:바로\s*)?(?:받|와요|와\s*[?？]|오나|올까|와야|오는지|도착|배달|배송|발송|출고|수령|픽업)/;
+// B60: 「오늘 꽃 받을 수 있나요」처럼 받을 것 이름이 끼어도 같다(예약, 상담, 진료처럼 받는 일이 다른 말은 뺀다).
+const SAME_DAY_ASK_RE = /(?:오늘|당일|금일)\s*(?:안에|중에|중으로|내로|내에|안으로)?\s*(?:바로\s*)?(?:받|와요|와\s*[?？]|오나|올까|와야|오는지|도착|배달|배송|발송|출고|수령|픽업)|(?:오늘|당일|금일)\s*(?!예약|주문|상담|접수|진료|방문|신청|결제|문의|수업|시술|치료|검사|서비스|안내|답변|연락|환불|교환)[가-힣]{1,4}\s*받을\s*수/;
 /** 대목에 당일 받기가 적혀 있다 — 「당일 배달」, 「오늘 발송」, 「당일 주문」. 「추석 당일 휴무」는 아니다. */
 const SAME_DAY_IN_RE = /(?:당일|오늘|금일)\s*(?:주문|배달|배송|발송|출고|수령|픽업|도착|퀵)/;
 /** 이미 주문한 것이 안 왔다는 말 — 「오늘 받기로 했는데 아직 안 왔어요」는 묻는 말이 아니라 배송 문제라 종전 길(접수)로 둔다. */
@@ -1230,6 +1231,13 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         // B41: 미용실 안내(「펌: 70,000원부터」)를 올려도 「파마 가격 알려주세요」에 고원 요금 안내(「월 인입량… 견적」)가 나갔다.
         // 올린 문서에 값이 적힌 대목이 있으면 가격 물음을 고원 요금 안내로 답하지 않고, 문서에서만 찾고 후보도 문서에서만 고른다.
         if (r.intent === 'pricing' && docs.some((e) => PRICE_IN_RE.test(e.answer))) {
+          // B60: 「중학생 한 달에 얼마예요?」는 안내의 「중등」과 같은 뜻 말(중학생) 하나로만 걸려 문턱(2점)에 못 미쳤다. 값을 묻는 말이고
+          // 값이 적힌 대목에 같은 뜻 말이 걸렸으면(1.6점) 그 대목으로 답한다. 핵심 낱말이 문서에 없거나 다른 것의 값이면 그대로 못 찾음이다.
+          const soft = matchKnowledge(text, 1.6, docs.filter((e) => PRICE_IN_RE.test(e.answer)));
+          if (soft && !soleWordMissesCore(text, soft, docs) && !isOtherPrice(soft.entry, text)) {
+            updateSession(sessionId, { pendingSuggestions: undefined });
+            return kbReply(soft.entry, text, soft.matched, soft.score);
+          }
           const priced = priceByTitle(text, docs);
           if (priced) {
             updateSession(sessionId, { pendingSuggestions: undefined });
