@@ -245,6 +245,8 @@ function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
 }
 /** B43: 제목 뒷부분으로 치지 않는 값 말 — 「기본요금」, 「배달비용」, 「입장료」의 뒷부분만으로는 어느 값인지 모른다. */
 const PRICE_WORD_RE = /^(?:요금|가격|비용|금액|이용료|입장료|사용료|대여료|수수료|할인|메뉴|가격표|요금표)$/;
+/** B47: 가게 손님이 결제 수단을 묻는 말 — 「카드 돼요?」, 「현금 결제」, 「할부 돼요?」, 「카카오페이 돼요?」. */
+const PAY_ASK_RE = /카드|현금|계좌\s*이체|할부|페이(?!지)|지역\s*화폐|상품권|온누리/;
 /** 제목 뒷부분 앞에 와도 다른 것을 가리키지 않는 말(「혹시 미백 비용」, 「그 맥주」, 「기본 미백」). */
 const TAIL_LEAD_OK_RE = /^(?:그|이|저|혹시|좀|지금|오늘|보통|기본|일반|제일|가장|그냥|요즘|혹은|또|그리고|근데|저기|여기)$/;
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
@@ -1238,7 +1240,13 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
     }
   }
-  const kb = docKb ?? (docTie || docOnly ? null : matchKnowledge(text, 2, entries));
+  let kb = docKb ?? (docTie || docOnly ? null : matchKnowledge(text, 2, entries));
+  // B47: 네일숍 안내를 올려도 「카드 돼요?」에 고원 자체 결제 안내(「견적과 계약서에서 정해요」)가 나갔다. 올린 문서가 있고
+  // 손님이 결제 수단(카드, 현금, 할부, 페이)을 물으면 고원 결제 안내로 답하지 않고 문서 후보나 「못 찾음」으로 간다(지어내지 않음).
+  if (kb && kb.entry.id === 'billing' && docEntries.length > 0 && PAY_ASK_RE.test(text)) {
+    kb = null;
+    docOnly = true;
+  }
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
