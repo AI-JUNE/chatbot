@@ -182,9 +182,22 @@ const TOPIC_TERMS: Record<string, string[]> = {
 /** B34: 문을 여는지 묻는 말 — 「오늘 영업해요?」, 「문 열었어요?」, 「내일 오픈해요?」, 「주말에도 하나요?」. 「영업팀」, 「영업 담당자」는 아니다. */
 const OPEN_ASK_RE: RegExp[] = [
   /(영업|오픈)\s*(을\s*)?(해|하|했|중|합|안\s*해|안\s*하)/,
-  /문\s*(을\s*)?(열|여)/,
+  // 다시 봄(12-29): 「주문 여러 개」, 「질문 여쭤봐도」, 「창문 열어도」, 「방문 열심히」의 「문」은 문을 여는 물음이 아니다.
+  /(?:^|[^가-힣]|가게|매장|상점)문\s*(?:을\s*)?(?:열|여(?!쭤|쭙))/,
   /^\s*(오늘|지금|내일|모레|주말|이번\s*주말|평일|공휴일|명절)\s*(에|에도|은|는|도)?\s*(해요|하나요|하세요|하죠|합니까|해)\s*[?？.!~ㅠㅜㅎㅋ]*\s*$/,
 ];
+
+/**
+ * 다시 봄(12-29, B35): 제목이 **부대 요금**(「주차 요금」, 「배달 요금」, 「포장 요금」, 「추가 요금」)이면
+ * 손님이 그 말을 했을 때만 맞는 대목이다. 「가격이 얼마예요?」에 「주차 요금 30분 1,000원」이 메뉴보다 먼저 나갔다.
+ * 「수강권 가격」, 「메뉴 및 가격」처럼 가게가 파는 것의 값은 그대로 맞는 대목이다(이름만으로는 상품과 부대 요금을 가를 수 없어 낱말 목록으로 본다).
+ */
+const SIDE_CHARGE_RE = /주차|배달|배송|택배|포장|추가|야간|심야|휴일|취소|위약|환불|연체|수수료|보증|예약금|대관|사물함|락커|콜키지|샤워|출장/g;
+function isOtherPrice(entry: KBEntry, text: string): boolean {
+  if (!TOPIC_TERMS.pricing.some((t) => entry.question.includes(t))) return false;
+  const side = entry.question.match(SIDE_CHARGE_RE) ?? [];
+  return side.some((w) => !text.includes(w));
+}
 
 /**
  * 다시 봄(12-29): **제목(대표 질문)을 먼저** 본다. 검색어까지 한 번에 보면 「휴무 안내」 대목 본문의
@@ -194,13 +207,15 @@ function docByTopic(intent: string, text: string, docs: KBEntry[], titleOnly = f
   const key =
     intent === 'location' && /주차/.test(text) ? 'parking' : intent === 'contact' && /메일/.test(text) ? 'email' : intent;
   const terms = TOPIC_TERMS[key] ?? [];
+  // 요금은 부대 요금 대목으로 답하면 틀린 값이 되므로 그 대목을 건너뛴다(B35 다시 봄).
+  const skip = (e: KBEntry) => key === 'pricing' && isOtherPrice(e, text);
   for (const term of terms) {
-    const entry = docs.find((e) => e.question.includes(term));
+    const entry = docs.find((e) => e.question.includes(term) && !skip(e));
     if (entry) return { entry, term };
   }
   if (titleOnly) return null;
   for (const term of terms) {
-    const entry = docs.find((e) => (e.keywords ?? []).join(' ').includes(term));
+    const entry = docs.find((e) => (e.keywords ?? []).join(' ').includes(term) && !skip(e));
     if (entry) return { entry, term };
   }
   return null;
@@ -1058,7 +1073,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
          * 「평일 몇 시까지 해요?」는 운영시간 규칙이 잡지만 문서의 「운영 시간」 대목과 겹치는 낱말이
          * 없어, 올린 문서(평일 밤 10시) 대신 고원 기본 안내(평일 09:00~18:00)가 나갔다.
          */
-        const docHit = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        const found = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
+        const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
           const better = topicOverride(r.intent, text, docHit, docs);
