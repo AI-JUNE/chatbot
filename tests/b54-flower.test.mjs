@@ -38,6 +38,37 @@ test('B54: 「장례식 화환」은 근조화환 대목을 답하거나 후보�
   }
 });
 
+// B54 나머지(12-30): 기대값은 결과 보기 전에 적었다(작업자가 붙인 정답이며 사람 검수 전).
+const FLOWER_SAME_DAY = `${FLOWER}\n당일 주문: 오후 3시까지 주문하면 당일 배달`;
+
+test('B54: 「오늘 받을 수 있어요?」, 「몇 시까지 주문해야 오늘 와요?」는 당일 주문 대목으로 답한다', async () => {
+  const chat = await fresh(FLOWER_SAME_DAY);
+  for (const q of ['오늘 받을 수 있어요?', '몇 시까지 주문해야 오늘 와요?', '당일 배송 되나요?', '오늘 안에 도착하나요?']) {
+    const r = chat.replyTo(q, sid());
+    assert.match(r.reply, /오후 3시까지 주문하면 당일 배달/, q);
+  }
+});
+
+test('B54: 받는 날 물음이 아니거나 이미 주문한 것이 안 온 말은 당일 대목으로 답하지 않는다', async () => {
+  const chat = await fresh(FLOWER_SAME_DAY);
+  assert.match(chat.replyTo('오늘 영업해요?', sid()).reply, /매일 9시~21시/);
+  for (const q of ['오늘 가도 돼요?', '오늘 받기로 했는데 아직 안 왔어요', '오늘 온다더니 왜 안 와요?']) {
+    assert.doesNotMatch(chat.replyTo(q, sid()).reply, /당일 배달/, q);
+  }
+});
+
+test('B54: 당일 대목이 없으면 지어내지 않고, 「추석 당일 휴무」만 있으면 그 대목으로 받는 날을 답하지 않는다', async () => {
+  const chat = await fresh(FLOWER);
+  const r = chat.replyTo('오늘 받을 수 있어요?', sid());
+  assert.doesNotMatch(r.reply, /휴무|3시까지/);
+});
+
+test('B54: 당일 대목이 둘이면 어느 것인지 확답하지 않는다', async () => {
+  const chat = await fresh(`${FLOWER}\n배송: 오후 2시 전 주문은 당일 발송\n퀵: 당일 퀵 배달 15,000원`);
+  const r = chat.replyTo('오늘 받을 수 있어요?', sid());
+  assert.doesNotMatch(r.reply, /^배송:|^퀵:/);
+});
+
 test('B54: 안내에 없는 것(화분)은 값으로 답하지 않는다', async () => {
   const chat = await fresh(FLOWER);
   assert.doesNotMatch(chat.replyTo('화분 있어요?', sid()).reply, /\d[\d,]*원/);

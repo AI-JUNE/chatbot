@@ -261,6 +261,25 @@ const PAY_ASK_RE = /카드|현금|계좌\s*이체|할부|페이(?!지)|지역\s*
 const TAIL_LEAD_OK_RE = /^(?:그|이|저|혹시|좀|지금|오늘|보통|기본|일반|제일|가장|그냥|요즘|혹은|또|그리고|근데|저기|여기|그럼|그러면|그런데|그럼요|저기요|혹시요|아|어|네|음|여기서|거기|거기서|여기는|거기는|그거|이거|저거|제가|저는|저도|저희|우리|아까|다시|대략|대충)$/;
 /** B52: 제목 뒷부분 앞의 수 세는 말 — 「명」, 「한 명」의 「명」, 「두명」, 「1인」의 「인」, 「한 사람」. */
 const COUNT_LEAD_RE = /^(?:한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)?(?:명|인|분|사람)$/;
+/**
+ * B54(12-29 밤): 오늘 받을 수 있는지 묻는 말 — 「오늘 받을 수 있어요?」, 「몇 시까지 주문해야 오늘 와요?」, 「당일 배송 되나요?」.
+ * 꽃집 안내의 「당일 주문: 오후 3시까지 주문하면 당일 배달」과 겹치는 낱말이 없어 못 찾거나, 운영시간 규칙이 영업시간 대목을 답했다.
+ * 「오늘 영업해요?」, 「오늘 와도 돼요?」(찾아가는 말), 「오늘 예약 돼요?」는 아니다.
+ */
+const SAME_DAY_ASK_RE = /(?:오늘|당일|금일)\s*(?:안에|중에|중으로|내로|내에|안으로)?\s*(?:바로\s*)?(?:받|와요|와\s*[?？]|오나|올까|와야|오는지|도착|배달|배송|발송|출고|수령|픽업)/;
+/** 대목에 당일 받기가 적혀 있다 — 「당일 배달」, 「오늘 발송」, 「당일 주문」. 「추석 당일 휴무」는 아니다. */
+const SAME_DAY_IN_RE = /(?:당일|오늘|금일)\s*(?:주문|배달|배송|발송|출고|수령|픽업|도착|퀵)/;
+/** 이미 주문한 것이 안 왔다는 말 — 「오늘 받기로 했는데 아직 안 왔어요」는 묻는 말이 아니라 배송 문제라 종전 길(접수)로 둔다. */
+// 다시 봄(12-30): 「오늘 받은 물건 반품돼요?」, 「오늘 도착한 상품이 깨졌어요」처럼 이미 받은 것을 말하면 배송 안내가 아니다.
+const SAME_DAY_DENY_RE = /안\s*(?:왔|와|오|옵)|못\s*받|아직|왜|늦|기로|했는데|분실|파손|취소|받은|받았|도착한|도착했|왔어|왔는데|배송된|배달된|반품|교환|환불|깨|고장|불량|하자/;
+function sameDayDoc(text: string, docs: KBEntry[]): KBEntry | null {
+  if (!SAME_DAY_ASK_RE.test(text) || SAME_DAY_DENY_RE.test(text)) return null;
+  const hits = docs.filter((e) => SAME_DAY_IN_RE.test(`${e.question} ${e.answer}`));
+  const titled = hits.filter((e) => /당일|오늘/.test(e.question));
+  // 맞는 대목이 여럿이면 어느 것인지 몰라 지어내지 않고 넘긴다(제목에 당일이 든 대목이 하나면 그 대목).
+  if (titled.length === 1) return titled[0];
+  return hits.length === 1 ? hits[0] : null;
+}
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
 const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
@@ -1149,12 +1168,27 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
        */
       if (!tenant && r.escalate !== true && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
         const docs = entriesFor(tenant).filter((e) => e.id.startsWith('doc_'));
+        // B54: 「몇 시까지 주문해야 오늘 와요?」는 운영시간 규칙이 잡고 규칙 이름을 붙인 재검색이 영업시간 대목을 골랐다.
+        // 오늘 받을 수 있는지 묻는 말이고 당일 주문·배달이 적힌 대목이 하나면 그 대목이 먼저다.
+        const sameDay = docs.length ? sameDayDoc(text, docs) : null;
+        if (sameDay) {
+          updateSession(sessionId, { pendingSuggestions: undefined });
+          return kbReply(sameDay, text, [{ keyword: '당일', kind: 'keyword' }], 2);
+        }
         /**
          * 질문만으로 문서가 안 걸리면 **그 규칙이 무엇에 관한 것인지**(이름)를 붙여 한 번 더 찾는다 (B3).
          * 「평일 몇 시까지 해요?」는 운영시간 규칙이 잡지만 문서의 「운영 시간」 대목과 겹치는 낱말이
          * 없어, 올린 문서(평일 밤 10시) 대신 고원 기본 안내(평일 09:00~18:00)가 나갔다.
          */
-        const foundRaw = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        const plainHit = docs.length ? matchKnowledge(text, 2, docs) : null;
+        // 다시 봄(12-30, B52): 「바베큐 가격」은 손님 말만으로는 「바비큐」 대목이 안 걸리고, 규칙 이름(요금)을 붙인 재검색이
+        // 「객실 요금: 120,000원」을 골라 틀린 값을 냈다. 손님이 다른 말로 부른 가격 대목 제목이 하나 있으면 그 재검색보다 먼저다.
+        const calledPrice = !plainHit && r.intent === 'pricing' && docs.length ? priceByTitle(text, docs) : null;
+        if (calledPrice) {
+          updateSession(sessionId, { pendingSuggestions: undefined });
+          return kbReply(calledPrice, text, [{ keyword: calledPrice.question.replace(/에 대해 알려주세요$/, ''), kind: 'keyword' }], 2);
+        }
+        const foundRaw = docs.length ? plainHit ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
         // B45: 규칙이 잡은 말도 B44 와 같다 — 「초등학생 수강료 얼마예요?」가 「수강」 하나로 환불 대목(「수강 시작 전 전액」)에 답했다.
         const found = foundRaw && soleWordMissesCore(text, foundRaw, docs) ? null : foundRaw;        // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
         const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
@@ -1270,6 +1304,14 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
+  }
+
+  // B54: 「오늘 받을 수 있어요?」는 안내문의 「당일 주문」과 겹치는 낱말이 없어 못 찾았다(「오늘 ↔ 당일」을 다른 말로 묶으면
+  // 「오늘 영업해요?」가 당일 주문 대목에 걸려 묶지 않는다). 받는 날을 묻는 말일 때만 당일 대목으로 답한다.
+  const sameDay = docEntries.length ? sameDayDoc(text, docEntries) : null;
+  if (sameDay) {
+    updateSession(sessionId, { pendingSuggestions: undefined });
+    return kbReply(sameDay, text, [{ keyword: '당일', kind: 'keyword' }], 2);
   }
 
   // B34: 「오늘 영업해요?」, 「지금 문 열었어요?」, 「내일 오픈해요?」는 어느 규칙에도 자료 낱말에도 걸리지 않아
