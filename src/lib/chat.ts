@@ -231,7 +231,13 @@ function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
     for (let k = 2; k < head.length; k++) {
       const tail = head.slice(-k);
       if (PRICE_WORD_RE.test(tail)) continue;
-      if (new RegExp(`(?<![가-힣])${tail}`).test(low)) return true;
+      const at = new RegExp(`(?<![가-힣])${tail}`).exec(low);
+      if (!at) continue;
+      // 다시 봄(12-29 네일숍): 「발 네일 얼마예요?」가 「젤네일」의 「네일」로 젤네일 값을 답했다. 뒷부분 바로 앞에 손님이 다른 말을
+      // 붙였고(「발」, 「수입」) 그 말이 이 대목에 없으면 다른 것을 묻는 말이라 치지 않는다(지어내지 않고 넘긴다).
+      const lead = /([가-힣]+)\s*$/.exec(low.slice(0, at.index));
+      if (lead && !TAIL_LEAD_OK_RE.test(lead[1]) && !compact(`${head} ${e.answer}`).includes(lead[1])) continue;
+      return true;
     }
     return false;
   });
@@ -239,6 +245,8 @@ function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
 }
 /** B43: 제목 뒷부분으로 치지 않는 값 말 — 「기본요금」, 「배달비용」, 「입장료」의 뒷부분만으로는 어느 값인지 모른다. */
 const PRICE_WORD_RE = /^(?:요금|가격|비용|금액|이용료|입장료|사용료|대여료|수수료|할인|메뉴|가격표|요금표)$/;
+/** 제목 뒷부분 앞에 와도 다른 것을 가리키지 않는 말(「혹시 미백 비용」, 「그 맥주」, 「기본 미백」). */
+const TAIL_LEAD_OK_RE = /^(?:그|이|저|혹시|좀|지금|오늘|보통|기본|일반|제일|가장|그냥|요즘|혹은|또|그리고|근데|저기|여기)$/;
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
 const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
