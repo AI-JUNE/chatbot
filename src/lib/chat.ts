@@ -177,6 +177,13 @@ const TOPIC_TERMS: Record<string, string[]> = {
   contact: ['전화', '연락처', '대표번호'],
   email: ['이메일', '메일'],
 };
+/** B34: 문을 여는지 묻는 말 — 「오늘 영업해요?」, 「문 열었어요?」, 「내일 오픈해요?」, 「주말에도 하나요?」. 「영업팀」, 「영업 담당자」는 아니다. */
+const OPEN_ASK_RE: RegExp[] = [
+  /(영업|오픈)\s*(을\s*)?(해|하|했|중|합|안\s*해|안\s*하)/,
+  /문\s*(을\s*)?(열|여)/,
+  /^\s*(오늘|지금|내일|모레|주말|이번\s*주말|평일|공휴일|명절)\s*(에|에도|은|는|도)?\s*(해요|하나요|하세요|하죠|합니까|해)\s*[?？.!~ㅠㅜㅎㅋ]*\s*$/,
+];
+
 /**
  * 다시 봄(12-29): **제목(대표 질문)을 먼저** 본다. 검색어까지 한 번에 보면 「휴무 안내」 대목 본문의
  * 「영업시간 외에는…」, 「공지」의 「매장 위치 이전…」이 제목이 「영업시간」, 「주소」인 대목보다 먼저 걸렸다.
@@ -1118,6 +1125,17 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
+  }
+
+  // B34: 「오늘 영업해요?」, 「지금 문 열었어요?」, 「내일 오픈해요?」는 어느 규칙에도 자료 낱말에도 걸리지 않아
+  // 가게 안내를 올려도 「이해하지 못했습니다」로 갔다. 올린 문서에 영업시간 대목이 있을 때만 그 대목으로 답한다
+  // (자료가 없으면 그대로 — 기본 운영시간 안내로 넓히지 않는다).
+  if (docEntries.length && OPEN_ASK_RE.some((re) => re.test(text))) {
+    const topic = docByTopic('hours', text, docEntries);
+    if (topic) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
+    }
   }
 
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
