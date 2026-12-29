@@ -6,7 +6,7 @@
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
 import { applyAnswerStyle } from '@/lib/botSettings';
-import { matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
+import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
@@ -17,10 +17,13 @@ import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
 import { appendTurn, getSession, setSlot, updateSession } from '@/lib/session';
 import { createTicket, queuePosition } from '@/lib/escalation';
 import { afterHoursLine } from '@/lib/hours';
+import { mixedHandoff } from '@/lib/mixedHandoff';
+import { bookingDemoEnabled, endBookingFlow, handleBookingTurn } from '@/lib/bookingDemo';
 import { resolveKakaoChannel, shouldOfferKakao } from '@/lib/kakaoChannel';
 import { buildHandoffSummary, maskPii, type HandoffReason } from '@/lib/handoff';
 import { findContact, takeContact, takeContactOnly, type ContactTake } from '@/lib/pii';
 import { clamp, envNumber } from '@/lib/num';
+import { oneLine } from '@/lib/text';
 import { isSkip, pickNumber } from '@/lib/choice';
 import { generateGroundedAnswer, type CompleteOptions, type GroundingDoc, type LLMFailureReason, type LLMMessage } from '@/lib/llm';
 import {
@@ -29,6 +32,7 @@ import {
   collectedSlots,
   formForIntent,
   getForm,
+  MAX_SLOT_VALUE_LEN,
   promptFor,
   renderCollected,
   startForm,
@@ -160,6 +164,86 @@ function entriesFor(tenant: TenantContext | null): KBEntry[] {
 }
 
 /** KB 항목으로 응답을 만들 때 근거 인용을 함께 붙인다. */
+/**
+ * 운영시간·위치 규칙이 잡은 질문을 올린 문서의 그 주제 대목으로 돌린다 (B27).
+ * 「몇 시까지 해요?」, 「어디에 있어요?」는 문서의 「영업시간」, 「위치」 대목과 겹치는 낱말이 없어
+ * 고원 기본 안내(평일 09:00~18:00, 방문 상담 안내)가 나갔다. 앞의 낱말일수록 먼저 보고, 대목의 질문과 검색어만 본다.
+ */
+const TOPIC_TERMS: Record<string, string[]> = {
+  hours: ['영업시간', '영업 시간', '운영시간', '운영 시간', '여는 시간', '오픈 시간', '이용시간', '이용 시간'],
+  location: ['주소', '위치', '오시는 길', '오시는길', '찾아오시는', '약도'],
+  parking: ['주차'],
+  // B29: 「연락처가 어떻게 되나요?」가 올린 전화번호 대신 기본 안내로 답하던 것. 메일을 물으면 메일 대목만 본다.
+  contact: ['전화', '연락처', '대표번호'],
+  email: ['이메일', '메일'],
+  // B35: 가게 안내에 「메뉴: 파스타 15,000원」을 올려도 「가격이 얼마예요?」에 고원 요금 안내(이용 규모, 견적)가 나갔다.
+  pricing: ['가격', '요금', '메뉴', '이용료', '비용', '금액'],
+};
+/** B34: 문을 여는지 묻는 말 — 「오늘 영업해요?」, 「문 열었어요?」, 「내일 오픈해요?」, 「주말에도 하나요?」. 「영업팀」, 「영업 담당자」는 아니다. */
+const OPEN_ASK_RE: RegExp[] = [
+  /(영업|오픈)\s*(을\s*)?(해|하|했|중|합|안\s*해|안\s*하)/,
+  // 다시 봄(12-29): 「주문 여러 개」, 「질문 여쭤봐도」, 「창문 열어도」, 「방문 열심히」의 「문」은 문을 여는 물음이 아니다.
+  /(?:^|[^가-힣]|가게|매장|상점)문\s*(?:을\s*)?(?:열|여(?!쭤|쭙))/,
+  /^\s*(오늘|지금|내일|모레|주말|이번\s*주말|평일|공휴일|명절)\s*(에|에도|은|는|도)?\s*(해요|하나요|하세요|하죠|합니까|해)\s*[?？.!~ㅠㅜㅎㅋ]*\s*$/,
+];
+/** B36: 사람 수를 묻는 말 — 「몇 명」, 「10명」, 「인원」, 「정원」. 「몇 분 걸려요」(시간), 「몇 인분」(음식 양)은 아니다. */
+const HEADCOUNT_ASK_RE = /몇\s*명|몇\s*인(?!분|치)|\d+\s*명|인원|정원/;
+/** 다시 봄(12-29): 「정원 있어요?」, 「정원도 있나요?」는 뜰(정원)이 있는지 묻는 말이다 — 사람 수 물음에서 뺀다. */
+const GARDEN_ASK_RE = /정원\s*(?:이|은|도)?\s*(?:있|없)/g;
+/** 대목 본문에 사람 수가 적혀 있다 — 「20명」, 「4인석」, 「최대 8인」. 「1인분」, 「1인당 15,000원」(값), 「55인치」는 아니다. */
+const HEADCOUNT_IN_RE = /\d+\s*(?:명|인(?!분|당|치))/;
+const HEADCOUNT_TITLE_RE = /인원|정원|단체|수용|규모/;
+/** B38: 몇 층인지 묻는 말 — 「몇 층이에요?」, 「매장 몇 층에 있어요?」. 대목 본문의 「3층」, 「지하 1층」으로 답한다. */
+const FLOOR_ASK_RE = /몇\s*층/;
+const FLOOR_IN_RE = /\d+\s*층/;
+const FLOOR_TITLE_RE = /위치|주소|오시는|찾아오|매장|건물/;
+
+/**
+ * 다시 봄(12-29, B35): 제목이 **부대 요금**(「주차 요금」, 「배달 요금」, 「포장 요금」, 「추가 요금」)이면
+ * 손님이 그 말을 했을 때만 맞는 대목이다. 「가격이 얼마예요?」에 「주차 요금 30분 1,000원」이 메뉴보다 먼저 나갔다.
+ * 「수강권 가격」, 「메뉴 및 가격」처럼 가게가 파는 것의 값은 그대로 맞는 대목이다(이름만으로는 상품과 부대 요금을 가를 수 없어 낱말 목록으로 본다).
+ */
+const SIDE_CHARGE_RE = /주차|배달|배송|택배|포장|추가|야간|심야|휴일|취소|위약|환불|연체|수수료|보증|예약금|대관|사물함|락커|콜키지|샤워|출장/g;
+function isOtherPrice(entry: KBEntry, text: string): boolean {
+  if (!TOPIC_TERMS.pricing.some((t) => entry.question.includes(t))) return false;
+  const side = entry.question.match(SIDE_CHARGE_RE) ?? [];
+  return side.some((w) => !text.includes(w));
+}
+
+/**
+ * 다시 봄(12-29): **제목(대표 질문)을 먼저** 본다. 검색어까지 한 번에 보면 「휴무 안내」 대목 본문의
+ * 「영업시간 외에는…」, 「공지」의 「매장 위치 이전…」이 제목이 「영업시간」, 「주소」인 대목보다 먼저 걸렸다.
+ */
+function docByTopic(intent: string, text: string, docs: KBEntry[], titleOnly = false): { entry: KBEntry; term: string } | null {
+  const key =
+    intent === 'location' && /주차/.test(text) ? 'parking' : intent === 'contact' && /메일/.test(text) ? 'email' : intent;
+  const terms = TOPIC_TERMS[key] ?? [];
+  // 요금은 부대 요금 대목으로 답하면 틀린 값이 되므로 그 대목을 건너뛴다(B35 다시 봄).
+  const skip = (e: KBEntry) => key === 'pricing' && isOtherPrice(e, text);
+  for (const term of terms) {
+    const entry = docs.find((e) => e.question.includes(term) && !skip(e));
+    if (entry) return { entry, term };
+  }
+  if (titleOnly) return null;
+  for (const term of terms) {
+    const entry = docs.find((e) => (e.keywords ?? []).join(' ').includes(term) && !skip(e));
+    if (entry) return { entry, term };
+  }
+  return null;
+}
+
+/**
+ * 문서 찾기가 **낱말 하나로** 고른 대목의 제목이 그 주제가 아닌데, 제목이 그 주제인 대목이 따로 있으면
+ * 그쪽으로 돌린다 (B27 다시 봄) — 「주소가 어디예요?」가 「이메일 주소는…」 대목으로 답하던 자리.
+ */
+function topicOverride(intent: string, text: string, hit: { entry: KBEntry; matched: unknown[] }, docs: KBEntry[]): { entry: KBEntry; term: string } | null {
+  if (!TOPIC_TERMS[intent] || hit.matched.length !== 1) return null;
+  const titled = docByTopic(intent, text, docs, true);
+  if (!titled || titled.entry.id === hit.entry.id) return null;
+  const own = docByTopic(intent, text, [hit.entry], true);
+  return own ? null : titled;
+}
+
 function kbReply(entry: KBEntry, query: string, matched: { keyword: string; kind: string }[] = [], score = 3): ChatReply {
   return {
     reply: entry.answer,
@@ -464,6 +548,45 @@ function slotFormsEnabled(): boolean {
   return process.env.CHAT_SLOT_FORMS !== 'false';
 }
 
+/**
+ * 내장 안내가 **다음 답을 받겠다고 말하는** 규칙 (B29).
+ *
+ * 「예약자 성함과 기존 예약 일시를 입력해 주시면」, 「주문번호를 남겨 주시면」이라고 해 놓고 손님이
+ * 적으면 종전에는 「질문을 정확히 이해하지 못했습니다」를 받았고 접수도 남지 않았다. 이 규칙들은
+ * 안내 다음 턴의 답을 받아 접수 한 건을 만든다(새 예약·장애 신고는 접수 폼이 따로 받는다).
+ */
+const DETAIL_INTENTS = new Set(['reservation_change', 'delivery', 'refund', 'cancel', 'pricing']);
+
+/** 물음이나 다른 부탁으로 읽히는 말 — 받은 답이 아니라 새 질문으로 처리한다. */
+const DETAIL_QUESTION_RE =
+  /([?？]|얼마|어떻게|어디|언제|왜|뭐|무엇|무슨|몇\s*(시|일|개|분|번|명)?\s*(인가|예요|이에요|에요|나요|까요|지)|(알려|가르쳐|안내해|보여|연결해)\s*(주|줘)|(나요|까요|가요|는지|니까|습니까|죠|ㄴ가)\s*[.!~]*\s*$)/;
+
+/** 날짜·번호·시각처럼 접수에 쓸 값이 들어 있는가. 그런 값 없는 맞장구(「네」, 「알겠어요」)는 답으로 보지 않는다. */
+const DETAIL_VALUE_RE =
+  /([0-9０-９]|오늘|내일|모레|글피|이번\s*주|다음\s*주|[월화수목금토일]요일|말일|월말|(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|열한|열두)\s*시)/;
+
+/** 주문(계약) 번호를 남기라고 한 안내와, 번호 하나만 보낸 답(전화번호 꼴은 아님). */
+const ORDER_NO_INTENTS = new Set(['delivery', 'refund']);
+const BARE_ORDER_NO_RE = /^\s*(?!01[016-9])\d[\d-]{5,}\d\s*(이요|요|입니다|이에요|예요)?\s*[.!]?\s*$/;
+
+/**
+ * 「상담원 3명 규모예요」처럼 **사람 수로 규모를 말한 답** — 요금 안내가 「이용 규모」를 물었으므로 사람을 부르는 말이 아니다.
+ * 연결·통화·바꿔 같은 부탁 말이 함께 있으면 그대로 사람을 부르는 말로 본다.
+ */
+const STAFF_SCALE_RE = /(상담원|상담사|직원|사람)\s*\d+\s*(명|인)/;
+const PERSON_ASK_RE = /(연결|바꿔|바꾸|통화|불러|원해|원합니다)/;
+function isStaffScale(intent: string, text: string): boolean {
+  return intent === 'pricing' && STAFF_SCALE_RE.test(text) && !PERSON_ASK_RE.test(text);
+}
+
+/** 안내 다음 턴의 말이 그 안내가 받겠다고 한 답인가. */
+function isDetailAnswer(text: string, scale = false): boolean {
+  const t = text.trim();
+  if (!t || t.length > MAX_SLOT_VALUE_LEN) return false;
+  if ((!scale && AGENT_REQUEST_RE.test(t)) || DETAIL_QUESTION_RE.test(t)) return false;
+  return DETAIL_VALUE_RE.test(t);
+}
+
 /** 폼 정의의 라벨을 이관 요약에 그대로 쓰기 위한 맵. */
 function labelsOf(form: FormSpec): Record<string, string> {
   const out: Record<string, string> = {};
@@ -481,6 +604,46 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   if (!text) return { reply: '메시지를 입력해 주세요.', intent: 'empty', escalate: false, source: 'empty', confidence: 1 };
 
   const ctx = getSession(sessionId);
+
+  // 0-a) 예약 조회·변경·취소 시연 흐름(B5) — 스위치(CHAT_BOOKING_DEMO)가 켜졌을 때 기본 대화에서만.
+  //      사람을 찾는 말은 흐름을 끝내고 일반 흐름(상담원 규칙)으로 넘긴다.
+  if (!tenant && bookingDemoEnabled()) {
+    if (AGENT_REQUEST_RE.test(text)) endBookingFlow(sessionId);
+    else {
+      const turn = handleBookingTurn(sessionId, text);
+      if (turn && turn.handoff) {
+        const reasonCode: HandoffReason = turn.handoff === 'verify_failed' ? 'max_retry' : 'error';
+        const { ticket, created } = createTicket({
+          sessionId,
+          tenant: tenantOf(sessionId),
+          reason: `rule:booking_${turn.handoff}`,
+          message: text,
+          summary: summaryFor(sessionId, reasonCode),
+        });
+        updateSession(sessionId, {
+          awaitingContact: !ticket.contact,
+          ticketId: ticket.id,
+          pendingSuggestions: undefined,
+          handoffReason: reasonCode,
+          lowConfidenceStreak: 0,
+        });
+        const head = created ? `\n접수번호는 ${ticket.id}입니다.` : `\n기존 접수(${ticket.id})에 이어서 처리합니다.`;
+        return {
+          reply: `${turn.reply}${head}${contactTail(ticket, ' 연락받을 전화번호나 이메일을 입력하면 순서대로 연락합니다. 입력하지 않으려면 "건너뛰기"를 입력하세요.')}`,
+          intent: turn.intent,
+          escalate: true,
+          source: 'context',
+          ticketId: ticket.id,
+          confidence: SOURCE_CONFIDENCE.context,
+          handoffReason: reasonCode,
+        };
+      }
+      if (turn) {
+        updateSession(sessionId, { pendingSuggestions: undefined });
+        return { reply: turn.reply, intent: turn.intent, escalate: false, source: 'context', confidence: SOURCE_CONFIDENCE.context };
+      }
+    }
+  }
 
   // 0-0) 멀티턴 슬롯 수집 진행 중 — 이번 턴을 해당 항목의 답변으로 우선 해석한다.
   //      (번호 선택·연락처 수집보다 앞선다. 폼 안에서 번호·연락처를 물어보는 단계가 있기 때문이다.)
@@ -831,8 +994,64 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     };
   };
 
-  // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
   const pre = prepare(text);
+
+  // 0-c) 안내가 받겠다고 한 답 (B29) — 성함·일시·주문번호·결제일·해지 희망일·이용 규모를 적으면 접수한다.
+  //      물음이나 사람을 찾는 말, 값이 없는 말은 접수하지 않고 아래 일반 흐름으로 답한다.
+  if (ctx.awaitingDetail) {
+    const asked = ctx.awaitingDetail;
+    updateSession(sessionId, { awaitingDetail: undefined });
+    const scale = isStaffScale(asked.intent, text);
+    const urgentRule = RULES.some((r) => r.escalate === true && !(scale && r.intent === 'agent') && matchRule(r, text, pre.compact));
+    if (!urgentRule && isDetailAnswer(text, scale)) {
+      const reasonCode: HandoffReason = 'customer_request';
+      const got = takeContact(text);
+      const contact = got.ok ? got.value : undefined;
+      if (contact) setSlot(sessionId, 'contact', contact);
+      // 주문번호를 물은 안내 뒤에 번호만 보내면(「20261229-0001」) 그 이름을 붙여 적는다 — 붙이지 않으면 계좌로 가려져 접수에 남지 않는다.
+      const said =
+        ORDER_NO_INTENTS.has(asked.intent) && BARE_ORDER_NO_RE.test(text) && !contact ? `주문번호 ${text.trim()}` : text;
+      const { ticket, created } = createTicket({
+        sessionId,
+        tenant: tenantOf(sessionId),
+        reason: `rule:${asked.intent}`,
+        reasonCode,
+        message: `[${asked.label}] ${said}`,
+        ...(contact ? { contact } : {}),
+        summary: summaryFor(sessionId, reasonCode),
+      });
+      updateSession(sessionId, {
+        awaitingContact: !ticket.contact,
+        ticketId: ticket.id,
+        pendingSuggestions: undefined,
+        handoffReason: reasonCode,
+        lowConfidenceStreak: 0,
+      });
+      const q = queuePosition(ticket.id);
+      return {
+        reply:
+          `${asked.label} 내용을 접수했습니다. 접수번호는 ${ticket.id}입니다.` +
+          renumberedLine(ctx.ticketId, ticket.id, created) +
+          (q ? ` 현재 접수 순번은 ${q.position}번입니다.` : '') +
+          afterHoursLine(tenantOf(sessionId)) +
+          `\n- 남기신 내용: ${maskPii(oneLine(said)).text}\n` +
+          (created ? '' : '기존 접수에 이어서 기록했습니다. ') +
+          (ticket.contact
+            ? '상담사가 확인 후 순서대로 연락합니다.'
+            : '상담사가 확인 후 연락할 수 있도록 전화번호나 이메일을 입력해 주세요. 입력하지 않으려면 "건너뛰기"를 입력하세요.'),
+        intent: `rule:${asked.intent}:detail`,
+        escalate: false,
+        source: 'context',
+        ticketId: ticket.id,
+        handoffReason: reasonCode,
+        confidence: SOURCE_CONFIDENCE.context,
+        ...(q ? { queue: q } : {}),
+      };
+    }
+  }
+
+  // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
+  let docTie = false;
   for (const r of RULES) {
     // 테넌트 대화에서는 허용된 인텐트(인사·상담원 전환 등)만 쓴다.
     // 나머지는 테넌트 FAQ가 답해야 한다 — 다른 브랜드의 안내 문구가 새어 나가지 않게.
@@ -840,6 +1059,16 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
     const ov = getRuleOverride(r.intent);
     if (ov && ov.enabled === false) continue;
     if (matchRule(r, text, pre.compact)) {
+      // B11 — 앞 규칙(환불, 배송 등)이 먼저 걸려도 사람을 분명히 부르거나 강하게 불만을 말하면 접수로 잇는다.
+      if (r.escalate !== true) {
+        const want = mixedHandoff(text);
+        const hr = want ? RULES.find((x) => x.intent === want) : undefined;
+        const hov = hr ? getRuleOverride(hr.intent) : undefined;
+        if (hr && !(hov && hov.enabled === false) && !(tenant && !tenant.preset.allowedRuleIntents.includes(hr.intent))) {
+          const reply = tenant?.preset.ruleReplies?.[hr.intent] || hov?.reply || hr.reply;
+          return escalateWith(reply, hr.intent, POLICY_INTENTS.has(hr.intent) ? 'policy' : 'customer_request');
+        }
+      }
       /**
        * 운영자가 올린 문서가 이 질문에 답하면 **내장 안내보다 문서가 먼저다** (B2).
        *
@@ -850,10 +1079,30 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
        */
       if (!tenant && r.escalate !== true && !AGENT_REQUEST_RE.test(text) && !(slotFormsEnabled() && formForIntent(r.intent))) {
         const docs = entriesFor(tenant).filter((e) => e.id.startsWith('doc_'));
-        const docHit = docs.length ? matchKnowledge(text, 2, docs) : null;
+        /**
+         * 질문만으로 문서가 안 걸리면 **그 규칙이 무엇에 관한 것인지**(이름)를 붙여 한 번 더 찾는다 (B3).
+         * 「평일 몇 시까지 해요?」는 운영시간 규칙이 잡지만 문서의 「운영 시간」 대목과 겹치는 낱말이
+         * 없어, 올린 문서(평일 밤 10시) 대신 고원 기본 안내(평일 09:00~18:00)가 나갔다.
+         */
+        const found = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
+        const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
+          const better = topicOverride(r.intent, text, docHit, docs);
+          if (better) return kbReply(better.entry, text, [{ keyword: better.term, kind: 'keyword' }], 2);
           return kbReply(docHit.entry, text, docHit.matched, docHit.score);
+        }
+        // B27: 그래도 못 찾으면 규칙의 주제 낱말(영업시간, 주소, 주차)이 제목·검색어에 든 대목으로 답한다.
+        const topic = docs.length ? docByTopic(r.intent, text, docs) : null;
+        if (topic) {
+          updateSession(sessionId, { pendingSuggestions: undefined });
+          return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
+        }
+        // B31: 올린 두 대목이 같은 낱말 하나로 똑같이 걸렸으면 기본 안내로 덮지 않고 그 대목들을 후보로 보인다.
+        if (docs.length && isSoleKeywordTie(text, docs)) {
+          docTie = true;
+          break;
         }
       }
       const baseReply = tenant?.preset.ruleReplies?.[r.intent] || ov?.reply || r.reply;
@@ -874,7 +1123,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         };
       }
 
-      updateSession(sessionId, { pendingSuggestions: undefined });
+      // B29: 받겠다고 말한 내장 안내 그대로 나갈 때만 다음 답을 기다린다(운영자·고객사가 바꾼 문구는 그 약속을 하지 않을 수 있다).
+      const awaitsDetail = DETAIL_INTENTS.has(r.intent) && baseReply === r.reply;
+      updateSession(sessionId, {
+        pendingSuggestions: undefined,
+        awaitingDetail: awaitsDetail ? { intent: r.intent, label: r.label } : undefined,
+      });
       return { reply: baseReply, intent: r.intent, escalate: false, source: 'rule', confidence: SOURCE_CONFIDENCE.rule };
     }
   }
@@ -882,7 +1136,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // 1-b) 커스텀 시나리오 룰(관리 콘솔에서 키워드로 추가한 룰) — 내장 룰 다음, KB 이전.
   //      테넌트 대화에는 적용하지 않는다(콘솔 룰은 기본 테넌트 소유).
   const cr = tenant ? null : matchCustomRule(text);
-  if (cr) {
+  // B31: 올린 대목 후보를 보여야 하는 질문(docTie)은 콘솔 규칙으로도 덮지 않는다.
+  if (cr && !docTie) {
     if (cr.escalate) return escalateWith(cr.reply, cr.intent, 'policy');
     updateSession(sessionId, { pendingSuggestions: undefined });
     return { reply: cr.reply, intent: cr.intent, escalate: false, source: 'rule', confidence: SOURCE_CONFIDENCE.rule };
@@ -890,24 +1145,76 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
 
   // 2) 지식베이스(FAQ) 매칭 — 관리 콘솔 편집분(런타임 스토어) 사용
   const entries = entriesFor(tenant);
-  const kb = matchKnowledge(text, 2, entries);
+  /**
+   * 올린 문서(`doc_`)가 있으면 **문서만으로 먼저** 찾는다 (B19). 섞어 찾으면 문서에 결제 대목이 있어도 「카드 되나요」가
+   * 고원 기본 자료와 동점이라 후보 목록으로 가고, 「결제 청구 카드」는 기본 자료가 이겼다. 문서가 못 맞히면 종전과 같다.
+   * 고객사 대화는 고객사 자료만 보므로 그대로다.
+   */
+  const docEntries = tenant ? [] : entries.filter((e) => e.id.startsWith('doc_'));
+  const kb = (docEntries.length ? matchKnowledge(text, 2, docEntries) : null) ?? (docTie ? null : matchKnowledge(text, 2, entries));
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
   }
 
+  // B34: 「오늘 영업해요?」, 「지금 문 열었어요?」, 「내일 오픈해요?」는 어느 규칙에도 자료 낱말에도 걸리지 않아
+  // 가게 안내를 올려도 「이해하지 못했습니다」로 갔다. 올린 문서에 영업시간 대목이 있을 때만 그 대목으로 답한다
+  // (자료가 없으면 그대로 — 기본 운영시간 안내로 넓히지 않는다).
+  if (docEntries.length && OPEN_ASK_RE.some((re) => re.test(text))) {
+    const topic = docByTopic('hours', text, docEntries);
+    if (topic) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
+    }
+  }
+
+  // B36: 「몇 명까지 돼요?」, 「인원 제한 있어요?」, 「10명 가도 돼요?」, 「한 반에 몇 명이에요?」는 안내문의
+  // 「단체: 20명까지」, 「정원 6명」과 겹치는 낱말이 없어 「이해하지 못했습니다」로 갔다. 올린 문서에 사람 수가 적힌
+  // 대목이 있을 때만 그 대목으로 답한다(제목이 단체·인원·정원인 대목 먼저, 없으면 지어내지 않고 그대로).
+  if (docEntries.length && HEADCOUNT_ASK_RE.test(text.replace(GARDEN_ASK_RE, ' '))) {
+    const withCount = docEntries.filter((e) => HEADCOUNT_IN_RE.test(e.answer));
+    const entry = withCount.find((e) => HEADCOUNT_TITLE_RE.test(e.question)) ?? withCount[0];
+    if (entry) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(entry, text, [{ keyword: '인원', kind: 'keyword' }], 2);
+    }
+  }
+
+  // B38: 「몇 층이에요?」는 위치 대목(「성미산로 12, 3층」)과 겹치는 낱말이 없어 못 찾았다. 층이 적힌 대목이 있을 때만
+  // 그 대목으로 답한다(제목이 위치·주소·오시는 길인 대목 먼저, 없으면 그대로).
+  if (docEntries.length && FLOOR_ASK_RE.test(text)) {
+    const withFloor = docEntries.filter((e) => FLOOR_IN_RE.test(e.answer));
+    const entry = withFloor.find((e) => FLOOR_TITLE_RE.test(e.question)) ?? withFloor[0];
+    if (entry) {
+      updateSession(sessionId, { pendingSuggestions: undefined });
+      return kbReply(entry, text, [{ keyword: '층', kind: 'keyword' }], 2);
+    }
+  }
+
+  // B37: 「테라스 있어요?」(검색어 「테라스석」), 「룸 있어요?」(한 글자라 검색어에 없음)처럼 손님 말이 검색어보다 짧으면
+  // 못 찾았다. 핵심 낱말이 모두 한 올린 대목의 낱말과 맞을 때만 그 대목으로 답한다(맞는 대목이 여럿이거나 없으면 그대로).
+  const short = docEntries.length ? matchDocShortWord(text, docEntries) : null;
+  if (short) {
+    updateSession(sessionId, { pendingSuggestions: undefined });
+    return kbReply(short.entry, text, [{ keyword: short.word, kind: 'keyword' }], 2);
+  }
+
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
-  const suggestions: ChatSuggestion[] = searchKnowledge(text, 3, entries).map((e) => ({ id: e.id, question: e.question }));
+  // 다시 봄(12-29): 올린 문서에 후보가 있으면 후보도 문서에서만 — 문서 두 대목이 동점일 때 고원 기본 자료가 후보에 끼던 것.
+  const docSuggest = docEntries.length ? searchKnowledge(text, 3, docEntries) : [];
+  const suggestions: ChatSuggestion[] = (docSuggest.length ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
   updateSession(sessionId, { pendingSuggestions: suggestions.length ? suggestions : undefined });
 
   // 결정적 폴백 문구 — LLM이 없거나 실패해도 이 답변이 항상 남는다(빈 화면·무반응 금지).
+  // B30 다시 봄: 후보가 하나뿐이면 「번호(1~1)」가 아니라 「1번」으로 적는다.
+  const pick = suggestions.length === 1 ? '1번으로' : `번호(1~${suggestions.length})로`;
   const fallbackReply = tenant
     ? tenant.preset.unknownReply +
       (suggestions.length
-        ? `\n\n혹시 아래 질문 중 찾으시는 내용이 있나요? 번호(1~${suggestions.length})로 답하셔도 돼요.`
+        ? `\n\n혹시 아래 질문 중 찾으시는 내용이 있나요? ${pick} 답하셔도 돼요.`
         : '')
     : suggestions.length
-    ? '정확한 답을 찾지 못했습니다. 아래 질문 중 해당하는 내용이 있으면 번호(1~' + suggestions.length + ')로 답해 주세요. 없으면 "상담사"라고 입력해 주세요.'
+    ? '정확한 답을 찾지 못했습니다. 아래 질문 중 해당하는 내용이 있으면 ' + pick + ' 답해 주세요. 없으면 "상담사"라고 입력해 주세요.'
     : '질문을 정확히 이해하지 못했습니다. 내용을 조금 더 구체적으로 입력하시거나, 상담사 전환이 필요하면 "상담사"라고 입력해 주세요.';
   const fallbackConfidence = suggestions.length ? SUGGESTED_FALLBACK_CONFIDENCE : SOURCE_CONFIDENCE.fallback;
 

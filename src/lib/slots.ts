@@ -72,6 +72,12 @@ export interface DateTimeParts {
    * 없는 날을 **가까운 있는 날로 옮기지 않는다**(그 날은 고객이 말한 날이 아니다).
    */
   impossible?: string;
+  /**
+   * 오전·오후 표시 없이 1~6시를 말했다 (B26). `time` 은 적힌 수 그대로(「3시」 → 03:00)이고,
+   * 접수(`validateSlot`)는 이 표시가 있으면 확정하지 않고 오전인지 오후인지 되묻는다 —
+   * 「내일 3시」가 새벽 3시로 접수되던 자리다.
+   */
+  noMeridiem?: true;
 }
 
 /** 진행 중인 수집 상태. 세션(src/lib/session.ts)에 그대로 저장된다. */
@@ -250,7 +256,8 @@ function pad(n: number): string {
  * 콜론으로 적는다(「14:30」). 세 가지만 분으로 받는다 — 놓치는 쪽의 손해는 고객이 분을 한 번 더
  * 말하는 것이고, 단정하는 쪽의 손해는 말하지 않은 시각으로 접수되는 것이다.
  */
-const HOUR_KO = /(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분|\s*(반))?/;
+// 「3시간」은 시각이 아니다 (B26) — 종전에는 「2-3시간 걸려요」가 03:00 으로 읽혔다.
+const HOUR_KO = /(\d{1,2})\s*시(?!간)(?:\s*(\d{1,2})\s*분|\s*(반))?/;
 const HOUR_COLON = /(\d{1,2})\s*:\s*(\d{1,2})/;
 
 /**
@@ -262,13 +269,155 @@ const HOUR_COLON = /(\d{1,2})\s*:\s*(\d{1,2})/;
  */
 type Meridiem = 'am' | 'pm' | 'night' | 'day';
 
-const MERIDIEM_RE = /오전|아침|새벽|자정|오후|저녁|정오|낮|밤/g;
+const MERIDIEM_RE = /오전|아침|새벽|자정|오후|저녁|정오|점심|낮|밤/g;
 const MERIDIEM_KIND: Record<string, Meridiem> = {
   오전: 'am', 아침: 'am', 새벽: 'am',
   오후: 'pm', 저녁: 'pm',
   자정: 'night', 밤: 'night',
-  정오: 'day', 낮: 'day',
+  // 「점심 1시」는 13시다 (B26) — 종전에는 가림말 표에 없어 새벽 1시로 접수됐다.
+  정오: 'day', 점심: 'day', 낮: 'day',
 };
+
+/**
+ * 말한 시(1~12, 또는 24시 표기)를 반나절에 맞춰 24시로 바꾼다.
+ * `nextDay` 는 「밤 12시」·「밤 1시」처럼 **그 날 밤이 넘어간 자리**라 날짜를 하루 미뤄야 한다는 뜻이다 (B26).
+ * 종전에는 「밤 1시」를 13시로 읽었다 — 「1월 3일 밤 1시」가 그날 낮 1시로 접수됐다.
+ */
+function toHour24(spoken: number, half: Meridiem | null): { h: number; nextDay: boolean } {
+  if (half === 'pm') return { h: spoken < 12 ? spoken + 12 : spoken, nextDay: false };
+  if (half === 'am') return { h: spoken === 12 ? 0 : spoken, nextDay: false };
+  if (half === 'night') {
+    if (spoken === 12) return { h: 0, nextDay: true };
+    if (spoken >= 1 && spoken <= 5) return { h: spoken, nextDay: true };
+    return { h: spoken < 12 ? spoken + 12 : spoken, nextDay: false };
+  }
+  if (half === 'day' && spoken >= 1 && spoken <= 6) return { h: spoken + 12, nextDay: false };
+  return { h: spoken, nextDay: false };
+}
+
+/** 수 없이 반나절만 말한 답(「오후요」, 「pm」)의 가림말. 앞 턴에 오전·오후를 물었을 때만 쓴다. */
+function meridiemOnly(text: string): Meridiem | null {
+  const ascii = /(?:^|[^a-z])([ap])\.?\s?m\.?(?![a-z])/i.exec(text);
+  if (ascii) return ascii[1].toLowerCase() === 'p' ? 'pm' : 'am';
+  for (const m of text.matchAll(MERIDIEM_RE)) {
+    const kind = MERIDIEM_KIND[m[0]];
+    if (kind) return kind;
+  }
+  return null;
+}
+
+/**
+ * 말로 적은 시(「두 시」, 「세시 반」)와 시간 범위(「2-3시」)를 숫자 꼴로 고친다 (B26).
+ *
+ * 종전에는 「오후 두 시」를 못 읽어 몇 시인지 다시 물었고, 「오후 2-3시」는 날짜 식이
+ * 「2-3」을 **2월 3일**로 읽어 그 날로 접수됐다. 범위는 **시작 시각**으로 받는다(예약은 시작하는 때다).
+ * 낱말 수 앞은 글머리이거나 한글이 아닌 글자이거나 반나절 말이어야 한다(「가두시면」의 「두시」를 피한다).
+ */
+const HOUR_WORD_RE = /(^|[^가-힣]|오전|오후|저녁|아침|새벽|점심|정오|낮|밤)(\s*)(열두|열한|열|한|두|세|네|다섯|여섯|일곱|여덟|아홉)\s*시(?!간)/g;
+const HOUR_WORD_NUM: Record<string, number> = {
+  한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12,
+};
+const HOUR_RANGE_RE = /(\d{1,2})\s*[-~∼〜]\s*\d{1,2}\s*시(?!간)/g;
+
+function spokenToDigits(t: string): string {
+  return t
+    .replace(HOUR_WORD_RE, (_all, pre: string, sp: string, word: string) => `${pre}${sp}${HOUR_WORD_NUM[word]}시`)
+    .replace(HOUR_RANGE_RE, (_all, start: string) => `${start}시`);
+}
+
+/** 앞말을 거두는 말(「2시 말고 4시」). 마지막 것 뒤가 고객이 정한 값이다 (B26). */
+const NOT_THIS_RE = /말고|아니고|아니라/g;
+const WEEKDAYS = '일월화수목금토';
+const WEEKDAY_RE = /(이번\s*주|다다음\s*주|다음\s*주|담주|차주)?\s*([월화수목금토일])요일/;
+const AFTER_DAYS_RE = /(?:(\d{1,3})\s*일|(이틀|사흘|나흘)|(일주일)|(\d)\s*주)\s*(?:뒤|후|있다가|지나서)/;
+const WORD_DAYS: Record<string, number> = { 이틀: 2, 사흘: 3, 나흘: 4 };
+const DAY_ONLY_RE = /(?:^|[^\d:./\-])(\d{1,2})\s*일(?!\s*(?:간|동안|째|씩|치|전|분))/;
+
+type DatePart = { date: string | null; impossible: string | null };
+
+/**
+ * 글에서 날짜 하나를 읽는다. 못 찾으면 null(「날짜가 없다」 — 없는 날과 다르다).
+ * 차례: 연월일 → 월일 → 「3일 뒤」 → 오늘·내일·모레 → 요일 → 「30일」.
+ */
+function parseDatePart(t: string, now: Date): DatePart | null {
+  const iso = t.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+  const md = t.match(/(?:^|[^\d])(\d{1,2})\s*(?:월|[/.\-])\s*(\d{1,2})\s*(?:일)?/);
+  if (iso) {
+    const y = Number(iso[1]);
+    const m = Number(iso[2]);
+    const d = Number(iso[3]);
+    // 연도까지 적은 날은 **그 날이 달력에 있을 때만** 받는다 (DS 68-1) — 종전에는 「1~12월·
+    // 1~31일」만 보고 `2026-02-30` 을 그대로 실어 보냈다(운영자 화면에 없는 날이 접수로 선다).
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      if (isRealYmd(y, m, d)) return { date: `${y}-${pad(m)}-${pad(d)}`, impossible: null };
+      return { date: null, impossible: `${y}년 ${m}월 ${d}일` };
+    }
+    return { date: null, impossible: null };
+  }
+  if (md) {
+    const m = Number(md[1]);
+    const d = Number(md[2]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      // 연도 미기재 — 이미 지난 날짜면 내년으로 본다(예약은 미래가 기본).
+      //
+      // **없는 날을 넘기지 않는다** (DS 68-1): 종전에는 `normalizeYmd` 가 「2월 31일」을
+      // 3월 3일로 넘겨 주었고, 그 날이 그대로 확정돼 고객에게 되읽혔다. 달력에 있는 해만
+      // 고르고(윤년 2월 29일은 올해·내년에 없을 수 있다), 하나도 없으면 되묻는다.
+      const today = kstYmd(now);
+      const years = [today.y, today.y + 1].filter((y) => isRealYmd(y, m, d));
+      if (!years.length) return { date: null, impossible: `${m}월 ${d}일` };
+      const y = years.find((yy) => compareYmd({ y: yy, m, d }, today) >= 0) ?? years[years.length - 1];
+      return { date: ymdToString({ y, m, d }), impossible: null };
+    }
+    return { date: null, impossible: null };
+  }
+  const today = kstYmd(now);
+  const plus = (n: number): DatePart => ({ date: ymdToString(normalizeYmd(today.y, today.m, today.d + n)), impossible: null });
+
+  // 「3일 뒤」, 「이틀 후」, 「일주일 뒤」, 「2주 뒤」 (B26) — 종전에는 날짜를 다시 물었다.
+  const after = t.match(AFTER_DAYS_RE);
+  if (after) {
+    const n = after[1] ? Number(after[1]) : after[2] ? WORD_DAYS[after[2]] : after[3] ? 7 : Number(after[4]) * 7;
+    if (n >= 0 && n <= 366) return plus(n);
+  }
+  for (const [re, offset] of RELATIVE_DAYS) {
+    if (re.test(t)) return plus(offset);
+  }
+  // 요일 (B26). 앞말이 없으면 오늘부터 가장 가까운 그 요일(오늘이 그 요일이면 오늘), 「이번 주」는
+  // 월요일부터 일요일까지의 이번 주, 「다음 주」는 그다음 주. 이번 주의 지난 요일은 지난 날로 거절된다.
+  const wd = t.match(WEEKDAY_RE);
+  if (wd) {
+    const w = new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay();
+    const target = WEEKDAYS.indexOf(wd[2]);
+    const mon = (x: number) => (x + 6) % 7;
+    const pre = (wd[1] || '').replace(/\s/g, '');
+    const offset = !pre
+      ? (target - w + 7) % 7
+      : pre === '이번주'
+        ? mon(target) - mon(w)
+        : pre === '다다음주'
+          ? 14 - mon(w) + mon(target)
+          : 7 - mon(w) + mon(target);
+    return plus(offset);
+  }
+  // 달 없이 「30일」 (B26) — 이번 달의 그날이 오늘이거나 뒤면 이번 달, 지났으면 다음 달.
+  // 다음 달에 그날이 없으면(2월 30일) 옮기지 않고 없는 날로 알린다.
+  const day = t.match(DAY_ONLY_RE);
+  if (day) {
+    const d = Number(day[1]);
+    if (d >= 1 && d <= 31) {
+      if (d >= today.d && isRealYmd(today.y, today.m, d)) return { date: ymdToString({ y: today.y, m: today.m, d }), impossible: null };
+      const next = normalizeYmd(today.y, today.m + 1, 1);
+      if (isRealYmd(next.y, next.m, d)) return { date: ymdToString({ y: next.y, m: next.m, d }), impossible: null };
+      return { date: null, impossible: `${next.m}월 ${d}일` };
+    }
+  }
+  return null;
+}
+
+/** 거둔 말 바로 앞이 날짜·시각이었는가 (「오늘 말고」, 「3시 말고」). */
+const DATE_TAIL_RE = /(오늘|금일|내일|명일|낼|모레|글피|요일|\d\s*일|\d\s*[/.\-]\s*\d{1,2})\s*(?:은|는|이|가|도)?\s*$/;
+const TIME_TAIL_RE = /(\d\s*시|\d\s*분|반|\d:\d{2})\s*(?:은|는|이|가|도)?\s*$/;
 
 /**
  * 그 시각에 **딸린** 가림말을 고른다 (DS 68-3).
@@ -311,52 +460,34 @@ function meridiemFor(text: string, from: number, to: number): Meridiem | null {
  * 않는다(「내일」 → 「오후 2시」). 합치는 일은 부르는 쪽(validateSlot)이 맡는다.
  */
 export function parseDateTimeParts(input: string, now: Date = new Date()): DateTimeParts {
-  const t = (input || '').trim();
+  const t = spokenToDigits((input || '').trim());
   if (!t) return { date: null, time: null };
+
+  // 「2시 말고 4시」, 「내일 말고 모레」 — 마지막으로 거둔 말 뒤가 고객이 정한 값이다 (B26).
+  // 종전에는 앞의 값을 읽어 「1월 5일 오후 2시 말고 4시」가 2시로 접수됐다.
+  let cut = -1;
+  let cutStart = -1;
+  for (const m of t.matchAll(NOT_THIS_RE)) {
+    cutStart = m.index ?? 0;
+    cut = cutStart + m[0].length;
+  }
+  const before = cut >= 0 ? t.slice(0, cutStart) : '';
+  const tail = cut >= 0 ? t.slice(cut) : '';
 
   let date: string | null = null;
   /** 달력에 없는 날을 말했다 — 「못 알아들었다」와 다른 사실이다 (DS 68-1). */
   let impossible: string | null = null;
-  const iso = t.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
-  const md = t.match(/(?:^|[^\d])(\d{1,2})\s*(?:월|[/.\-])\s*(\d{1,2})\s*(?:일)?/);
-  if (iso) {
-    const y = Number(iso[1]);
-    const m = Number(iso[2]);
-    const d = Number(iso[3]);
-    // 연도까지 적은 날은 **그 날이 달력에 있을 때만** 받는다 (DS 68-1) — 종전에는 「1~12월·
-    // 1~31일」만 보고 `2026-02-30` 을 그대로 실어 보냈다(운영자 화면에 없는 날이 접수로 선다).
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      if (isRealYmd(y, m, d)) date = `${y}-${pad(m)}-${pad(d)}`;
-      else impossible = `${y}년 ${m}월 ${d}일`;
-    }
-  } else if (md) {
-    const m = Number(md[1]);
-    const d = Number(md[2]);
-    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      // 연도 미기재 — 이미 지난 날짜면 내년으로 본다(예약은 미래가 기본).
-      //
-      // **없는 날을 넘기지 않는다** (DS 68-1): 종전에는 `normalizeYmd` 가 「2월 31일」을
-      // 3월 3일로 넘겨 주었고, 그 날이 그대로 확정돼 고객에게 되읽혔다. 달력에 있는 해만
-      // 고르고(윤년 2월 29일은 올해·내년에 없을 수 있다), 하나도 없으면 되묻는다.
-      const today = kstYmd(now);
-      const years = [today.y, today.y + 1].filter((y) => isRealYmd(y, m, d));
-      if (!years.length) impossible = `${m}월 ${d}일`;
-      else {
-        const y = years.find((yy) => compareYmd({ y: yy, m, d }, today) >= 0) ?? years[years.length - 1];
-        date = ymdToString({ y, m, d });
-      }
-    }
-  } else {
-    for (const [re, offset] of RELATIVE_DAYS) {
-      if (re.test(t)) {
-        const today = kstYmd(now);
-        date = ymdToString(normalizeYmd(today.y, today.m, today.d + offset));
-        break;
-      }
-    }
+  const found = (p: DatePart | null): p is DatePart => !!p && (p.date !== null || p.impossible !== null);
+  const tailDate = cut >= 0 ? parseDatePart(tail, now) : null;
+  // 거둔 것이 날짜인데(「오늘 말고」) 뒤에 날짜가 없으면, 앞 날짜를 쓰지 않고 날짜를 다시 묻는다.
+  const dateSource = found(tailDate) ? tailDate : cut >= 0 && DATE_TAIL_RE.test(before) ? null : parseDatePart(t, now);
+  if (dateSource) {
+    date = dateSource.date;
+    impossible = dateSource.impossible;
   }
 
   let time: string | null = null;
+  let noMeridiem = false;
   // 「반」도 분이다 (DS 45-3) — 종전 식은 숫자만 봤으므로 「2시 반」이 **2시 00분**으로 확정됐고,
   // 봇은 그것을 「오후 2시」라고 되읽었다(30분 당겨진 약속이 접수된다). 「시」 바로 뒤의 「반」만
   // 본다. 「3시 반납」 같은 말은 30분으로 읽히지만, 그 값은 **되읽어 주므로** 고객이 고칠 수 있다
@@ -364,31 +495,37 @@ export function parseDateTimeParts(input: string, now: Date = new Date()): DateT
   //
   // 「시」 꼴과 콜론 꼴을 **따로** 본다 (DS 68-2) — 한 식으로 `[:시]` 를 묶으면 「시」 뒤의 맨 수가
   // 분이 된다. 둘 다 걸리면 **앞에 있는 것**을 쓴다(종전 식도 왼쪽부터 찾았다).
-  const ko = t.match(HOUR_KO);
-  const colon = t.match(HOUR_COLON);
-  const hm = !ko ? colon : !colon ? ko : (ko.index ?? 0) <= (colon.index ?? 0) ? ko : colon;
-  if (hm) {
+  const pick = (s: string) => {
+    const ko = s.match(HOUR_KO);
+    const colon = s.match(HOUR_COLON);
+    const hm = !ko ? colon : !colon ? ko : (ko.index ?? 0) <= (colon.index ?? 0) ? ko : colon;
+    return hm ? { hm, isKo: hm === ko } : null;
+  };
+  const tailTime = cut >= 0 ? pick(tail) : null;
+  const offset = tailTime ? cut : 0;
+  const chosen = tailTime ?? (cut >= 0 && TIME_TAIL_RE.test(before) ? null : pick(t));
+  if (chosen) {
+    const { hm, isKo } = chosen;
     const spoken = Number(hm[1]);
-    let h = spoken;
-    const mnt = hm === ko ? (hm[3] ? 30 : hm[2] === undefined ? 0 : Number(hm[2])) : Number(hm[2]);
-    const from = hm.index ?? 0;
+    const mnt = isKo ? (hm[3] ? 30 : hm[2] === undefined ? 0 : Number(hm[2])) : Number(hm[2]);
+    const from = offset + (hm.index ?? 0);
     const half = meridiemFor(t, from, from + hm[0].length);
-    if (half === 'pm' && h < 12) h += 12;
-    else if (half === 'am' && h === 12) h = 0;
-    else if (half === 'night') h = h === 12 ? 0 : h < 12 ? h + 12 : h;
-    else if (half === 'day' && h >= 1 && h <= 6) h += 12;
+    const { h, nextDay } = toHour24(spoken, half);
     if (h >= 0 && h <= 23 && mnt >= 0 && mnt <= 59) {
       time = `${pad(h)}:${pad(mnt)}`;
-      // 「밤 12시」·「자정」은 그 날이 **끝나는** 자리다 — 자정은 다음 날 0시다 (DS 68-3).
-      // 종전에는 `pm && h < 12` 에 걸리지 않아 **정오**로 확정됐다(「오늘 밤 12시」가 점심때다).
-      if (half === 'night' && spoken === 12 && date) {
+      // 오전·오후 없이 1~6시를 말했다(「내일 3시」) — 새벽으로 단정하지 않는다 (B26).
+      // 콜론 꼴은 「3:30」처럼 한 자리로 적었을 때만(「03:30」은 24시 표기로 본다).
+      if (half === null && spoken >= 1 && spoken <= 6 && (isKo || hm[1].length === 1)) noMeridiem = true;
+      // 「밤 12시」·「자정」·「밤 1시」는 그 날 밤이 넘어간 자리다 — 다음 날이다 (DS 68-3, B26).
+      // 종전에는 「오늘 밤 12시」가 정오로, 「1월 3일 밤 1시」가 그날 13시로 확정됐다.
+      if (nextDay && date) {
         const [y, m, d] = date.split('-').map(Number);
         date = ymdToString(normalizeYmd(y, m, d + 1));
       }
     }
   }
 
-  return { date, time, ...(impossible ? { impossible } : {}) };
+  return { date, time, ...(impossible ? { impossible } : {}), ...(noMeridiem ? { noMeridiem: true as const } : {}) };
 }
 
 /**
@@ -480,7 +617,19 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
 
   if (slot.kind === 'datetime') {
     // 이번 입력에서 알아들은 쪽이 먼저고, 비어 있는 쪽만 앞 턴에서 알아들은 값으로 메운다.
-    const got = parseDateTimeParts(raw, now);
+    let got = parseDateTimeParts(raw, now);
+
+    // 앞 턴에 「3시가 오전인지 오후인지」를 물었고 이번 답이 반나절만이면(「오후요」) 그 시각에 붙인다 (B26).
+    let carriedNextDay = false;
+    if (!got.time && carry?.time && carry.noMeridiem) {
+      const half = meridiemOnly(raw);
+      if (half) {
+        const [hh, mm] = carry.time.split(':').map(Number);
+        const { h, nextDay } = toHour24(hh, half);
+        got = { ...got, time: `${pad(h)}:${pad(mm)}` };
+        carriedNextDay = nextDay;
+      }
+    }
 
     /**
      * 달력에 없는 날은 **가까운 있는 날로 옮기지 않는다** (DS 68-1).
@@ -491,15 +640,37 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
      */
     if (got.impossible) {
       const time = got.time ?? carry?.time ?? null;
+      const unsureTime = got.time ? got.noMeridiem === true : carry?.noMeridiem === true;
       return {
         ok: false,
         message: `${josa(got.impossible, '은', '는')} 달력에 없는 날입니다. 날짜를 다시 알려주세요. ${slot.hint}`,
-        ...(time ? { parts: { date: null, time } } : {}),
+        ...(time ? { parts: { date: null, time, ...(unsureTime ? { noMeridiem: true as const } : {}) } } : {}),
       };
     }
 
-    const date = got.date ?? carry?.date ?? null;
+    let date = got.date ?? carry?.date ?? null;
     const time = got.time ?? carry?.time ?? null;
+    // 「밤 1시요」를 뒤에 따로 답했으면 들고 있던 날짜의 다음 날이다(그 날 밤이 넘어간 자리).
+    if (carriedNextDay && date) {
+      const [y, m, d] = date.split('-').map(Number);
+      date = ymdToString(normalizeYmd(y, m, d + 1));
+    }
+    const unsure = got.time ? got.noMeridiem === true : carry?.noMeridiem === true;
+
+    /**
+     * 오전·오후 없이 1~6시는 **확정하지 않고 되묻는다** (B26).
+     * 종전에는 「내일 3시」가 새벽 3시로 접수됐다 — 손님은 오후 3시를 말했을 것이고, 운영자는 새벽 예약을 받는다.
+     * 다른 쪽(날짜)은 들고 있는다.
+     */
+    if (time !== null && unsure) {
+      const [hh, mm] = time.split(':').map(Number);
+      const said = mm === 0 ? `${hh}시` : `${hh}시 ${mm}분`;
+      return {
+        ok: false,
+        parts: { date, time, noMeridiem: true },
+        message: `${date ? `${dateWords(date)} ` : ''}${josa(said, '이', '가')} 오전인지 오후인지 알려 주세요. 예: 오후 ${said}`,
+      };
+    }
 
     // 반쪽만으로는 확정하지 않는다 — 「날짜 미정」인 예약 접수는 운영자가 다시 전화해 물어야
     // 하는 일거리이고, 그러면 챗봇이 접수한 의미가 사라진다. 알아들은 쪽은 되읽어 주고
@@ -535,11 +706,76 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
     return { ok: false, message: `${josa(slot.label, '을', '를')} 확인하지 못했습니다. ${renderChoices(choices)} 중에서 골라주세요.` };
   }
 
+  // 이름 칸 (B28) — 물음·그만두는 말은 이름이 아니고, 「저는 ~입니다」의 앞뒤 말은 떼어 적는다.
+  if (slot.key === 'name') {
+    if (NOT_NAME_RE.test(raw)) {
+      return { ok: false, message: `${josa(slot.label, '을', '를')} 알려 주세요. 그만두시려면 "취소"라고 보내 주세요. ${slot.hint}` };
+    }
+    const name = personName(raw);
+    // 다듬은 뒤의 이름으로 잰다 — 「저는」만 보내면 빈 이름이 접수되던 자리다 (B28 다시 봄).
+    if (compact(name).length < 2) {
+      return { ok: false, message: `${josa(slot.label, '을', '를')} 조금 더 자세히 알려주세요. ${slot.hint}` };
+    }
+    return { ok: true, value: name };
+  }
+
   // text — 의미 없는 한 글자·기호만 입력은 되묻는다.
   if (compact(raw).length < 2) {
     return { ok: false, message: `${josa(slot.label, '을', '를')} 조금 더 자세히 알려주세요. ${slot.hint}` };
   }
   return { ok: true, value: raw };
+}
+
+/**
+ * 이름 칸에 온 물음·그만두는 말 (B28). 종전에는 「왜요?」, 「얼마예요?」, 「취소할게요」가 그대로
+ * 예약자 성함으로 접수됐다. 물음표, 물음 낱말로 시작하는 말, 물음 끝말, 취소·그만을 본다.
+ */
+const NOT_NAME_RE =
+  /[?？]|(?:^|\s)(?:왜|얼마|뭐|무엇|어디|언제|어떻게|몇)|(?:나요|까요|는지요|한가요|인가요|은가요|는가요)\s*[.!~]*$|취소|그만/u;
+
+/** 한글 글자에 받침이 있는가. 한글이 아니면 null. */
+function hasFinal(ch: string): boolean | null {
+  const c = ch.charCodeAt(0) - 0xac00;
+  if (c < 0 || c > 11171) return null;
+  return c % 28 !== 0;
+}
+
+/**
+ * 「저는 홍길동입니다」 → 「홍길동」 (B28). 앞의 「저는」, 「제 이름은」, 「네,」와 뒤의 「입니다」,
+ * 「이에요」, 「이요」, 「라고 합니다」를 뗀다. 「이요」·「이에요」는 받침 있는 글자 뒤에서만, 「요」·「예요」는
+ * 받침 없는 글자 뒤에서만 떼고, 떼고 나서 두 글자가 안 되면 떼지 않는다 —
+ * 그래서 「박지이요」, 「김이요」 같은 이름은 그대로 남는다. 한글이 아닌 이름은 건드리지 않는다.
+ */
+function personName(raw: string): string {
+  let t = raw.trim().replace(/[.!~]+$/u, '').trim();
+  t = t.replace(/^(?:(?:네|예|넵)\s*[,.]?\s+)?/u, '');
+  t = t.replace(/^(?:저는|저\s+|제\s*(?:이름|성함)\s*은|(?:예약자\s*)?(?:이름|성함)\s*은|예약자\s*는|(?:이름|성함)\s*[:：]?\s+)\s*/u, '').trim();
+  const cut = (n: number) => {
+    const rest = t.slice(0, t.length - n).trim();
+    if (rest.length >= 2) t = rest;
+  };
+  // 띄어 쓴 꼬리말(「홍길동 이요」, 「김민수 입니다」)은 받침과 상관없이 뗀다 (B28 다시 봄).
+  const spaced = /\s+(?:입니다|이에요|이예요|예요|이요|요)$/u.exec(t);
+  if (spaced) {
+    cut(spaced[0].length);
+    return t;
+  }
+  const quoted = /(이)?라고\s*(?:합니다|해요|하고요|합니당|해)$/u.exec(t);
+  if (quoted) {
+    cut(quoted[0].length);
+    return t;
+  }
+  if (t.endsWith('입니다')) cut(3);
+  else if (/이(?:에|예)요$/u.test(t)) {
+    if (hasFinal(t.charAt(t.length - 4)) === true) cut(3);
+  } else if (t.endsWith('이요')) {
+    if (hasFinal(t.charAt(t.length - 3)) === true) cut(2);
+  } else if (t.endsWith('예요')) {
+    if (hasFinal(t.charAt(t.length - 3)) === false) cut(2);
+  } else if (t.endsWith('요')) {
+    if (hasFinal(t.charAt(t.length - 2)) === false) cut(1);
+  }
+  return t;
 }
 
 export function renderChoices(choices: string[]): string {
@@ -646,7 +882,10 @@ export function applyInput(form: FormSpec, state: FormState, text: string, clock
   // 나눠 말한 고객이 같은 질문을 세 번 받고 상담원으로 넘어간다(DS 30-2).
   const res = validateSlot(slot, text, clock, slot.kind === 'datetime' ? state.partial : undefined);
   if (!res.ok) {
-    const retries = state.retries + 1;
+    // 오전·오후를 **처음** 되묻는 것은 못 알아들은 것이 아니다 (B26) — 세면 「아무때나요」 한 번 뒤의
+    // 「내일 3시」가 세 번째 되묻기로 상담원에게 넘어간다. 같은 되묻기가 이어지면 센다.
+    const askingHalf = res.parts?.noMeridiem === true && state.partial?.noMeridiem !== true;
+    const retries = askingHalf ? state.retries : state.retries + 1;
     if (retries >= MAX_SLOT_RETRIES) return { kind: 'max_retry', state: { ...state, retries }, slot };
     // 알아들은 반쪽은 들고 있는다 — 알아듣지 못한 턴이 끼어도(「아무때나요」) 날짜를 다시
     // 말하게 하지 않는다. 합친 결과가 **지난 때**면 반쪽을 돌려받지 않으므로 여기서 비워진다:

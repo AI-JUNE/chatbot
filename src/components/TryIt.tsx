@@ -10,7 +10,9 @@ type Msg =
   | { who: 'me'; text: string }
   | { who: 'bot'; text: string; source?: string; excerpt?: string };
 
-const NOT_FOUND = '안내문에서 근거를 찾지 못했습니다. 이런 질문에는 답을 지어내지 않고 상담사 연결로 접수합니다.';
+// 못 찾았을 때 다음에 할 일을 함께 적는다(B9 뒤 핵심 낱말이 없으면 못 찾음으로 가는 일이 늘었다).
+const NOT_FOUND = '안내문에서 근거를 찾지 못했습니다. 실제 챗봇은 이런 질문에 답을 지어내지 않고 상담사 연결로 접수합니다. 아래 예시 질문을 눌러 보세요.';
+const NOT_FOUND_OWN = '안내문에서 근거를 찾지 못했습니다. 실제 챗봇은 이런 질문에 답을 지어내지 않고 상담사 연결로 접수합니다. 안내문에 그 내용을 적거나, 「주차」, 「가격」처럼 안내문에 있는 낱말을 넣어 다시 물어보세요.';
 const FAILED = '지금은 답을 가져오지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
 const TEXT_MAX = 5000;
 
@@ -47,7 +49,7 @@ export default function TryIt({ own = false }: { own?: boolean }) {
       const r = d?.result;
       setMsgs((m) => [...m, !res.ok || !r
         ? { who: 'bot', text: typeof d?.message === 'string' ? d.message : FAILED }
-        : r.found ? { who: 'bot', text: r.answer, source: r.source, excerpt: r.excerpt } : { who: 'bot', text: NOT_FOUND }]);
+        : r.found ? { who: 'bot', text: r.answer, source: r.source, excerpt: r.excerpt } : { who: 'bot', text: own ? NOT_FOUND_OWN : NOT_FOUND }]);
     } catch {
       setMsgs((m) => [...m, { who: 'bot', text: FAILED }]);
     } finally {

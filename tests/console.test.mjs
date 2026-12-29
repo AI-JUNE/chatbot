@@ -41,8 +41,14 @@ async function loadConsole() {
   const dir = mkdtempSync(path.join(tmpdir(), 'gowon-console-'));
   // 공용 BrandMark 는 별도 파일이라 단독 컴파일에서 `@/` 별칭을 풀지 못한다 — 그 한 줄을 컴포넌트 본문으로 바꿔 끼운다.
   const mark = readFileSync(path.join(REPO, 'src', 'components', 'BrandMark.tsx'), 'utf8').replace('export default function', 'function');
+  // B17 쓰던 글 지키기(draftGuard)도 별도 파일이다 — 본문을 그대로 끼운다(react 는 콘솔이 이미 불러온다).
+  const guard = readFileSync(path.join(REPO, 'src', 'components', 'admin', 'draftGuard.ts'), 'utf8')
+    .replace("'use client';", '')
+    .replace("import { useEffect } from 'react';", '')
+    .replace(/^export /gm, '');
   const page = readFileSync(path.join(REPO, 'src', 'app', 'admin', 'page.tsx'), 'utf8')
     .replace("import BrandMark from '@/components/BrandMark';", () => mark)
+    .replace("import { dirtyPanelNames, type DraftPanel } from '@/components/admin/draftGuard';", () => guard)
     // 「월간 보고서」 패널도 별도 파일이다 — 이 화면 테스트는 그 안을 보지 않으므로 빈 컴포넌트로 세운다(집계는 ops-report.test.mjs).
     .replace("import MonthlyReportPanel from '@/components/admin/MonthlyReportPanel';", 'const MonthlyReportPanel = (_props: any) => null;')
     // 「테스트 케이스」 패널도 같다(판정은 testcases.test.mjs).

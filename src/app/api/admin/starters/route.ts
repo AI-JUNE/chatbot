@@ -46,5 +46,5 @@ export async function PUT(req: NextRequest) {
     detail: `${tenantLabel(tenant)} ${result.starters.length}건 저장`,
     authed: isAdminAuthed(req),
   });
-  return ok({ tenant: tenant ?? '', starters: result.starters, max: MAX_STARTERS, maxLen: STARTER_LEN });
+  return ok({ tenant: tenant ?? '', starters: result.starters, max: MAX_STARTERS, maxLen: STARTER_LEN, saved: result.saved });
 }

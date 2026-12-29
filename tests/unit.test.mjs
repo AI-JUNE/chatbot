@@ -2885,8 +2885,9 @@ test('대화·접수를 적는 모든 자리가 고객사를 함께 적는다 (D
     }
     return calls.length;
   };
-  // 엔진의 접수 자리는 여섯이다(DS 37-1 이 「접수 뒤 연락처만 보낸 경우」를 더했다).
-  assert.equal(withTenant('src/lib/chat.ts', 'createTicket'), 6, '엔진의 접수 자리 수가 바뀌었다 — 새 자리를 확인하라');
+  // 엔진의 접수 자리는 여덟이다(DS 37-1 이 「접수 뒤 연락처만 보낸 경우」를, B5 가 예약 시연 흐름의 넘김을,
+  // B29 가 「안내가 받겠다고 한 답」을 더했다).
+  assert.equal(withTenant('src/lib/chat.ts', 'createTicket'), 8, '엔진의 접수 자리 수가 바뀌었다 — 새 자리를 확인하라');
   // 한 줄로 쓴 자리(연락처 첨부)는 글자까지 고정한다 — 거기서 빠지면 세 경로 중 하나만 어긋난다.
   assert.match(read('src/lib/chat.ts'), /createTicket\(\{ sessionId, tenant: tenantOf\(sessionId\), contact/, '연락처 첨부 접수가 고객사를 적지 않는다');
   assert.equal(withTenant('src/app/api/escalation/route.ts', 'createTicket'), 1);
@@ -2920,7 +2921,8 @@ test('대화·접수를 적는 모든 자리가 고객사를 함께 적는다 (D
 test('접수 안내가 조건 없이 연락처를 묻지 않는다 (DS 37-1)', () => {
   const s = read('src/lib/chat.ts');
   const asks = [...s.matchAll(/awaitingContact: !ticket\.contact,/g)];
-  assert.equal(asks.length, 2, '규칙 전환·자동 전환 두 자리가 같은 판정을 쓰지 않는다');
+  // 규칙 전환·자동 전환·예약 시연 넘김(B5)·안내가 받겠다고 한 답(B29) 네 자리.
+  assert.equal(asks.length, 4, '접수 안내 자리들이 같은 판정을 쓰지 않는다');
   assert.equal(/awaitingContact: true,/.test(s), false, '조건 없이 연락처를 묻는 자리가 남았다');
   // 판정값은 세션 슬롯이 아니라 **접수에 붙어 있는 값**이다(완료 후 파기된 접수는 다시 물어야 한다).
   assert.match(s, /function contactTail\(ticket: \{ contact\?: string \}, ask: string\)/, '연락처 문구의 단일 출처가 없다');
@@ -3460,8 +3462,8 @@ test('접수번호를 알리는 자리가 모두 바뀐 사실을 말한다 (DS 
   assert.match(fn, /if \(!created \|\| !prevId \|\| prevId === nextId\) return '';/, '번호가 그대로인데도 바뀌었다고 말한다');
 
   // 접수번호를 알리는 자리가 모두 이 문장을 거친다(세어 고정한다 — 새 자리가 조용히 빠지지 않게).
-  // 여섯 곳: 폼 중단(max_retry)·폼 완료·연락처 수집·연락처만 보낸 경우·규칙 전환·연속 저신뢰.
-  assert.equal((s.match(/renumberedLine\(ctx\.ticketId, ticket\.id, created\)/g) || []).length, 6, '접수번호를 알리는 자리 중 빠진 곳이 있다');
+  // 일곱 곳: 폼 중단(max_retry)·폼 완료·연락처 수집·연락처만 보낸 경우·규칙 전환·연속 저신뢰·안내 답 접수(B29).
+  assert.equal((s.match(/renumberedLine\(ctx\.ticketId, ticket\.id, created\)/g) || []).length, 7, '접수번호를 알리는 자리 중 빠진 곳이 있다');
   // 「그대로」는 **번호가 그대로일 때만** 쓴다.
   const grammar = s.slice(s.indexOf('// 0-a2)'), s.indexOf('// 0-b)'));
   // 가린 번호의 조사도 받침에 맞춘다(DS 61-3) — 종전에는 `${masked}로` 였다.
@@ -3616,7 +3618,10 @@ test('전화번호 모양은 받아 적는 쪽과 가리는 쪽이 한 벌로 �
   // ② 가리는 규칙이 그 원문을 쓴다 — 하이픈·공백만 아는 식이 되살아나지 않았다.
   //    경계·관문까지 담은 식도 **한 곳**에 있다(`PHONE_MATCH_PATTERN` · DS 53-1).
   assert.match(pii, /export const PHONE_MATCH_PATTERN = `\\\\b\$\{PHONE_PATTERN\}\\\\b\(\?!\[\\\\w\.\+-\]\*@\)`;/, '경계·관문을 담은 식이 한 곳에 없다');
-  assert.match(pii, /re: new RegExp\(PHONE_MATCH_PATTERN, 'g'\)/, '가리는 규칙이 공통 패턴을 쓰지 않는다');
+  // B28: 가리는 규칙은 받아 적는 식보다 구분자(밑줄·빗금·물결)만 넓은 식을 쓴다 — 경계·관문은 같다.
+  assert.match(pii, /re: new RegExp\(PHONE_MASK_PATTERN, 'g'\)/, '가리는 규칙이 공통 패턴을 쓰지 않는다');
+  assert.match(pii, /const PHONE_MASK_SEP = '\[-\\\\s\._\/~\\\\u2010\\\\u2011\\\\u2013\\\\u2212\]';/, '가리는 구분자가 받아 적는 구분자를 모두 담지 않는다');
+  assert.ok(pii.includes('\\\\b(?![\\\\w.+-]*@)`;'), '가리는 식에 경계·관문이 없다');
   assert.equal(/\[-\\s\]\?\\d\{3,4\}/.test(pii), false, '하이픈·공백만 아는 식이 남아 있다');
 
   // ③ 받아 적는 쪽은 패턴을 **직접 적지 않는다** — 셋 모두 `findContact` 하나를 쓴다(DS 53-1).
@@ -4535,7 +4540,8 @@ test('사람이 말한 날은 달력에 있는 날만 받는다 (DS 68-1)', () =
   const s = stripComments(read('src/lib/slots.ts'));
   assert.match(s, /isRealYmd/, '사람이 말한 날을 받는 자리가 달력을 묻지 않는다');
   // 연도를 적은 쪽·적지 않은 쪽 **둘 다** 지난다.
-  assert.match(s, /if \(isRealYmd\(y, m, d\)\) date =/, '연도를 적은 날이 달력을 지나지 않는다');
+  // B26 에서 날짜 읽기를 `parseDatePart` 로 떼어 내 값을 돌려주는 꼴이 되었다.
+  assert.match(s, /if \(isRealYmd\(y, m, d\)\) (?:date =|return \{ date: )/, '연도를 적은 날이 달력을 지나지 않는다');
   assert.match(s, /\.filter\(\(y\) => isRealYmd\(y, m, d\)\)/, '연도 미기재 날이 달력을 지나지 않는다');
   // 없는 날은 **옮기지 않는다** — 그 사실을 들고 나가는 칸이 있어야 되묻는 문장이 달라진다.
   assert.match(s, /impossible\?: string/, '「없는 날」과 「못 알아들었다」가 같은 값이 된다');
@@ -4634,8 +4640,9 @@ test('연락처를 받아 적는 자가 한 벌이다 (DS 70-1·70-2·70-3)', ()
 
   // ① 전각을 모으는 자가 `pii` 한 곳이고, 가리는 쪽·받아 적는 쪽이 **둘 다** 그것을 지난다.
   assert.match(pii, /export function foldWidth\(input: string\): string/, '전각을 모으는 자를 내보내지 않는다');
-  assert.match(pii, /let out = foldWidth\(input\);/, '가리는 쪽이 전각을 모으지 않는다');
-  assert.match(pii, /const t = foldWidth\(text\);/, '받아 적는 쪽이 전각을 모으지 않는다');
+  // B28: 두 쪽 모두 국가번호·괄호 꼴을 고치는 `canonPhoneShapes` 도 함께 지난다.
+  assert.match(pii, /let out = canonPhoneShapes\(foldWidth\(input\)\);/, '가리는 쪽이 전각을 모으지 않는다');
+  assert.match(pii, /const t = canonPhoneShapes\(foldWidth\(text\)\);/, '받아 적는 쪽이 전각을 모으지 않는다');
   // 모으는 것은 **글자 하나가 글자 하나로** 바뀌는 범위뿐이다(자리가 밀리면 가린 구간이 어긋난다).
   assert.match(pii, /const FULLWIDTH_ASCII = new RegExp\('\[\\\\uff01-\\\\uff5e\]', 'g'\);/, '접는 범위가 한 곳에 적혀 있지 않다');
 

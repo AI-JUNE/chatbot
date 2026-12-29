@@ -1,6 +1,8 @@
 'use client';
 // 관리 콘솔 「시나리오」 아래의 답변 설정: 최대 답변 길이, 되묻기 문구, 공감 한 줄.
 import { useEffect, useRef, useState } from 'react';
+import { unsavedNote } from '@/components/admin/savedNote';
+import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGuard';
 
 const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', padding: 20, marginTop: 16, marginBottom: 16, display: 'grid', gap: 14 } as const;
 const input = { width: '100%', border: '1px solid var(--line-2)', borderRadius: 10, padding: '8px 10px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
@@ -11,11 +13,13 @@ const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-
 interface Form { maxLength: string; clarify: string; empathy: string }
 const EMPTY: Form = { maxLength: '', clarify: '', empathy: '' };
 
-export default function BotSettingsPanel({ call }: {
+export default function BotSettingsPanel({ call, onDirty }: {
   /** 관리 토큰을 붙인 요청. 로그인이 풀렸으면 부르는 쪽이 처리하고 null 을 돌려준다. */
   call: (url: string, init?: { method: string; body?: string }) => Promise<Response | null>;
-}) {
+} & Pick<DraftGuardProps, 'onDirty'>) {
   const [form, setForm] = useState<Form>(EMPTY);
+  // 마지막으로 불러오거나 저장한 값 — 화면과 다르면 저장하지 않은 글이다(B17).
+  const [base, setBase] = useState<Form>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,7 +37,9 @@ export default function BotSettingsPanel({ call }: {
         if (!live) return;
         if (!res.ok || !d?.settings) { setError(typeof d?.message === 'string' ? d.message : '답변 설정을 불러오지 못했습니다.'); return; }
         const s = d.settings;
-        setForm({ maxLength: s.maxLength ? String(s.maxLength) : '', clarify: s.clarify, empathy: s.empathy });
+        const loadedForm = { maxLength: s.maxLength ? String(s.maxLength) : '', clarify: s.clarify, empathy: s.empathy };
+        setForm(loadedForm);
+        setBase(loadedForm);
         setLoaded(true);
       } catch {
         if (live) setError('답변 설정을 불러오지 못했습니다. 연결을 확인해 주세요.');
@@ -42,16 +48,29 @@ export default function BotSettingsPanel({ call }: {
     return () => { live = false; };
   }, []);
 
+  const dirty = loaded && (form.maxLength !== base.maxLength || form.clarify !== base.clarify || form.empathy !== base.empathy);
+  useReportDirty('settings', dirty, onDirty);
   const set = (patch: Partial<Form>) => { setForm((f) => ({ ...f, ...patch })); setNote(''); };
   const save = async () => {
     if (!loaded || busy) return;
     setBusy(true); setError(''); setNote('');
+    const sent = form;
     try {
-      const res = await callRef.current('/api/admin/settings', { method: 'PUT', body: JSON.stringify(form) });
+      const res = await callRef.current('/api/admin/settings', { method: 'PUT', body: JSON.stringify(sent) });
       if (!res) return;
       const d = await res.json().catch(() => null);
       if (!res.ok) { setError(typeof d?.message === 'string' ? d.message : '저장하지 못했습니다.'); return; }
+      // 서버가 다듬은 값을 돌려주면 그 값이 기준이다(화면도 그 값으로 맞춘다).
+      const s = d?.settings;
+      if (s && typeof s === 'object') {
+        const kept = { maxLength: s.maxLength ? String(s.maxLength) : '', clarify: String(s.clarify ?? ''), empathy: String(s.empathy ?? '') };
+        setForm((f) => (f === sent ? kept : f));
+        setBase(kept);
+      } else setBase(sent);
       setNote('저장했습니다. 다음 답변부터 적용됩니다.');
+      // B17: 서버 보관에 실패했으면 「저장했습니다」만 남기지 않는다.
+      const warn = unsavedNote(d?.saved);
+      if (warn) setError(warn);
     } catch {
       setError('저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
     } finally {

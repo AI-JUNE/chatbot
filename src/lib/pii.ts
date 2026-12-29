@@ -122,6 +122,34 @@ export const PHONE_PATTERN =
  */
 export const PHONE_MATCH_PATTERN = `\\b${PHONE_PATTERN}\\b(?![\\w.+-]*@)`;
 
+/**
+ * 가리기만 넓히는 구분자 (B28) — 밑줄·빗금·물결로 띄운 번호(`010_1234_5678`)는 종전에 어느 규칙에도
+ * 걸리지 않아 기록에 그대로 남았다. 받아 적는 쪽은 넓히지 않는다(가리는 폭이 받는 폭보다 넓은 것은 안전한 쪽이다).
+ */
+const PHONE_MASK_SEP = '[-\\s._/~\\u2010\\u2011\\u2013\\u2212]';
+const PHONE_MASK_PATTERN =
+  `\\b(?:(?:050\\d|0303)${PHONE_MASK_SEP}?\\d{3,4}${PHONE_MASK_SEP}?\\d{4}|0\\d{1,2}${PHONE_MASK_SEP}?\\d{3,4}${PHONE_MASK_SEP}?\\d{4})\\b(?![\\w.+-]*@)`;
+
+const PHONE_HEAD = new RegExp(`^${PHONE_PATTERN}`);
+const PHONE_TAIL_CHARS = '(\\d[\\d\\s.\\-\\u2010\\u2011\\u2013\\u2212]{6,16})';
+const INTL_RE = new RegExp(`\\+\\s?82${PHONE_SEP}*(?:\\(0\\)${PHONE_SEP}*)?0?${PHONE_TAIL_CHARS}`, 'g');
+const PAREN_RE = new RegExp(`(?:\\((0\\d{1,3})\\)|(^|[^\\d)])(0\\d{1,3})\\))\\s*${PHONE_TAIL_CHARS}`, 'g');
+
+/**
+ * 국가번호(`+82 10-1234-5678`, `+82 (0)2 …`)와 괄호 지역번호(`(02)1234-5678`, `031) 123-4567`)를
+ * 국내 꼴로 고친다 (B28). 고친 결과가 전화번호 모양일 때만 바꾸고 아니면 글을 그대로 둔다.
+ * 받아 적는 쪽과 가리는 쪽이 이 함수를 함께 지난다 — 종전에는 연락처로 받지 못했고, 가릴 때는 「계좌번호」로 가려졌다.
+ */
+export function canonPhoneShapes(text: string): string {
+  return text
+    .replace(INTL_RE, (all, rest: string) => (PHONE_HEAD.test(`0${rest}`) ? `0${rest}` : all))
+    .replace(PAREN_RE, (all, a1: string | undefined, pre: string | undefined, a2: string | undefined, rest: string) => {
+      const area = a1 ?? a2 ?? '';
+      const lead = a1 ? '' : pre ?? '';
+      return PHONE_HEAD.test(`${area}-${rest}`) ? `${lead}${area}-${rest}` : all;
+    });
+}
+
 /** 이메일 규칙 원문 — 받아 적는 쪽(엔진의 연락처 수집·접수 폼)이 같은 글을 쓴다 (DS 53-1). */
 export const EMAIL_PATTERN = '[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+';
 
@@ -154,7 +182,7 @@ const MASK_RULES: MaskRule[] = [
     name: 'phone',
     // 숫자로 시작하는 메일 주소는 **이메일 규칙에 넘긴다** — 뒤에 `@` 가 붙어 있으면 잡지 않는다
     // (`0212345678@example.com` 의 앞부분만 가리면 주소가 반쪽만 남는다).
-    re: new RegExp(PHONE_MATCH_PATTERN, 'g'),
+    re: new RegExp(PHONE_MASK_PATTERN, 'g'),
     readable: (m) => {
       // 구분자가 무엇이든(하이픈·공백·점·없음) **같은 모양**으로 적는다 — 운영자 화면·CSV·
       // 이관 요약이 한 가지 모양만 읽게 한다.
@@ -211,6 +239,12 @@ export interface MaskResult {
  * 예약 일시가 '***-****-****'로 뭉개지면 상담원이 언제 방문인지 알 수 없다.
  */
 const PROTECT_RULES: RegExp[] = [/\b20\d{2}[-./]\d{1,2}[-./]\d{1,2}\b/g];
+/**
+ * 「주문번호 20261229-0001」처럼 **이름을 붙여 적은 주문·계약·송장 번호** (B29).
+ * 배송·환불 안내가 이 번호를 남기라고 하는데, 계좌 규칙이 가려 접수에 남지 않았다.
+ * 010·011 등으로 시작하는 번호는 전화번호일 수 있어 보호하지 않는다.
+ */
+PROTECT_RULES.push(/(?:주문|계약|송장|운송장)\s*번호\s*(?:는|은|:|：)?\s*(?!01[016-9])\d[\d-]{5,}\d/g);
 
 /**
  * 개인정보를 가린 글과 **무엇을 가렸는지**를 함께 돌려준다.
@@ -223,7 +257,7 @@ export function maskPii(input: string, strength: MaskStrength = 'readable'): Mas
   // 전각으로 적힌 것을 먼저 모은다 — 가릴 수 없는 글자로 적혀 있으면 가려지지 않는다 (DS 70-1).
   // 돌려주는 글도 모은 쪽이다(글자 수는 같다): 같은 번호가 창구마다 다른 모양으로 남으면
   // 운영자 화면·CSV·로그가 한 가지 모양을 읽을 수 없다.
-  let out = foldWidth(input);
+  let out = canonPhoneShapes(foldWidth(input));
   const hits: string[] = [];
   const vault: string[] = [];
   // 보호 구간을 먼저 자리표시자로 빼둔다(원문 그대로 되돌아온다 — 마스킹 종류에도 집계하지 않는다).
@@ -275,7 +309,7 @@ const EMAIL_FIND = new RegExp(EMAIL_PATTERN);
  */
 export function findContact(text: string): ContactMatch | null {
   // 전각으로 적힌 번호·주소도 받아 적는다 — 가리는 쪽과 같은 자리에서 모은다 (DS 70-1).
-  const t = foldWidth(text);
+  const t = canonPhoneShapes(foldWidth(text));
   const phone = t.match(PHONE_FIND)?.[0];
   // 공백 구분자는 지운다 — 저장·되읽기·가리기가 한 모양을 본다(`010 1234 5678` → `01012345678`).
   if (phone) return { kind: 'phone', value: phone.replace(/\s+/g, '') };
@@ -397,6 +431,7 @@ const CONTACT_TAIL =
  * 적으면 아무도 모른 채 다른 사람에게 전화한다).
  */
 export function takeContactOnly(text: string): ContactTake {
+  // 국가번호·괄호 꼴(B28)은 여기서 넓히지 않는다 — 위젯 접수 카드의 사본(ChatWidget)과 판정을 맞춘다.
   const t = foldWidth(text).trim();
   if (!t) return NOT_FOUND;
   for (const [kind, pattern] of [['phone', PHONE_MATCH_PATTERN], ['email', EMAIL_PATTERN]] as const) {

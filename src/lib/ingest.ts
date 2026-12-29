@@ -47,6 +47,242 @@ export interface DocChunk {
   /** 이 청크가 속한 제목 경로(예: "요금 안내 > 할인"). 제목이 없으면 빈 문자열. */
   heading: string;
   text: string;
+  /** 표(엑셀) 한 행에서 온 조각이면 「머리글: 값」 쌍 (B16). 일반 글이면 없다. */
+  fields?: [string, string][];
+}
+
+/** 「머리글: 값」 한 줄 — 엑셀 가져오기(`xlsxToText`)가 행마다 이렇게 적는다 (B16). */
+const RECORD_LINE = /^([^:\n]{1,20}?)\s*:\s+(\S.*)$/;
+function recordFields(lines: string[]): [string, string][] | null {
+  const out: [string, string][] = [];
+  for (const l of lines) {
+    const m = l.trim().match(RECORD_LINE);
+    if (!m || /^https?$/i.test(m[1])) return null;
+    out.push([m[1].trim(), m[2].trim()]);
+  }
+  return out.length ? out : null;
+}
+/** 질문 열·답변 열 이름 — 질문 열은 대표 질문, 답변 열은 답이 된다 (B16). */
+const QUESTION_KEY = /^(질문|문의|물음|자주\s*묻는\s*질문|q|question)$/i;
+const ANSWER_KEY = /^(답변|답|응답|a|answer)$/i;
+
+/**
+ * 「Q. 주차 되나요?」 / 「A. 건물 지하…」 꼴의 질문·답 표시 (B21 체험, B22 자료 가져오기가 함께 쓴다).
+ * 「문의:」, 「답례품」처럼 「문」·「답」으로 시작하는 말은 표시가 아니다.
+ */
+export const QA_Q = /^(?:[Qq]\s*\d*\s*[.:)：]|질문\s*\d*\s*[:：)]|문\s*\d*\s*[).:：])\s*/;
+export const QA_A = /^(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[).:：])\s*/;
+/** 질문 줄 안에 이어 적은 답(「Q. 콘센트 있나요? A. 창가 자리마다…」) */
+export const QA_A_INLINE = /\s(?:[Aa]\s*\d*\s*[.:)：]|답변\s*\d*\s*[:：)]|답\s*\d*\s*[):：])\s*/;
+
+/**
+ * B22(12-29): 「Q. … / A. …」 FAQ 글을 엑셀 행과 같은 「질문: … / 답변: …」 문단으로 바꾼다 — 그러면 B16 의 행 처리가
+ * 쌍마다 자료 한 건(대표 질문은 그 질문, 답은 답 글만)으로 만든다. 종전에는 빈 줄 없이 적은 다섯 쌍이 자료 한 건이 되어
+ * 어느 질문에나 다섯 쌍을 이어 붙인 글이 나갔다.
+ * 답은 다음 질문이나 제목 앞까지 한 덩이(여러 줄은 한 줄로 잇는다). 답이 없는 질문은 질문 글만으로 자료를 만들지 않는다.
+ * 질문 표시가 두 줄 이상일 때만 바꾼다(한 쌍뿐이면 행으로 보지 않는 B16 과 같다).
+ */
+export function qaToRows(text: string): string {
+  if (qaQuestionCount(text) < 2) return text;
+  const segs = parseQa(text);
+  // 표시 없는 물음표 질문(B23)은 답이 두 줄을 넘는 쌍이 있으면 FAQ 로 보지 않는다 — 홍보 글의 「고민이신가요?」 아래
+  // 영업시간·주차 줄이 한 자료의 답으로 묶였다(B23 다시 봄). 그때는 글 그대로(B23 전과 같다).
+  if (segs.some((s) => s.kind === 'pair' && s.plain && s.a.length > 2)) return text;
+  const out: string[] = [];
+  for (const s of segs) {
+    if (s.kind === 'line') out.push(s.line);
+    else if (s.kind === 'record') out.push('', ...s.lines, '');
+    else {
+      const a = s.a.join(' ').replace(/\s+/g, ' ').trim();
+      if (s.q && a) out.push('', `질문: ${s.q}`, `답변: ${a}`, '');
+    }
+  }
+  return out.join('\n');
+}
+
+/**
+ * 질문 답변 글을 읽은 조각 — 그대로 둘 줄, 질문과 답 한 쌍, 엑셀 한 행(B22 다시 봄).
+ * `record` 는 「번호: 1 / 질문: … / 답변: …」처럼 머리글이 겹치지 않는 「머리글: 값」 줄만으로 된 문단이다.
+ */
+export type QaSeg =
+  | { kind: 'line'; line: string }
+  | { kind: 'pair'; q: string; a: string[]; plain?: boolean }
+  | { kind: 'record'; lines: string[]; q: string; a: string };
+
+/**
+ * B24(12-29): 「[주차 안내]」, 「■ 주차」, 「▶ 오시는 길」, 「【가격】」처럼 괄호나 기호로 단 제목 줄의 제목 글. 제목이 아니면 null.
+ * 숫자가 든 줄(「● 커트 2만 원」)과 문장으로 끝나는 줄은 제목이 아니다. 다음 글 줄도 같은 꼴이면(목록) 쓰는 쪽에서 뺀다.
+ * 체험(`tryAnswer.ts`)과 자료 가져오기(`labelsToHeadings`)가 함께 쓴다.
+ */
+const LABEL_LINE = /^(?:\[([^\]\d]{1,30})\]|【([^】\d]{1,30})】|〔([^〕\d]{1,30})〕|<([^>\d]{1,30})>|〈([^〉\d]{1,30})〉|[■□▶▷►●○◆◇★☆▣◎◈]\s*([^\d]{1,30}))$/;
+export function labelOf(t: string): string | null {
+  const m = LABEL_LINE.exec(t);
+  if (!m) return null;
+  const label = m.slice(1).find((x) => x !== undefined)?.trim() ?? '';
+  // 한글이 없는 것(「<br>」, 「[x]」)은 제목이 아니다
+  return label && /[가-힣]/.test(label) && !/[.。!?？]$/.test(label) ? label : null;
+}
+
+/**
+ * B24 콘솔 쪽(12-29): 괄호·기호 제목 안내문을 올리면 글 전체가 자료 한 건이 되어 어느 질문에나 전체가 나가고, 「주차」는 검색어
+ * 여덟 칸에도 들지 않았다. 그런 제목 줄을 가장 아래 단계 제목(`######`)으로 바꿔 제목마다 자료 한 건이 되게 한다(있던 `#` 제목
+ * 아래에 들어간다). 다음 글 줄이 없거나 같은 꼴(목록)이면 그대로 둔다.
+ */
+export function labelsToHeadings(text: string): string {
+  const lines = text.split('\n');
+  return lines
+    .map((line, i) => {
+      const label = labelHeadingAt(lines, i);
+      return label ? `###### ${label}` : line;
+    })
+    .join('\n');
+}
+
+/**
+ * `lines[i]` 가 괄호·기호 제목 줄이면 제목 글, 아니면 null. 다음 글 줄이 있고 제목 꼴도 `#` 제목도 아니어야 하며,
+ * 앞이나 뒤의 글 줄이 같은 기호로 시작하면(「● 주차 가능 / ● 포장 가능」) 목록이라 제목이 아니다.
+ */
+export function labelHeadingAt(lines: string[], i: number): string | null {
+  const t = lines[i].trim();
+  const label = labelOf(t);
+  if (!label) return null;
+  const mark = t[0];
+  let prev = '';
+  for (let k = i - 1; k >= 0; k -= 1) if (lines[k].trim()) { prev = lines[k].trim(); break; }
+  const next = lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '';
+  if (!next || labelOf(next) || HEADING_RE.test(next)) return null;
+  if (next[0] === mark || prev[0] === mark) return null;
+  return label;
+}
+
+/** 답 다음에 빈 줄을 두고 이어 적어도 답으로 보는 줄(목록) */
+const LIST_LINE = /^(?:[-•·*▪◦]\s|\d{1,2}[.)]\s)/;
+
+/**
+ * B23(12-29): 「Q.」 표시 없이 물음표로 끝나는 질문 줄 다음에 답을 적은 FAQ(「주차 되나요?」 / 「건물 지하에 2시간…」,
+ * 「1. 포장 되나요?」, 같은 줄 「주차 되나요? 지하 2대」)는 질문 줄이 그대로 답으로 나갔다. 질문 표시가 하나도 없는 글에서는
+ * 이런 줄을 질문 표시로 본다. 주소(`?x=1`)·목록·제목 줄은 아니다.
+ */
+const PLAIN_Q = /^(?:\d{1,2}[.)]\s*)?([^?？\n]{2,80}[?？])(?:\s+(\S.*))?$/;
+function plainQuestion(t: string): { q: string; a: string } | null {
+  if (!t || /https?:|www\./i.test(t) || HEADING_RE.test(t) || /^[-•·*▪◦]\s/.test(t)) return null;
+  const m = PLAIN_Q.exec(t);
+  return m ? { q: m[1].trim(), a: (m[2] ?? '').trim() } : null;
+}
+
+/** 표시 없는 질문 줄 가운데 답이 붙은 것(같은 줄 답, 또는 다음 글 줄이 질문·제목이 아님)의 수 */
+function plainQaCount(lines: string[]): number {
+  let n = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const p = plainQuestion(lines[i].trim());
+    if (!p) continue;
+    if (p.a) { n += 1; continue; }
+    const next = lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '';
+    if (next && !plainQuestion(next) && !HEADING_RE.test(next)) n += 1;
+  }
+  return n;
+}
+
+/** 질문 표시 줄의 수 — 「Q.」 같은 표시가 있으면 그 수, 없으면 답이 붙은 물음표 질문 줄의 수(B23). */
+export function qaQuestionCount(text: string): number {
+  const lines = text.split('\n');
+  const marked = lines.filter((l) => QA_Q.test(l.trim())).length;
+  return marked || plainQaCount(lines);
+}
+
+/**
+ * 체험(`tryAnswer.ts`, B21)과 자료 가져오기(`qaToRows`, B22)가 함께 쓰는 질문 답변 읽기.
+ *
+ * B22 다시 봄(12-29)에서 고친 것:
+ * - 엑셀·CSV 의 질문 답변 표에 「번호」, 「분류」, 「비고」 열이 있으면 「질문:」 줄만 질문 표시로 보고 다음 행의
+ *   「번호: 2」를 앞 행 답에 붙였고, 첫 행의 「번호: 1」은 그것만으로 자료 한 건이 됐다. 머리글이 겹치지 않는
+ *   「머리글: 값」 문단은 한 행으로 그대로 둔다(B16 행 처리가 답변 열만 답으로 쓴다).
+ * - 마지막 답 뒤에 빈 줄을 두고 적은 꼬리 글(「그 밖의 문의는 02-…」)이 마지막 답에 붙었다. 답이 있는 뒤의 빈 줄
+ *   다음에 질문·답 표시도 목록도 아닌 줄이 오면 쌍을 닫고 그 줄은 일반 글로 둔다.
+ * - 「Q. 비타민 A. 들어 있나요?」처럼 질문 안의 「A.」를 답 표시로 읽어 질문이 「비타민」이 됐다. 같은 줄에 이어 적은
+ *   답은 앞이 물음표로 끝나거나 다음 줄에 답 표시가 없을 때만 떼어 낸다.
+ */
+export function parseQa(text: string): QaSeg[] {
+  const lines = text.split('\n');
+  const segs: QaSeg[] = [];
+  // 엑셀 한 행처럼 보이는 문단(빈 줄로 나뉜 줄 묶음)의 첫 줄 자리 → 끝 자리
+  const records = new Map<number, number>();
+  for (let i = 0; i < lines.length; ) {
+    if (!lines[i].trim()) { i += 1; continue; }
+    let j = i;
+    while (j < lines.length && lines[j].trim()) j += 1;
+    const fields = j - i >= 2 ? recordFields(lines.slice(i, j)) : null;
+    if (fields) {
+      const keys = fields.map(([k]) => k.toLowerCase());
+      if (new Set(keys).size === keys.length && fields.some(([k]) => QUESTION_KEY.test(k))) records.set(i, j);
+    }
+    i = j;
+  }
+  let cur: { q: string; a: string[]; gap: boolean } | null = null;
+  const close = () => {
+    if (cur) segs.push(plain ? { kind: 'pair', q: cur.q, a: cur.a, plain: true } : { kind: 'pair', q: cur.q, a: cur.a });
+    cur = null;
+  };
+  const nextLine = (from: number) => {
+    for (let k = from; k < lines.length; k += 1) if (lines[k].trim()) return lines[k].trim();
+    return '';
+  };
+  // 질문 표시가 하나도 없으면 물음표로 끝나는 줄을 질문 표시로 본다(B23).
+  const plain = !lines.some((l) => QA_Q.test(l.trim())) && plainQaCount(lines) > 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const t = line.trim();
+    const end = records.get(i);
+    if (end !== undefined) {
+      close();
+      const block = lines.slice(i, end);
+      const fields = recordFields(block) ?? [];
+      const a = fields.find(([k]) => ANSWER_KEY.test(k))?.[1] ?? '';
+      const q = fields.find(([k, v]) => QUESTION_KEY.test(k) && /[가-힣a-z]/i.test(v) && (a || !/^문의$/.test(k)))?.[1] ?? '';
+      segs.push({ kind: 'record', lines: block, q, a });
+      i = end - 1;
+      continue;
+    }
+    if (HEADING_RE.test(t)) {
+      close();
+      segs.push({ kind: 'line', line });
+      continue;
+    }
+    if (QA_Q.test(t)) {
+      close();
+      const body = t.replace(QA_Q, '');
+      const m = QA_A_INLINE.exec(body);
+      if (m && (/[?？]$/.test(body.slice(0, m.index).trim()) || !QA_A.test(nextLine(i + 1)))) {
+        const rest = body.slice(m.index + m[0].length).trim();
+        cur = { q: body.slice(0, m.index).trim(), a: rest ? [rest] : [], gap: false };
+      } else {
+        cur = { q: body.trim(), a: [], gap: false };
+      }
+      continue;
+    }
+    const pq = plain ? plainQuestion(t) : null;
+    if (pq) {
+      close();
+      cur = { q: pq.q, a: pq.a ? [pq.a] : [], gap: false };
+      continue;
+    }
+    if (cur) {
+      const c = cur as { q: string; a: string[]; gap: boolean };
+      if (!t) {
+        if (c.a.length) c.gap = true;
+        continue;
+      }
+      if (!(c.gap && !QA_A.test(t) && !LIST_LINE.test(t))) {
+        c.a.push(t.replace(QA_A, ''));
+        continue;
+      }
+      close();
+      segs.push({ kind: 'line', line: '' });
+    }
+    segs.push({ kind: 'line', line });
+  }
+  close();
+  return segs;
 }
 
 export interface ChunkOptions {
@@ -109,6 +345,69 @@ function isHeadingLine(line: string): { level: number; title: string } | null {
  * 안에서 줄바꿈이 그대로 남고, 목록이 길면 「한 항목 길이」 기준으로 조각이 갈린다.
  */
 const LIST_ITEM_RE = /^제?\s?\d+(?:[.\-]\d+)*\s?(?:조|장|절)?[.)]\s+\S/;
+
+/** 금액·시각·비율이 든 줄 — 제목이 아니라 값이다(「1. 커트 20,000원」, 「1. 평일 10:00~20:00」). */
+// 수와 「원·시」 사이가 띄어 있으면 뒤에 한글이 붙지 않을 때만 값이다 — 「1.2 시스템」, 「3.1 원인 분석」, 「2 시설 안내」는 제목이다(B15 다시 봄).
+const VALUE_IN_LINE = /\d[\d,]*\s*(?:만|천)\s*원|\d[\d,]*원|\d[\d,]*\s+원(?![가-힣])|\d{1,2}:\d{2}|\d+시(?!간)|\d+\s+시(?![가-힣])|\d+(?:\.\d+)?\s*%/;
+const NUMBER_HEAD = /^제?\s?(\d+(?:[.\-]\d+)*)/;
+
+function numberOf(line: string): string {
+  return (line.trim().match(NUMBER_HEAD)?.[1] ?? '').replace(/-/g, '.');
+}
+
+/**
+ * 번호 제목처럼 생겼지만 **본문으로 둘 줄**과, 본문 없이 끝나는 `#` 제목을 미리 가린다 (B15).
+ *
+ * `isHeadingLine` 은 한 줄만 보므로 짧은 번호 목록(「1. 커트 20,000원 / 2. 염색 50,000원」)을 제목으로
+ * 읽었고, 제목은 본문에 담기지 않아 값이 조용히 사라졌다(빠진 조각 0건이라 성공으로 보였다). 앞뒤 줄을 함께 본다:
+ *  ① 금액·시각·비율이 들었으면 본문
+ *  ② 번호 줄이 두 줄 이상 이어지면 본문(「1. 개요」 밑의 「1.1 배경」처럼 아래 단계 번호가 오면 제목 계층)
+ *  ③ 뒤에 본문 없이 다음 제목이나 글 끝이 오면 본문
+ * `#` 제목은 글쓴이 표시라 제목으로 두되, 뒤에 본문 없이 같은 단계 이상의 제목이나 글 끝이 오면 제목 글을 본문으로도 담는다.
+ */
+function bodyLikeHeadings(lines: string[]): { numbered: Set<number>; emptyMd: Set<number> } {
+  const kind = lines.map((l) => {
+    if (!l.trim() || tableCells(l)) return null;
+    const md = l.match(HEADING_RE);
+    if (md) return { md: true, level: md[1].length, num: '' };
+    return isHeadingLine(l) ? { md: false, level: 2, num: numberOf(l) } : null;
+  });
+  const next = (i: number) => {
+    for (let j = i + 1; j < lines.length; j += 1) if (lines[j].trim()) return j;
+    return -1;
+  };
+  const prev = (i: number) => {
+    for (let j = i - 1; j >= 0; j -= 1) if (lines[j].trim()) return j;
+    return -1;
+  };
+  const childOf = (parent: string, child: string) => !!parent && !!child && child.startsWith(`${parent.replace(/\.$/, '')}.`);
+  const numbered = new Set<number>();
+  kind.forEach((k, i) => {
+    if (!k || k.md) return;
+    const p = prev(i);
+    const n = next(i);
+    const pk = p >= 0 ? kind[p] : null;
+    const nk = n >= 0 ? kind[n] : null;
+    if (VALUE_IN_LINE.test(lines[i])) numbered.add(i);
+    else if (pk && !pk.md && !childOf(pk.num, k.num) && !childOf(k.num, pk.num)) numbered.add(i);
+    else if (nk && !nk.md && !childOf(k.num, nk.num) && !childOf(nk.num, k.num)) numbered.add(i);
+  });
+  const emptyMd = new Set<number>();
+  kind.forEach((k, i) => {
+    if (!k) return;
+    const n = next(i);
+    const nk = n >= 0 ? kind[n] : null;
+    const isHead = (j: number) => kind[j] && (kind[j]!.md || !numbered.has(j));
+    if (k.md) {
+      // 뒤가 글 끝이거나, 같은 단계 이상의 제목이면 본문이 없다(아래 단계 제목이 오면 큰 제목이다).
+      // 번호 제목은 `#` 제목 밑의 단계로 본다.
+      if (n < 0 || (nk && nk.md && nk.level <= k.level)) emptyMd.add(i);
+    } else if (!numbered.has(i) && (n < 0 || (isHead(n) && !(nk && !nk.md && childOf(k.num, nk.num))))) {
+      numbered.add(i);
+    }
+  });
+  return { numbered, emptyMd };
+}
 
 function headingPath(stack: string[]): string {
   return stack.filter(Boolean).join(' > ');
@@ -173,8 +472,8 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
   const text = nfc.slice(0, cutEnd(nfc, MAX_DOC_CHARS)).replace(/\r\n?/g, '\n');
 
   const stack: string[] = [];
-  const chunks: { heading: string; parts: string[] }[] = [];
-  let cur: { heading: string; parts: string[] } | null = null;
+  const chunks: { heading: string; parts: string[]; fields?: [string, string][] }[] = [];
+  let cur: { heading: string; parts: string[]; fields?: [string, string][] } | null = null;
   let curLen = 0;
 
   const flush = () => {
@@ -205,9 +504,41 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
     }
   };
 
+  /**
+   * B16: 「머리글: 값」 문단이 되풀이되면(엑셀 행) **한 행을 한 조각**으로 둔다. 종전에는 행들이 500자까지 한 조각으로
+   * 합쳐져 검색어 8칸에 상품 이름이 들지 못했고, 질문·답변 표는 어느 질문에나 열 행을 이어 붙인 글이 나갔다.
+   * 같은 머리글이 다른 문단에도 있을 때만 행으로 본다 — 「참고: …」 한 줄짜리 일반 글은 그대로다.
+   */
+  const keyCount = new Map<string, number>();
+  for (const para of text.split(/\n\s*\n/)) {
+    const lines = para.split('\n').map((l) => stripInlineMarks(l)).filter((l) => l.trim());
+    const f = lines.length ? recordFields(lines) : null;
+    if (f) for (const k of new Set(f.map(([key]) => key))) keyCount.set(k, (keyCount.get(k) ?? 0) + 1);
+  }
   let buf: string[] = [];
   const flushBuf = () => {
-    if (buf.length) push(buf.join(' '));
+    const f = buf.length ? recordFields(buf) : null;
+    if (f && f.some(([k]) => (keyCount.get(k) ?? 0) >= 2)) {
+      flush();
+      // 한 행은 한 답이라 「한 항목 길이」로 가르지 않는다(자료 답변 상한 `CHUNK_CHARS_MAX` 까지) — 갈리면 앞 토막이
+      // 「질문: … 답변: …」 그대로 손님에게 나가고 같은 행이 자료 두 건이 됐다(B16 다시 봄).
+      const row = buf.join('\n').trim();
+      if (row.length <= Math.max(maxChars, CHUNK_CHARS_MAX)) cur = { heading: headingPath(stack), parts: [row] };
+      else push(row);
+      const made = cur as { fields?: [string, string][] } | null;
+      if (made) made.fields = f;
+      flush();
+    } else if (f && buf.length >= 2 && new Set(f.map(([k]) => k)).size === f.length) {
+      /**
+       * B27: 「영업시간: …」, 「주소: …」, 「주차: …」처럼 이름이 다른 「이름: 값」 줄이 이어지면 줄마다 한 대목이다.
+       * 종전에는 한 문단으로 이어 붙여 자료 한 건이 되었고, 어느 질문에나 네 줄이 함께 나가거나 아무 줄도 못 찾았다.
+       * 이름을 그 대목의 제목으로 둔다(앞 제목 아래). 한 줄짜리 「안내 말씀: …」은 그대로 문단이다.
+       */
+      flush();
+      for (const [k, v] of f) {
+        chunks.push({ heading: headingPath([...stack, k]), parts: [`${k}: ${v}`] });
+      }
+    } else if (buf.length) push(buf.join(' '));
     buf = [];
   };
   /**
@@ -221,7 +552,11 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
     rows = [];
   };
 
+  // B15: 앞뒤 줄을 함께 봐야 가릴 수 있는 제목(번호 목록, 본문 없는 제목)을 먼저 가린다.
+  const { numbered: bodyNumbered, emptyMd } = bodyLikeHeadings(text.split('\n').map((l) => stripInlineMarks(l)));
+  let li = -1;
   for (const raw of text.split('\n')) {
+    li += 1;
     // 서식 표시는 **읽는 글에서 떼어 둔다** (DS 79-3) — 제목 판정보다 앞이다(`## **요금**`).
     const line = stripInlineMarks(raw);
     // 표 행은 모아서 함께 본다 (DS 79-2) — 제목·목록 판정보다 앞이다(`| --- |` 는 목록이 아니다).
@@ -232,12 +567,20 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
       continue;
     }
     flushRows();
-    const h = isHeadingLine(line);
+    const h = bodyNumbered.has(li) ? null : isHeadingLine(line);
     if (h) {
       flushBuf();
       flush();
       stack.length = Math.max(0, h.level - 1);
       stack[h.level - 1] = h.title;
+      // 본문 없이 끝나는 `#` 제목은 제목 글을 본문으로도 담는다 — 조용히 사라지지 않게(B15).
+      if (emptyMd.has(li)) push(h.title);
+      continue;
+    }
+    // 번호 제목 꼴이지만 본문으로 가린 줄은 한 줄을 한 문단으로 둔다(B15) — 이어 붙이면 줄바꿈을 잃는다.
+    if (bodyNumbered.has(li)) {
+      flushBuf();
+      push(line.trim());
       continue;
     }
     if (!line.trim()) {
@@ -265,20 +608,21 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
 
   // 짧은 조각 병합 — **합쳐서 상한을 넘으면 합치지 않는다** (DS 74-2).
   // 종전에는 이 자리가 상한을 보지 않아, 꽉 찬 조각 뒤의 한 줄짜리 꼬리가 상한을 넘겼다.
-  const merged: { heading: string; text: string }[] = [];
+  // 표의 한 행(B16)은 짧아도 앞 조각에 붙이지 않는다 — 행마다 제 답이어야 한다.
+  const merged: { heading: string; text: string; fields?: [string, string][] }[] = [];
   for (const c of chunks) {
     const body = c.parts.join('\n');
     const prev = merged[merged.length - 1];
-    if (prev && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
+    if (prev && !c.fields && !prev.fields && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
       prev.text = `${prev.text}\n${body}`;
     } else {
-      merged.push({ heading: c.heading, text: body });
+      merged.push({ heading: c.heading, text: body, ...(c.fields ? { fields: c.fields } : {}) });
     }
   }
 
   return merged
     .filter((c) => c.text.trim().length > 0)
-    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim() }));
+    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim(), ...(c.fields ? { fields: c.fields } : {}) }));
 }
 
 // ---- 키워드 추출 ----
@@ -330,6 +674,8 @@ const STOPWORDS = new Set([
    * 같은 말의 꼴을 맞추는 것이라 여기 적는다 — 어느 쪽도 고객이 묻는 말이 아니다.
    */
   '있으면', '없으면', '있는', '없는',
+  // B16 — 질문 열(「주차 되나요」)에서 꼬리 「요」만 떼고 남는 묻는 말. 아무 질문에나 걸린다.
+  '되나', '있나', '없나', '가능한', '가능한가', '가능한지', '가능할까', '어떻게', '언제인가', '무엇인가', '얼마인가',
 ]);
 
 /**
@@ -392,33 +738,21 @@ function stripParticles(token: string): string {
  * 모든 청크를 버려 업로드가 「본문이 너무 짧거나 키워드가 없습니다」로 끝난다 — 운영자는
  * 수만 자짜리 한글 문서를 올려 놓고 그 말을 듣는다. 세는 글자를 먼저 맞춘다(DS 42-3).
  */
-export function extractKeywords(text: string, limit = 8): string[] {
-  // 주소·이메일·파일 이름은 **글이 아니다** (DS 79-3) — 토막으로 끊기면 `https`·`example`·
-  // `center` 가 「고객이 쓸 표현」 칸을 차지하고, 그 문서가 말하는 낱말이 칸을 받지 못한다.
-  const tokens = stripAddresses(toNfc(text))
-    .toLowerCase()
-    .split(/[^0-9a-z가-힣]+/u)
-    .map(stripParticles)
-    // 낱말 하나가 상한을 넘으면 버린다 (DS 74-2) — 띄어쓰기 없이 붙어 온 긴 덩이(표·코드·
-    // 주소에서 온다)는 어떤 질문에도 걸리지 않는 검색어이고, 그 글자가 자료의 검색어 칸을
-    // 통째로 먹는다(화면은 그 칸을 「고객이 쓸 표현」이라고 부른다).
-    .filter((t) => t.length >= 2 && t.length <= KEYWORD_LEN && !STOPWORDS.has(t) && !PARTICLE_ONLY.has(t))
-    /**
-     * **단위 없는 수는 검색어가 아니다** (DS 79-3).
-     *
-     * 78차가 수의 경계를 세운 뒤에도(DS 78-4) 「10」은 「10시에 전화했어요」·「10개
-     * 주문했어요」에 그대로 걸린다 — 경계는 **더 큰 수**를 가릴 뿐이고, 단위가 없으면 그 수가
-     * 무엇의 값인지는 어디에도 없다. `3일`·`100원`처럼 단위가 붙은 수는 그대로 둔다.
-     * 주소를 거른 자리에 칸이 남으므로(바로 위) 이 수가 칸을 받는 일이 오히려 늘어난다.
-     */
-    .filter((t) => !/^[0-9]+$/.test(t));
+export function extractKeywords(text: string, limit = 8, heading = ''): string[] {
+  const tokens = keywordTokens(text);
+  /**
+   * **제목 낱말이 먼저다** (B3). 제목은 그 대목이 무엇에 관한 것인지 적은 자리인데, 본문 빈도로만
+   * 줄을 세우면 「위치와 주차」의 `주차`, 「운영 시간」의 `시간` 이 본문 낱말에 밀려 여덟 칸
+   * 밖으로 빠졌다(재 본 값: 「주차 되나요?」가 수건 안내로 답함). 제목 낱말에 무게를 더한다.
+   */
+  const headingTerms = new Set(heading ? keywordTokens(heading) : []);
 
   const freq = new Map<string, number>();
   for (const t of tokens) freq.set(t, (freq.get(t) ?? 0) + 1);
 
   return (
     [...freq.entries()]
-      .map(([term, n]) => ({ term, weight: n + Math.min(term.length, 6) * 0.3 }))
+      .map(([term, n]) => ({ term, weight: n + Math.min(term.length, 6) * 0.3 + (headingTerms.has(term) ? 3 : 0) }))
       /**
        * **같은 자리를 가리키는 두 표현은 한 칸만 쓴다** (DS 78-1).
        *
@@ -439,6 +773,30 @@ export function extractKeywords(text: string, limit = 8): string[] {
       .slice(0, limit)
       .map((x) => x.term)
   );
+}
+
+/** 글을 검색어 후보 낱말로 끊는다(조사·어미 떼기, 불용어·단위 없는 수 거르기). */
+function keywordTokens(text: string): string[] {
+  // 주소·이메일·파일 이름은 **글이 아니다** (DS 79-3) — 토막으로 끊기면 `https`·`example`·
+  // `center` 가 「고객이 쓸 표현」 칸을 차지하고, 그 문서가 말하는 낱말이 칸을 받지 못한다.
+  const tokens = stripAddresses(toNfc(text))
+    .toLowerCase()
+    .split(/[^0-9a-z가-힣]+/u)
+    .map(stripParticles)
+    // 낱말 하나가 상한을 넘으면 버린다 (DS 74-2) — 띄어쓰기 없이 붙어 온 긴 덩이(표·코드·
+    // 주소에서 온다)는 어떤 질문에도 걸리지 않는 검색어이고, 그 글자가 자료의 검색어 칸을
+    // 통째로 먹는다(화면은 그 칸을 「고객이 쓸 표현」이라고 부른다).
+    .filter((t) => t.length >= 2 && t.length <= KEYWORD_LEN && !STOPWORDS.has(t) && !PARTICLE_ONLY.has(t))
+    /**
+     * **단위 없는 수는 검색어가 아니다** (DS 79-3).
+     *
+     * 78차가 수의 경계를 세운 뒤에도(DS 78-4) 「10」은 「10시에 전화했어요」·「10개
+     * 주문했어요」에 그대로 걸린다 — 경계는 **더 큰 수**를 가릴 뿐이고, 단위가 없으면 그 수가
+     * 무엇의 값인지는 어디에도 없다. `3일`·`100원`처럼 단위가 붙은 수는 그대로 둔다.
+     * 주소를 거른 자리에 칸이 남으므로(바로 위) 이 수가 칸을 받는 일이 오히려 늘어난다.
+     */
+    .filter((t) => !/^[0-9]+$/.test(t));
+  return tokens;
 }
 
 // ---- KB 후보 변환 ----
@@ -524,7 +882,9 @@ function sourceLabel(title: string, heading: string): string {
  *
  * @param siblings 같은 제목을 쓰는 조각 수(1이면 이 조각 하나뿐)
  */
-function toQuestion(chunk: DocChunk, title: string, siblings = 1): string {
+function toQuestion(chunk: DocChunk, title: string, siblings = 1, rowQuestion = ''): string {
+  // 표의 질문 열이 있으면 그 행의 질문이 대표 질문이다 (B16).
+  if (rowQuestion.trim()) return rowQuestion.trim();
   const head = chunk.heading.split(' > ').pop()?.trim();
   if (head && siblings <= 1) return `${head}에 대해 알려주세요`;
   const firstLine = chunk.text.split('\n')[0].trim();
@@ -573,11 +933,30 @@ export interface IngestResult {
  * 고친 것은 토큰 경계였다. 이번에 보는 것은 **일부만 빠지는 경우**다 — 그때는 거절 문장조차
  * 뜨지 않는다.
  */
+/**
+ * 표 한 행을 검색어용 값, 머리글 낱말, 질문 열, 답변 열로 나눈다 (B16).
+ * 머리글(「상품」, 「가격」)은 모든 행에 되풀이되어 검색어 칸을 먹으므로 검색어에서 뺀다.
+ */
+function rowParts(fields: [string, string][]): { values: string; headers: Set<string>; question: string; answer: string } {
+  const headers = new Set(keywordTokens(fields.map(([k]) => k).join(' ')));
+  // 「데려가도」, 「오셔도」 같은 동사는 행끼리 가르는 말이 아니다 — 「아이 데려가도 돼요」가 반려견 행으로 갔다.
+  for (const w of fields.map(([, v]) => v).join(' ').split(/[^0-9a-zA-Z가-힣]+/)) {
+    if (/(?:가|와|해|어|아|여|려|셔|와)도$/.test(w)) for (const t of keywordTokens(w)) headers.add(t);
+  }
+  const a = fields.find(([k]) => ANSWER_KEY.test(k.trim()))?.[1] ?? '';
+  // 글자 없는 값(전화번호)은 질문이 아니고, 「문의」 열은 답변 열이 있을 때만 질문 열이다 — 매장 표의 「문의: 02-…」(B16 다시 봄).
+  const qf = fields.find(([k, v]) => QUESTION_KEY.test(k.trim()) && /[가-힣a-z]/i.test(v) && (a || !/^문의$/.test(k.trim())));
+  const q = qf?.[1] ?? '';
+  return { values: fields.map(([, v]) => v).join('\n'), headers, question: q, answer: a };
+}
+
 export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const title = (opts.title || '').trim() || '업로드 문서';
   const category = (opts.category || '').trim() || '문서';
   const prefix = (opts.idPrefix || '').trim() || docIdPrefix(title);
-  const chunks = chunkDocument(raw, opts);
+  // 「Q. … / A. …」 FAQ 는 엑셀 행과 같은 꼴로 바꿔 쌍마다 자료 한 건(B22).
+  // 괄호·기호 제목 줄은 제목으로 바꿔 제목마다 자료 한 건(B24).
+  const chunks = chunkDocument(labelsToHeadings(qaToRows(String(raw ?? '').replace(/\r\n?/g, '\n'))), opts);
   // 제목마다 조각이 몇인가 — 대표 질문이 그 조각 하나를 가리키는지 가리는 수다 (DS 78-3).
   const perHeading = new Map<string, number>();
   for (const c of chunks) perHeading.set(c.heading, (perHeading.get(c.heading) ?? 0) + 1);
@@ -585,7 +964,10 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
   const candidates: KBCandidate[] = [];
   const dropped: DroppedChunk[] = [];
   for (const chunk of chunks) {
-    const keywords = extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8);
+    const row = chunk.fields ? rowParts(chunk.fields) : null;
+    const keywords = row
+      ? extractKeywords(`${chunk.heading} ${row.values}`, opts.keywordLimit ?? 8, chunk.heading).filter((k) => !row.headers.has(k))
+      : extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8, chunk.heading);
     if (keywords.length === 0) {
       const flat = chunk.text.replace(/\s+/g, ' ').trim();
       dropped.push({
@@ -605,9 +987,10 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
        * 질문·출처가 되면, 손으로 적어 넣는 길에서는 거절되는 길이가 문서로 들어오는 길에서는
        * 통과한다. 줄일 때는 **줄였다고 적는다**(`ellipsize` · DS 62-2·62-3).
        */
-      question: ellipsize(toQuestion(chunk, title, perHeading.get(chunk.heading) ?? 1), KB_QUESTION_LEN),
+      question: ellipsize(toQuestion(chunk, title, perHeading.get(chunk.heading) ?? 1, row?.question), KB_QUESTION_LEN),
       keywords,
-      answer: chunk.text,
+      // 질문·답변 표는 답변 칸이 답이다(「질문: … 답변: …」을 손님에게 그대로 내지 않는다).
+      answer: (row?.question && row.answer) || chunk.text,
       // 문서명과 제목 경로를 한 줄로 적는 자는 한 곳이다 — 같은 말을 두 번 적지 않는다 (DS 79-4).
       source: ellipsize(sourceLabel(title, chunk.heading), KB_SOURCE_LEN),
       chunkIndex: chunk.index,

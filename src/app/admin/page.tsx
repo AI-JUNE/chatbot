@@ -11,6 +11,7 @@ import OpenStepsCard from '@/components/admin/OpenStepsCard';
 import StartersPanel from '@/components/admin/StartersPanel';
 import KbSourcePicker from '@/components/admin/KbSourcePicker';
 import BotSettingsPanel from '@/components/admin/BotSettingsPanel';
+import { dirtyPanelNames, type DraftPanel } from '@/components/admin/draftGuard';
 import BrandMark from '@/components/BrandMark';
 import InboxPanel from '@/components/admin/InboxPanel';
 
@@ -76,6 +77,14 @@ interface DroppedChunkView {
   heading: string;
   chars: number;
   head: string;
+}
+
+/** 지식 묶음에서 등록하지 않는 문서 한 건 (B6 · `lib/knowledgePack.PackRejected` 와 같은 꼴). */
+interface PackRejectedView {
+  id: string;
+  title: string;
+  reason: string;
+  label: string;
 }
 
 /**
@@ -2884,12 +2893,22 @@ export default function AdminPage() {
     if (skipTabFocus.current) { skipTabFocus.current = false; return; }
     mainRef.current?.focus();
   }, [tab]);
+  /**
+   * 화면을 떠나도 되는가 (B17) — 답변 설정·추천 질문·테스트 질문은 메뉴를 옮기면 내려가 쓰던 글이 사라진다.
+   * 묻는 자(`confirmDiscard`)가 아래에 있어 여기서는 자리만 두고, 그 아래에서 채운다.
+   */
+  const leaveGuard = useRef<() => boolean | Promise<boolean>>(() => true);
   // 주소 → 화면. 첫 렌더(깊은 링크)와 뒤로/앞으로(hashchange) 둘 다 여기로 들어온다.
   useEffect(() => {
-    const sync = (initial: boolean) => {
+    const sync = async (initial: boolean) => {
       const next = tabFromHash(window.location.hash);
       if (next === tabRef.current) return;
       if (initial) skipTabFocus.current = true;
+      else if (!(await leaveGuard.current())) {
+        // 뒤로 가기를 물리면 주소를 지금 화면으로 되돌린다.
+        try { window.history.pushState(null, '', `#${tabRef.current}`); } catch { /* 주소를 못 바꿔도 화면은 그대로 */ }
+        return;
+      }
       setTab(next);
     };
     sync(true);
@@ -2899,12 +2918,19 @@ export default function AdminPage() {
   }, [setTab]);
   /** 화면 → 주소. 탭 전환은 모두 이 문을 지난다(pushState 는 hashchange 를 일으키지 않는다). */
   const goTab = useCallback((next: TabKey) => {
-    setTab(next);
-    try {
-      if (tabFromHash(window.location.hash) !== next) window.history.pushState(null, '', `#${next}`);
-    } catch {
-      /* 주소를 바꾸지 못하는 환경에서도 화면 전환 자체는 막지 않는다 */
-    }
+    const apply = () => {
+      setTab(next);
+      try {
+        if (tabFromHash(window.location.hash) !== next) window.history.pushState(null, '', `#${next}`);
+      } catch {
+        /* 주소를 바꾸지 못하는 환경에서도 화면 전환 자체는 막지 않는다 */
+      }
+    };
+    // 내려가는 화면에 쓰던 글이 있을 때만 묻는다(B17) — 다른 폼은 콘솔이 들고 있어 탭을 옮겨도 남는다.
+    // 쓰던 글이 없으면 지금처럼 바로 바꾼다(뒤따르는 코드의 순서가 그대로다).
+    const ok = next === tabRef.current ? true : leaveGuard.current();
+    if (ok === true) apply();
+    else if (ok !== false) void ok.then((yes) => { if (yes) apply(); });
   }, [setTab]);
   // 화면 → 브라우저 제목. 탭이 주소에 남는 만큼(DS 6-3) 제목도 같이 따라가야 북마크·방문 기록·
   // 탭 목록에서 열 화면이 구분된다. 스크린리더는 창을 옮길 때마다 이 제목을 읽는다.
@@ -3108,6 +3134,8 @@ export default function AdminPage() {
    * 사라지는 토스트에 맡기면 아무도 보지 못한다(지난 등록분 안내가 같은 이유로 여기 남는다).
    */
   const [impDropped, setImpDropped] = useState<DroppedChunkView[]>([]);
+  /** 지식 묶음에서 **등록하지 않는 문서**와 까닭 (B6) — 빠진 조각과 같은 규칙으로 등록 뒤에도 남긴다. */
+  const [impRejected, setImpRejected] = useState<PackRejectedView[]>([]);
   const [staleBusy, setStaleBusy] = useState(false);
   // 어느 버튼이 도는지 구분해야 「미리보기 하는 중…」·「등록하는 중…」을 제자리에 쓸 수 있다.
   const [impBusy, setImpBusy] = useState<'' | 'preview' | 'commit'>('');
@@ -3162,6 +3190,9 @@ export default function AdminPage() {
       const overlap = (data.overlap as DocOverlapView | undefined) ?? null;
       // 옛 응답에는 이 칸이 없다 — 없으면 「빠진 것이 없다」가 아니라 **모른다**이므로 비워 둔다.
       const dropped = (data.dropped as DroppedChunkView[] | undefined) ?? [];
+      const rejected = (data.rejected as PackRejectedView[] | undefined) ?? [];
+      setImpRejected(rejected);
+      const outDocs = rejected.length ? ` 지식 묶음에서 ${rejected.length}건은 등록하지 않습니다(까닭은 아래).` : '';
       if (commit) {
         setCandidates(null);
         setImpSeen('');
@@ -3176,8 +3207,9 @@ export default function AdminPage() {
         // 운영자는 나머지를 영영 못 본다(토스트는 한 번에 하나다 · DS 29-2).
         const warn = savedWarning(data.saved as SavedView | undefined);
         // 빠진 조각도 한 문장 안에서 말한다 — 토스트가 하나이므로 셋을 나눠 띄울 수 없다.
-        const left = dropped.length ? ` 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다. 아래에서 확인해 주세요.` : '';
-        if ((overlap && overlap.stale.length > 0) || dropped.length) {
+        // 지식 묶음에서 뺀 문서도 같은 문장에 잇는다 (B6).
+        const left = (dropped.length ? ` 검색어가 없어 ${dropped.length}조각이 등록되지 않았습니다. 아래에서 확인해 주세요.` : '') + outDocs;
+        if ((overlap && overlap.stale.length > 0) || dropped.length || rejected.length) {
           const stale = overlap && overlap.stale.length > 0 ? ` 지난 등록분 ${overlap.stale.length}건이 남았습니다. 아래에서 확인해 주세요.` : '';
           notify(`${done}${stale}${left}${warn ? ` ${warn}` : ''}`, 'fail');
         } else {
@@ -3193,7 +3225,7 @@ export default function AdminPage() {
         flash(
           dropped.length
             ? `미리보기 ${data.count}개, ${data.chunks ?? data.count}조각 중 ${dropped.length}조각은 검색어가 없어 등록되지 않습니다. 아래에서 확인한 뒤 「등록」을 누르세요.`
-            : `미리보기 ${data.count}개. 확인한 뒤 「등록」을 누르세요.`,
+            : `미리보기 ${data.count}개.${outDocs} 확인한 뒤 「등록」을 누르세요.`,
         );
       }
     } catch {
@@ -4090,11 +4122,22 @@ export default function AdminPage() {
    * 뒤로가기 — 모두 적던 내용이 **되돌릴 수 없이** 사라지는 길이다(QUALITY_BAR §2).
    * 적은 것이 없으면 아예 걸지 않는다 — 걸어 두면 아무것도 쓰지 않은 사람에게도 경고가 뜬다.
    */
+  /**
+   * 답변 설정·추천 질문·테스트 질문 화면이 알려 온 「저장하지 않은 글」 (B17). 세 화면은 메뉴를 옮기면 내려가므로
+   * 메뉴 이동·뒤로 가기(`leaveGuard`)와 창 닫기(`anyFormDirty`) 모두에서 묻는다.
+   */
+  const [panelDirty, setPanelDirty] = useState<Partial<Record<DraftPanel, boolean>>>({});
+  const onPanelDirty = useCallback((panel: DraftPanel, dirty: boolean) => {
+    setPanelDirty((p) => (!!p[panel] === dirty ? p : { ...p, [panel]: dirty }));
+  }, []);
+  const panelDraft = dirtyPanelNames(panelDirty);
+  leaveGuard.current = () => (panelDraft ? confirmDiscard(true, panelDraft) : true);
   const anyFormDirty = formDirty(form, formBase.current.kb)
     || formDirty(imp, formBase.current.imp)
     || formDirty(crForm, formBase.current.rule)
     || formDirty(aForm, formBase.current.account)
-    || formDirty(pForm, formBase.current.partner);
+    || formDirty(pForm, formBase.current.partner)
+    || !!panelDraft;
   useEffect(() => {
     if (!anyFormDirty) return;
     const onLeave = (e: BeforeUnloadEvent) => {
@@ -5924,7 +5967,7 @@ export default function AdminPage() {
                 {impBusy === 'commit' ? '등록하는 중…' : '등록'}
               </button>
               {candidates && (
-                <button type="button" style={S.btnGhost} onClick={() => { setCandidates(null); setImpSeen(''); setImpOverlap(null); setImpDropped([]); }}>미리보기 지우기</button>
+                <button type="button" style={S.btnGhost} onClick={() => { setCandidates(null); setImpSeen(''); setImpOverlap(null); setImpDropped([]); setImpRejected([]); }}>미리보기 지우기</button>
               )}
               {!candidates && impBusy === '' && (
                 <span style={S.tag}>먼저 「미리보기」로 잘린 결과를 확인하세요.</span>
@@ -5996,6 +6039,25 @@ export default function AdminPage() {
                 </ul>
                 <p className="ac-rulehint" style={{ marginTop: 6 }}>
                   그 대목이 필요하면 제목이나 본문에 찾을 말을 한 낱말 적어 다시 올리거나, 오른쪽 「새 자료 추가」로 직접 넣어 주세요.
+                </p>
+              </div>
+            )}
+            {/* 지식 묶음에서 등록하지 않는 문서와 까닭 (B6) — 형식 오류, 같은 번호, 유효일 지남, 개인정보 포함. */}
+            {impRejected.length > 0 && (
+              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+                <p className="ac-err">
+                  지식 묶음의 문서 <strong>{impRejected.length}건</strong>은 등록하지 않습니다.
+                </p>
+                <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
+                  {impRejected.slice(0, 10).map((r, i) => (
+                    <li key={`${r.id}-${i}`}>
+                      {r.title || '제목 없음'}{r.id ? ` (${r.id})` : ''} · {r.label}
+                    </li>
+                  ))}
+                  {impRejected.length > 10 && <li>외 {impRejected.length - 10}건</li>}
+                </ul>
+                <p className="ac-rulehint" style={{ marginTop: 6 }}>
+                  지식 검색에서 그 문서를 고치거나 유효일을 늘린 뒤 다시 내보내 주세요. 나머지 문서는 그대로 등록할 수 있습니다.
                 </p>
               </div>
             )}
@@ -6138,7 +6200,7 @@ export default function AdminPage() {
         );
       })()}
 
-      {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
+      {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} onDirty={onPanelDirty} confirmDiscard={confirmDiscard} />}
 
       {tab === 'rules' && (() => {
         const q = searchNorm(ruleQuery);
@@ -6662,7 +6724,7 @@ export default function AdminPage() {
         );
       })()}
 
-      {tab === 'rules' && <BotSettingsPanel call={testcasesCall} />}
+      {tab === 'rules' && <BotSettingsPanel call={testcasesCall} onDirty={onPanelDirty} />}
 
       {tab === 'partner' && (() => {
         const counts = { prospect: 0, contracted: 0, churned: 0 } as Record<AccountView['status'], number>;
@@ -7791,7 +7853,7 @@ export default function AdminPage() {
         </div>
       )}
 
-      {tab === 'test' && <TestCasesPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} />}
+      {tab === 'test' && <TestCasesPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} onDirty={onPanelDirty} />}
 
       {tab === 'install' && (
         <section style={S.card} aria-label="설치">

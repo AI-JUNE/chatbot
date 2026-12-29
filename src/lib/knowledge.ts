@@ -9,6 +9,7 @@ import {
   keywordHit,
   overlapsTerm,
   prepare,
+  toNfc,
   type PreparedText,
   type MatchKind,
 } from '@/lib/normalize';
@@ -276,12 +277,122 @@ export function matchKnowledge(message: string, minScore = 2, entries: KBEntry[]
   const pre = prepare(message);
   if (!pre.compact) return null;
   let best: (KBMatch & { index: number }) | null = null;
+  const scored: (KBMatch & { index: number })[] = [];
   for (let index = 0; index < entries.length; index += 1) {
     const m = { ...scoreEntry(pre, entries[index], true), index };
+    if (m.score > 0) scored.push(m);
     if (m.score > 0 && (best === null || better(m, best))) best = m;
   }
   if (best === null || best.score < minScore) return null;
+  /**
+   * **낱말 하나만 겹쳤고 그 낱말로 똑같이 걸린 자료가 또 있으면 확답하지 않는다** (B3).
+   *
+   * 「남자도 수업 들을 수 있어요?」는 `수업` 한 낱말로 「수업 예약과 취소」와 「체험 수업」에
+   * 똑같이 걸렸고, 동점을 가리는 마지막 차례(나중에 등록한 쪽)가 예약 안내를 답으로 내보냈다
+   * — 묻지 않은 것을 답한 셈이다. 이때는 후보 목록(연관 질문)으로 넘겨 손님이 고르게 한다.
+   */
+  const sole = best.matched.length === 1 ? best.matched[0] : null;
+  if (sole) {
+    /**
+     * 그 낱말이 **제목에 든 올린 대목**이 하나뿐이면 그 대목이 답한다 (B31).
+     *
+     * 「환불 규정」 대목과 본문에 환불이 나오는 「예약 취소」 대목을 함께 올리면 「환불 되나요」가
+     * 동점이라 확답하지 않았고(위 B3), 「배송은 얼마예요」는 키워드 「배송」을 가진 「교환」 대목이
+     * 「배송비」 대목을 이겼다. 제목은 운영자가 그 대목이 **무엇에 관한 것인지** 적은 자리다.
+     * 올린 문서(`doc_`)끼리만 본다 — 내장 자료의 대표 질문은 제목이 아니다.
+     */
+    const titled = titledDoc(best, sole.keyword, entries);
+    if (titled) return { entry: titled, score: best.score, matched: best.matched, coverage: best.coverage };
+    if (scored.some((m) => m !== best && m.score === best!.score && m.matched.length === 1 && m.matched[0].keyword === sole.keyword)) {
+      return null;
+    }
+  }
   return { entry: best.entry, score: best.score, matched: best.matched, coverage: best.coverage };
+}
+
+/** 대목 제목(올린 문서의 대표 질문 「○○에 대해 알려주세요」의 ○○) — 없으면 빈 글. */
+function docTitle(e: KBEntry): string {
+  if (!e.id.startsWith('doc_')) return '';
+  return compact(e.question.replace(/에\s*대해\s*알려\s*주세요\s*$/, ''));
+}
+
+/** 낱말 하나로 답이 갈렸을 때, 그 낱말이 제목에 든 올린 대목이 **하나뿐**이면 그 대목(B31). */
+function titledDoc(best: KBMatch, keyword: string, entries: KBEntry[]): KBEntry | null {
+  const term = compact(keyword);
+  if (!term || !best.entry.id.startsWith('doc_')) return null;
+  if (docTitle(best.entry).includes(term)) return null;
+  const hits = entries.filter((e) => docTitle(e).includes(term));
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/** B37: 손님 말에서 뜻을 싣지 않는 말(묻는 말, 가리키는 말, 「자리」처럼 무엇이든 붙는 말). */
+const SHORT_FILLER = /^(몇|얼마|어디|언제|뭐|뭘|무슨|어떤|어떻게|혹시|좀|지금|오늘|여기|거기|저기|저희|우리|제가|저|그|이|자리|곳|데|거|것|수|때|쯤|중|정도|문의)$/;
+/** 동사·형용사로 끝나거나 「있·없·되」로 시작하는 말 — 핵심 낱말로 치지 않는다(「있어요」, 「되나요」, 「개예요」). */
+const SHORT_PREDICATE = /(요|까|니|냐|죠|줘|돼|해|나|다)$|^(있|없|되|돼|됩|가능|알려|궁금)/;
+const SHORT_PARTICLE = /(이에요|예요|이요|에는|에도|에서|까지|부터|으로|이랑|은|는|이|가|을|를|에|도|만|로|의|랑|와|과)$/;
+
+function shortTokens(s: string): string[] {
+  return toNfc(s).toLowerCase().split(/[^0-9a-z가-힣]+/).filter(Boolean);
+}
+
+function stripParticle(t: string): string {
+  const m = SHORT_PARTICLE.exec(t);
+  return m && t.length - m[0].length >= 1 ? t.slice(0, -m[0].length) : t;
+}
+
+/**
+ * 손님 낱말이 대목의 낱말 하나와 맞는가 (B37). 두 글자 이상은 대목 낱말의 앞부분이면 맞다(「테라스」 → 「테라스석」,
+ * 「4인」 → 「4인석」, 남는 글자는 두 자까지). 한 글자는 낱말 전체가 같을 때만(「룸」 → 「룸 2개」, 「석」은 「4인석」이 아님).
+ */
+function shortWordHit(word: string, tokens: string[]): boolean {
+  return tokens.some((raw) => {
+    const t = stripParticle(raw);
+    if (word.length === 1) return t === word || new RegExp(`^${word}\\d`).test(raw);
+    return [t, raw].some((x) => x.startsWith(word) && x.length - word.length <= 2);
+  });
+}
+
+/**
+ * **손님 말이 검색어보다 짧을 때** 올린 대목을 찾는다 (B37).
+ *
+ * 가게 안내 「좌석: 4인석 6개, 룸 2개」, 「반려동물: 테라스석만 동반 가능」을 올려도 「테라스 있어요?」는 검색어가
+ * 「테라스석」이라(검색어가 질문 안에 들어 있어야 맞는다), 「룸 있어요?」는 한 글자 「룸」이 검색어에 없어 못 찾았다.
+ * 점수 규칙(`matchKnowledge`)은 그대로 두고, 그것이 못 맞힌 뒤에만 부른다. 핵심 낱말(1~3개)이 **모두** 한 대목의
+ * 낱말과 맞을 때만 그 대목으로 답한다 — 맞는 대목이 둘 이상이면 제목에 든 대목이 하나일 때만, 아니면 null.
+ * 올린 문서(`doc_`)끼리만 본다.
+ */
+export function matchDocShortWord(message: string, docs: KBEntry[]): { entry: KBEntry; word: string } | null {
+  if (!message || !message.trim()) return null;
+  const words = [...new Set(
+    shortTokens(message)
+      .filter((t) => !SHORT_PREDICATE.test(t))
+      .map(stripParticle)
+      .filter((w) => !SHORT_FILLER.test(w) && (w.length >= 2 || /[가-힣]/.test(w))),
+  )];
+  if (!words.length || words.length > 3) return null;
+  const hits = docs.filter((e) => e.id.startsWith('doc_')).filter((e) => {
+    const tokens = shortTokens(`${docTitle(e)} ${e.answer}`);
+    return words.every((w) => shortWordHit(w, tokens));
+  });
+  if (!hits.length) return null;
+  if (hits.length === 1) return { entry: hits[0], word: words[0] };
+  const titled = hits.filter((e) => words.some((w) => shortWordHit(w, shortTokens(docTitle(e)))));
+  return titled.length === 1 ? { entry: titled[0], word: words[0] } : null;
+}
+
+/**
+ * 낱말 하나로 **둘 이상의 대목이 똑같이** 걸려 확답하지 않은 질문인가 (B31).
+ * 부르는 쪽(내장 규칙의 문서 우선)이 이때 기본 안내 대신 후보 목록을 보이게 한다.
+ */
+export function isSoleKeywordTie(message: string, entries: KBEntry[], minScore = 2): boolean {
+  if (!message || !message.trim() || !entries.length) return false;
+  const pre = prepare(message);
+  if (!pre.compact) return false;
+  const scored = entries.map((e) => scoreEntry(pre, e, true)).filter((m) => m.score >= minScore && m.matched.length === 1);
+  const top = Math.max(0, ...scored.map((m) => m.score));
+  const byWord = new Map<string, number>();
+  for (const m of scored) if (m.score === top) byWord.set(m.matched[0].keyword, (byWord.get(m.matched[0].keyword) ?? 0) + 1);
+  return [...byWord.values()].some((n) => n >= 2) && matchKnowledge(message, minScore, entries) === null;
 }
 
 /**

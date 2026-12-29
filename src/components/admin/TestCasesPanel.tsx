@@ -2,6 +2,8 @@
 // 관리 콘솔 「응답 테스트」 아래의 테스트 케이스 일괄 확인. 판정은 서버(`/api/admin/testcases`)가 하고, 이 화면은 편집과 표시만 한다.
 import { useEffect, useRef, useState } from 'react';
 import { tenantLabel } from '@/lib/tenants';
+import { unsavedNote } from '@/components/admin/savedNote';
+import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGuard';
 
 type Status = 'pass' | 'fail' | 'no_basis';
 interface Row { question: string; expect: string; tenant: string }
@@ -24,11 +26,11 @@ const input = { border: '1px solid var(--line-2)', borderRadius: 10, padding: '7
 
 const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((r, i) => r.question === b[i].question && r.expect === b[i].expect && r.tenant === b[i].tenant);
 
-export default function TestCasesPanel({ call, tenantIds }: {
+export default function TestCasesPanel({ call, tenantIds, onDirty }: {
   /** 관리 토큰을 붙인 요청. 로그인이 풀렸을 때의 처리는 부르는 쪽이 하고 그때는 null 을 돌려준다. */
   call: (url: string, init?: { method: string; body?: string }) => Promise<Response | null>;
   tenantIds: string[];
-}) {
+} & Pick<DraftGuardProps, 'onDirty'>) {
   const [rows, setRows] = useState<Row[]>([]);
   const [saved, setSaved] = useState<Row[]>([]);
   const [max, setMax] = useState(50);
@@ -42,6 +44,8 @@ export default function TestCasesPanel({ call, tenantIds }: {
   callRef.current = call;
 
   const dirty = !sameRows(rows, saved);
+  // B17: 쓰던 질문을 메뉴 이동·창 닫기 때 지킨다(콘솔이 묻는다).
+  useReportDirty('testcases', dirty, onDirty);
 
   useEffect(() => {
     let live = true;
@@ -81,6 +85,9 @@ export default function TestCasesPanel({ call, tenantIds }: {
       if (!res.ok || !Array.isArray(d?.cases)) { setError(typeof d?.message === 'string' ? d.message : '저장하지 못했습니다.'); return false; }
       const list: Row[] = d.cases.map((c: Row) => ({ question: c.question, expect: c.expect, tenant: c.tenant }));
       setRows(list); setSaved(list); setNote(`${list.length}건을 저장했습니다.`);
+      // B17: 서버 보관에 실패했으면 「저장했습니다」만 남기지 않는다.
+      const warn = unsavedNote(d.saved);
+      if (warn) setError(warn);
       return true;
     } catch {
       setError('저장하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.');
@@ -91,8 +98,10 @@ export default function TestCasesPanel({ call, tenantIds }: {
   };
 
   const run = async () => {
+    const justSaved = dirty;
     if (dirty && !(await save())) return;
-    setBusy('run'); setError(''); setNote('');
+    // 방금 저장하며 띄운 보관 실패 안내(B17)는 실행하면서 지우지 않는다.
+    setBusy('run'); if (!justSaved) setError(''); setNote('');
     try {
       const res = await callRef.current('/api/admin/testcases', { method: 'POST', body: '{}' });
       if (!res) return;

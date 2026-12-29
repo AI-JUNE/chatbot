@@ -25,7 +25,7 @@ export async function PUT(req: NextRequest) {
   const result = saveTestCases(parsed.data.cases);
   if (!result.ok) return fail('invalid_input', result.error);
   logAudit({ action: 'testcase.save', target: 'testcases', detail: `${result.cases.length}건 저장`, authed: isAdminAuthed(req) });
-  return ok({ cases: result.cases, max: MAX_TEST_CASES });
+  return ok({ cases: result.cases, max: MAX_TEST_CASES, saved: result.saved });
 }
 
 export async function POST(req: NextRequest) {
