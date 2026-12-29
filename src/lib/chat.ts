@@ -187,9 +187,11 @@ const OPEN_ASK_RE: RegExp[] = [
   /^\s*(오늘|지금|내일|모레|주말|이번\s*주말|평일|공휴일|명절)\s*(에|에도|은|는|도)?\s*(해요|하나요|하세요|하죠|합니까|해)\s*[?？.!~ㅠㅜㅎㅋ]*\s*$/,
 ];
 /** B36: 사람 수를 묻는 말 — 「몇 명」, 「10명」, 「인원」, 「정원」. 「몇 분 걸려요」(시간), 「몇 인분」(음식 양)은 아니다. */
-const HEADCOUNT_ASK_RE = /몇\s*명|몇\s*인(?!분)|\d+\s*명|인원|정원/;
-/** 대목 본문에 사람 수가 적혀 있다 — 「20명」, 「4인석」, 「최대 8인」. 「1인분」은 아니다. */
-const HEADCOUNT_IN_RE = /\d+\s*(?:명|인(?!분))/;
+const HEADCOUNT_ASK_RE = /몇\s*명|몇\s*인(?!분|치)|\d+\s*명|인원|정원/;
+/** 다시 봄(12-29): 「정원 있어요?」, 「정원도 있나요?」는 뜰(정원)이 있는지 묻는 말이다 — 사람 수 물음에서 뺀다. */
+const GARDEN_ASK_RE = /정원\s*(?:이|은|도)?\s*(?:있|없)/g;
+/** 대목 본문에 사람 수가 적혀 있다 — 「20명」, 「4인석」, 「최대 8인」. 「1인분」, 「1인당 15,000원」(값), 「55인치」는 아니다. */
+const HEADCOUNT_IN_RE = /\d+\s*(?:명|인(?!분|당|치))/;
 const HEADCOUNT_TITLE_RE = /인원|정원|단체|수용|규모/;
 
 /**
@@ -1165,7 +1167,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // B36: 「몇 명까지 돼요?」, 「인원 제한 있어요?」, 「10명 가도 돼요?」, 「한 반에 몇 명이에요?」는 안내문의
   // 「단체: 20명까지」, 「정원 6명」과 겹치는 낱말이 없어 「이해하지 못했습니다」로 갔다. 올린 문서에 사람 수가 적힌
   // 대목이 있을 때만 그 대목으로 답한다(제목이 단체·인원·정원인 대목 먼저, 없으면 지어내지 않고 그대로).
-  if (docEntries.length && HEADCOUNT_ASK_RE.test(text)) {
+  if (docEntries.length && HEADCOUNT_ASK_RE.test(text.replace(GARDEN_ASK_RE, ' '))) {
     const withCount = docEntries.filter((e) => HEADCOUNT_IN_RE.test(e.answer));
     const entry = withCount.find((e) => HEADCOUNT_TITLE_RE.test(e.question)) ?? withCount[0];
     if (entry) {
