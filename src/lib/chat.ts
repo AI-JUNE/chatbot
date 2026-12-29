@@ -6,7 +6,7 @@
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
 import { applyAnswerStyle } from '@/lib/botSettings';
-import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
+import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, soleWordMissesCore, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
@@ -1208,7 +1208,12 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
    * 고객사 대화는 고객사 자료만 보므로 그대로다.
    */
   const docEntries = tenant ? [] : entries.filter((e) => e.id.startsWith('doc_'));
-  const docKb = docEntries.length ? matchKnowledge(text, 2, docEntries) : null;
+  const docKbRaw = docEntries.length ? matchKnowledge(text, 2, docEntries) : null;
+  // B44: 「교정 상담 받을 수 있어요?」가 「상담」 하나로 임플란트 대목에 답했다. 손님이 말한 핵심 낱말이 올린 문서에 없으면
+  // 확답하지 않고 아래 후보로 보낸다 — 고원 기본 자료(상담 안내)로도 넓히지 않는다.
+  const docKbMiss = !!docKbRaw && soleWordMissesCore(text, docKbRaw, docEntries);
+  if (docKbMiss) docOnly = true;
+  const docKb = docKbMiss ? null : docKbRaw;
   // B39: 올린 문서가 있는데 찾아가는 길을 물으면 고원 기본 자료로 넓히지 않는다. 위치 대목이 있으면 그 대목으로 답하고,
   // 없으면 아래 「못 찾음」 길로 간다(지어내지 않음).
   const routeAsk = !docKb && docEntries.length > 0 && ROUTE_ASK_RE.test(text);

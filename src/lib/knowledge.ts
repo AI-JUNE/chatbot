@@ -10,6 +10,7 @@ import {
   overlapsTerm,
   prepare,
   toNfc,
+  variantsOf,
   type PreparedText,
   type MatchKind,
 } from '@/lib/normalize';
@@ -338,6 +339,36 @@ function shortTokens(s: string): string[] {
 function stripParticle(t: string): string {
   const m = SHORT_PARTICLE.exec(t);
   return m && t.length - m[0].length >= 1 ? t.slice(0, -m[0].length) : t;
+}
+
+/** B44: 동사 꼴로 끝나는 말(「예약하고」, 「받으면」, 「가려는데」) — 대목에 없어도 빠진 핵심 낱말로 치지 않는다. */
+const SHORT_VERBISH = /(하고|하면|해서|하는|하려|하러|한데|는데|려고|으면|면|고|서|며|게|지|야|러|려)$/;
+/** B44: 뜻을 더하지만 대목에 적히지 않는 어찌씨(「수건 따로 가져가야 해요?」의 「따로」). */
+const SHORT_ADVERB = /^(따로|미리|같이|함께|그냥|꼭|많이|보통|주로|직접|바로|먼저|다시|계속|아직|이미|정말|너무|진짜|제일|가장|항상|자주|매번|혼자|처음|원래|요즘|보통|대충|최대|최소|전부|모두|다)$/;
+
+/**
+ * **낱말 하나로만 맞은 올린 대목이 손님이 물은 것과 다른가** (B44).
+ *
+ * 치과 안내의 「임플란트: 1개 120만 원부터, 상담 후 확정」이 「교정 상담 받을 수 있어요?」에 「상담」 하나로 답했다.
+ * 손님 말의 핵심 낱말(「교정」)이 올린 문서 어디에도 없고, 맞은 낱말이 대목 제목도 아니면 확답하지 않는다(부르는 쪽이 후보로 돌린다).
+ * 맞은 낱말이 둘 이상이거나 제목이면 그대로다. 올린 문서(`doc_`) 대목만 본다.
+ */
+export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched: { keyword: string }[] }, docs: KBEntry[]): boolean {
+  if (!m.entry.id.startsWith('doc_') || m.matched.length !== 1) return false;
+  const key = compact(m.matched[0].keyword);
+  if (!key || docTitle(m.entry).includes(key)) return false;
+  // 올린 문서 **어디에도** 없는 낱말만 빠진 것으로 친다. 「당일 진료 돼요?」의 「진료」처럼 문서 다른 대목(진료시간)에 있는
+  // 흔한 말은 그 가게의 일반 낱말이라 빼지 않는다(「교정」처럼 문서에 없는 주제만 막는다).
+  const body = compact(docs.map((e) => `${docTitle(e)} ${e.answer} ${(e.keywords ?? []).join(' ')}`).join(' '));
+  const words = shortTokens(message)
+    .filter((t) => !SHORT_PREDICATE.test(t))
+    .map(stripParticle)
+    .filter((w) => w.length >= 2 && /^[가-힣]+$/.test(w) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w));
+  return words.some((w) => {
+    const c = compact(w);
+    if (c.includes(key) || key.includes(c)) return false;
+    return !variantsOf(c).some((v) => v && body.includes(v));
+  });
 }
 
 /**
