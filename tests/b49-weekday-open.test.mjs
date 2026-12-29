@@ -35,6 +35,14 @@ test('B49: 요일(일요일, 토요일, 월요일, 일욜)로 여는지 물으�
   }
 });
 
+test('B49 남은 것(12-29 20시 50분): 「문 닫는 시간이 언제예요?」는 운영시간 대목을 답하거나 후보로 묻는다', async () => {
+  const chat = await fresh(GYM);
+  const r = chat.replyTo('일요일 문 닫는 시간이 언제예요?', sid());
+  const ok = /08시~20시/.test(r.reply) || (r.suggestions ?? []).some((s) => /운영시간/.test(s.question));
+  assert.ok(ok, `${r.reply} / ${JSON.stringify(r.suggestions)}`);
+  assert.doesNotMatch(r.reply, /550,000/);
+});
+
 test('B49: 요일에 다른 것을 하는 물음과 영업시간 대목이 없는 문서는 그대로(지어내지 않음)', async () => {
   const chat = await fresh(GYM);
   assert.doesNotMatch(chat.replyTo('일요일에 뭐 해요?', sid()).reply, /08시~20시/);
