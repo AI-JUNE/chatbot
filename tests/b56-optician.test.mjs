@@ -49,6 +49,30 @@ test('B56: 「고쳐 주나요」는 AS 대목을 답하거나 후보로, 「다
   assert.match(chat.replyTo('다초점 렌즈 얼마예요?', sid()).reply, /누진 200,000원/);
 });
 
+// B56 나머지(12-30): 기대값은 결과 보기 전에 적었다(작업자가 붙인 정답이며 사람 검수 전).
+const WITH_CONTACT = `${OPTICIAN}\n콘택트렌즈: 원데이 30개 35,000원, 한 달용 2개 40,000원`;
+
+test('B56: 「원데이 렌즈 가격」은 렌즈 가격 대목이 아니라 원데이가 적힌 콘택트렌즈 대목으로 답한다', async () => {
+  const chat = await fresh(WITH_CONTACT);
+  for (const q of ['원데이 렌즈 가격', '원데이 렌즈 얼마예요?']) {
+    const r = chat.replyTo(q, sid());
+    assert.match(r.reply, /35,000원/, `${q}: ${r.reply}`);
+  }
+  // 손님 말이 다 든 대목은 그대로(단초점 → 렌즈 가격), 핵심 낱말이 하나뿐이면 그대로
+  assert.match(chat.replyTo('단초점 렌즈 가격', sid()).reply, /단초점 50,000원/);
+  assert.match(chat.replyTo('렌즈 가격', sid()).reply, /단초점 50,000원/);
+});
+
+test('B56: 핵심 낱말을 다 담은 다른 대목이 둘이거나 없으면 바꾸지 않는다', async () => {
+  const chat = await fresh(`${WITH_CONTACT}\n이벤트: 원데이 렌즈 2박스 구매 시 1박스 증정`);
+  const r = chat.replyTo('원데이 렌즈 가격', sid());
+  // 둘(콘택트렌즈, 이벤트)이 다 담으면 새 판정은 고르지 않는다 — 검색이 다 담은 대목(이벤트)을 고른 종전 답 그대로이고,
+  // 낱말을 빠뜨린 렌즈 가격 값은 나가지 않는다.
+  assert.doesNotMatch(r.reply, /^콘택트렌즈:|단초점 50,000/);
+  const chat2 = await fresh(OPTICIAN);
+  assert.doesNotMatch(chat2.replyTo('원데이 렌즈 가격', sid()).reply, /35,000/);
+});
+
 test('B56: 주소를 물으면 맞은 낱말이 주제 낱말일 때 제목이 주소인 대목으로 바꾸는 길은 그대로다(B27)', async () => {
   const chat = await fresh(['이메일: 주소는 shop@example.com', '주소: 마포구 성미산로 12'].join('\n'));
   assert.match(chat.replyTo('주소가 어디예요?', sid()).reply, /성미산로/);

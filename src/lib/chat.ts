@@ -6,7 +6,7 @@
 // 상담원 전환은 (1) 고객 요청 (2) 정책 키워드(불만·긴급) (3) 신뢰도 임계 미만 연속 발생 세 경로로 일어나며,
 // 이관 시 규칙 기반 대화 요약(src/lib/handoff)을 티켓에 붙인다 — 사유 코드는 AICC-Core 어휘를 따른다.
 import { applyAnswerStyle } from '@/lib/botSettings';
-import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, soleWordMissesCore, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
+import { fullerDocEntry, isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, soleWordMissesCore, buildCitation, type Citation, type KBEntry } from '@/lib/knowledge';
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
@@ -1207,6 +1207,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
         const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
         if (docHit) {
           updateSession(sessionId, { pendingSuggestions: undefined });
+          // B56: 고른 대목이 손님 말의 핵심 낱말(「원데이」)을 빠뜨렸고 그것까지 담은 대목이 하나면 그 대목이다.
+          const fuller = fullerDocEntry(text, docHit.entry, docs);
+          if (fuller) return kbReply(fuller, text, [{ keyword: fuller.question.replace(/에 대해 알려주세요$/, ''), kind: 'keyword' }], 2);
           // B52: 손님이 부른 제목(「한 명 추가」 → 「인원 추가」)이 고른 대목이면, 주제 낱말(「요금」)이 제목에 든 다른 대목(「객실 요금」)으로 바꾸지 않는다.
           const calledByTitle = r.intent === 'pricing' && priceByTitle(text, docs)?.id === docHit.entry.id;
           const better = calledByTitle ? null : topicOverride(r.intent, text, docHit, docs);
@@ -1316,6 +1319,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   }
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
+    // B56: 규칙에 걸리지 않은 말도 같다 — 고른 올린 대목이 핵심 낱말을 빠뜨렸고 다 담은 대목이 하나면 그 대목.
+    const fuller = docEntries.length ? fullerDocEntry(text, kb.entry, docEntries) : null;
+    if (fuller) return kbReply(fuller, text, [{ keyword: fuller.question.replace(/에 대해 알려주세요$/, ''), kind: 'keyword' }], 2);
     return kbReply(kb.entry, text, kb.matched, kb.score);
   }
 

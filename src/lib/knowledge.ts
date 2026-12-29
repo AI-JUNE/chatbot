@@ -416,6 +416,31 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
 }
 
 /**
+ * **고른 대목이 손님 말의 핵심 낱말을 빠뜨렸는데, 다른 올린 대목 하나가 핵심 낱말을 모두 담고 있으면 그 대목** (B56, 12-30).
+ *
+ * 안경점 안내의 「렌즈 가격: 단초점 50,000원부터…」가 「원데이 렌즈 가격」에 「렌즈」+「가격」 두 낱말로 이겨, 「원데이」가 적힌
+ * 「콘택트렌즈: 원데이 30개 35,000원」 대신 틀린 값을 냈다(검색어는 「원데이」의 끝 「이」를 조사로 잘라 「원데」로 남는다).
+ * 대목의 제목과 본문 글을 직접 본다. 핵심 낱말이 둘 이상이고, 그런 대목이 딱 하나일 때만 돌려준다(여럿이면 그대로 둔다).
+ */
+export function fullerDocEntry(message: string, hit: KBEntry, docs: KBEntry[]): KBEntry | null {
+  if (!hit.id.startsWith('doc_')) return null;
+  const words = [...new Set(shortTokens(message)
+    .filter((t) => !SHORT_PREDICATE.test(t))
+    .map(stripParticle)
+    .filter((w) => (/^[a-z]{3,}$/.test(w) || (w.length >= 2 && /^[가-힣]+$/.test(w))) && !SHORT_FILLER.test(w) && !SHORT_GENERIC.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w) && !SHORT_COUNT.test(w))
+    .map((w) => compact(w)))];
+  if (words.length < 2) return null;
+  const textOf = (e: KBEntry) => compact(`${docTitle(e)} ${e.answer}`);
+  const covers = (e: KBEntry) => {
+    const t = textOf(e);
+    return words.every((w) => variantsOf(w).some((v) => v && t.includes(v)));
+  };
+  if (covers(hit)) return null;
+  const others = docs.filter((e) => e.id !== hit.id && e.id.startsWith('doc_') && covers(e));
+  return others.length === 1 ? others[0] : null;
+}
+
+/**
  * 손님 낱말이 대목의 낱말 하나와 맞는가 (B37). 두 글자 이상은 대목 낱말의 앞부분이면 맞다(「테라스」 → 「테라스석」,
  * 「4인」 → 「4인석」, 남는 글자는 두 자까지). 한 글자는 낱말 전체가 같을 때만(「룸」 → 「룸 2개」, 「석」은 「4인석」이 아님).
  */
