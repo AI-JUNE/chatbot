@@ -216,13 +216,29 @@ function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
   // 다시 봄(12-29): 한 글자 말(「차」, 「룸」)은 다른 낱말 속에 든 것(「세차 비용」, 「파티룸 대관」)으로 그 값을 답했다.
   // 한 글자 말은 낱말 처음(앞에 한글이 없을 때)에 올 때만 친다. 두 글자 이상은 종전대로(「투블럭커트」의 「커트」).
   const saidHas = (v: string) => (v.length === 1 ? new RegExp(`(?<![가-힣])${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(low) : said.includes(v));
-  const hits = docs.filter((e) => {
-    if (!PRICE_IN_RE.test(e.answer)) return false;
-    const head = compact(e.question.replace(/에 대해 알려주세요$/, ''));
+  const priced = docs.filter((e) => PRICE_IN_RE.test(e.answer));
+  const headOf = (e: KBEntry) => compact(e.question.replace(/에 대해 알려주세요$/, ''));
+  const hits = priced.filter((e) => {
+    const head = headOf(e);
     return head.length > 0 && head.length <= 10 && variantsOf(head).some((v) => v && saidHas(v));
   });
-  return hits.length === 1 ? hits[0] : null;
+  if (hits.length) return hits.length === 1 ? hits[0] : null;
+  // B43: 제목이 「치아미백」인데 손님은 「미백 비용이 얼마인가요?」로 묻는다. 제목 전체로 못 찾았을 때만, 한글 제목의
+  // **뒷부분**(두 글자 이상)이 손님 말의 낱말 처음에 오는 대목을 친다. 「기본요금」의 「요금」처럼 값을 묻는 흔한 말은 뺀다.
+  const tailHits = priced.filter((e) => {
+    const head = headOf(e);
+    if (head.length < 3 || head.length > 10 || !/^[가-힣]+$/.test(head)) return false;
+    for (let k = 2; k < head.length; k++) {
+      const tail = head.slice(-k);
+      if (PRICE_WORD_RE.test(tail)) continue;
+      if (new RegExp(`(?<![가-힣])${tail}`).test(low)) return true;
+    }
+    return false;
+  });
+  return tailHits.length === 1 ? tailHits[0] : null;
 }
+/** B43: 제목 뒷부분으로 치지 않는 값 말 — 「기본요금」, 「배달비용」, 「입장료」의 뒷부분만으로는 어느 값인지 모른다. */
+const PRICE_WORD_RE = /^(?:요금|가격|비용|금액|이용료|입장료|사용료|대여료|수수료|할인|메뉴|가격표|요금표)$/;
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
 const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
