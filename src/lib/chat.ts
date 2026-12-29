@@ -10,7 +10,7 @@ import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, s
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
-import { compact, keywordHit, prepare, variantsOf } from '@/lib/normalize';
+import { compact, keywordHit, prepare, toNfc, variantsOf } from '@/lib/normalize';
 import { listKB, getRuleOverride, listCustomRules, matchCustomRule } from '@/lib/adminStore';
 import { intentLabelMap } from '@/lib/intents';
 import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
@@ -644,7 +644,9 @@ function progressOf(form: FormSpec, slot: SlotSpec): FormProgress {
 }
 
 function computeReply(message: string, sessionId = 'anon', tenant: TenantContext | null = null): ChatReply {
-  const text = (message || '').trim();
+  // B43~B45 다시 봄(12-29): 분해형 한글(맥 파일 이름에서 복사한 글 등)로 온 「미백 비용이 얼마인가요?」는 규칙의 정규식과
+  // 낱말 경계(`[가-힣]`)가 완성형만 보아 「이해하지 못했습니다」로 갔다. 비교 전에 완성형으로 모은다(보관 글자는 그대로).
+  const text = toNfc(message || '').trim();
   if (!text) return { reply: '메시지를 입력해 주세요.', intent: 'empty', escalate: false, source: 'empty', confidence: 1 };
 
   const ctx = getSession(sessionId);

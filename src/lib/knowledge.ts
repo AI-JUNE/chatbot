@@ -360,7 +360,8 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
   const words = shortTokens(message)
     .filter((t) => !SHORT_PREDICATE.test(t))
     .map(stripParticle)
-    .filter((w) => w.length >= 2 && /^[가-힣]+$/.test(w) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w));
+    // 다시 봄(12-29): 영어로 적은 주제(「invisalign 상담 돼요?」)도 핵심 낱말이다 — 세 글자 이상 영문은 함께 본다.
+    .filter((w) => (/^[a-z]{3,}$/.test(w) || (w.length >= 2 && /^[가-힣]+$/.test(w))) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w));
   const own = compact(`${docTitle(m.entry)} ${m.entry.answer} ${(m.entry.keywords ?? []).join(' ')}`);
   // 맞은 낱말이 제목이면 그대로 둔다. 다만 손님이 말한 것이 그보다 긴 다른 낱말이면(「수업료」 ⊃ 「수업」, 제목은 「수업 시간」)
   // 제목이라는 까닭으로 넘기지 않는다(B45, 「초등부 수업료 알려주세요」가 수업 시간 대목으로 답했다).
@@ -374,7 +375,16 @@ export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched
   const body = compact(docs.map((e) => `${docTitle(e)} ${e.answer} ${(e.keywords ?? []).join(' ')}`).join(' '));
   return words.some((w) => {
     const c = compact(w);
-    if (c.includes(key) || key.includes(c)) return false;
+    if (key.includes(c)) return false;
+    if (c.includes(key)) {
+      // 다시 봄(12-29): 붙여 쓴 「교정상담」은 「상담」을 품어 빠진 낱말이 없는 것으로 쳐서 임플란트 대목으로 답했다.
+      // 맞은 낱말 **앞에** 붙은 두 글자 이상 한글(「교정」)이 문서 어디에도 없으면 빠진 것으로 친다. 뒤에 붙은 말(「상담받을」)과
+      // 낱말 자체가 문서에 있는 것(「임플란트상담」, 「수업료」)은 그대로다.
+      if (variantsOf(c).some((v) => v && body.includes(v))) return false;
+      const head = c.slice(0, c.indexOf(key));
+      if (head.length < 2 || !/^[가-힣]+$/.test(head) || SHORT_FILLER.test(head) || SHORT_ADVERB.test(head)) return false;
+      return !variantsOf(head).some((v) => v && body.includes(v));
+    }
     const vs = variantsOf(c).filter(Boolean);
     if (!vs.some((v) => body.includes(v))) return true;
     // B45: 손님 낱말(또는 그 다른 말)이 **다른 대목의 제목 그 자체**면(「초등학생」 = 「초등반」) 그 대목에 관한 물음이다 —
