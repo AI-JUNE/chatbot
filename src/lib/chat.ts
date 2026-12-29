@@ -10,7 +10,7 @@ import { isSoleKeywordTie, matchDocShortWord, matchKnowledge, searchKnowledge, b
 import { resolveTenant } from '@/lib/tenantKB';
 import { resolveCTA, tenantLabel, type TenantPreset } from '@/lib/tenants';
 import { RULES, type Rule } from '@/lib/rules';
-import { keywordHit, prepare } from '@/lib/normalize';
+import { compact, keywordHit, prepare, variantsOf } from '@/lib/normalize';
 import { listKB, getRuleOverride, listCustomRules, matchCustomRule } from '@/lib/adminStore';
 import { intentLabelMap } from '@/lib/intents';
 import { CONTACT_SHAPE_MESSAGE, josa, phoneShapeMessage } from '@/lib/refusal';
@@ -204,6 +204,21 @@ const FLOOR_TITLE_RE = /위치|주소|오시는|찾아오|매장|건물/;
  * 「지역에서」, 「역할」, 「영역」, 「무역」의 「역」은 아니다.
  */
 const ROUTE_ASK_RE = /지하철|전철|출구|(?<![지영무구경권해수직공번])역\s*(?:에서|까지|근처|이랑|하고)|버스\s*(?:정류장|타고|로|노선)|가는\s*길|찾아가/;
+/** B41: 대목에 값이 적혀 있다 — 「70,000원」, 「1만 원」. 「무료」만 적힌 대목은 가격표로 보지 않는다. */
+const PRICE_IN_RE = /\d[\d,]*\s*(?:만\s*)?원/;
+/**
+ * B41: 가격 물음에서 값이 적힌 대목의 **제목**(「펌」, 「커트」)이나 그 다른 말(「파마」, 「머리 자르」)이 손님 말에 든 대목.
+ * 한 글자 제목은 검색어에서 빠져 「파마 가격」이 「펌: 70,000원」을 못 찾았다. 딱 한 대목일 때만 돌려준다(여럿이면 지어내지 않고 넘긴다).
+ */
+function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
+  const said = compact(text);
+  const hits = docs.filter((e) => {
+    if (!PRICE_IN_RE.test(e.answer)) return false;
+    const head = compact(e.question.replace(/에 대해 알려주세요$/, ''));
+    return head.length > 0 && head.length <= 10 && variantsOf(head).some((v) => v && said.includes(v));
+  });
+  return hits.length === 1 ? hits[0] : null;
+}
 /** 대목에 길 안내가 적혀 있다 — 「망원역 2번 출구」, 「도보 5분」, 「버스 정류장」. 주소만 있는 대목은 아니다. */
 const ROUTE_IN_RE = /(?<![지영무구경권해수직공번])역(?=$|[\s\d,.()]|에서|까지|과|와|이랑|근처)|출구|도보|걸어서|지하철|전철|버스|정류장/;
 
@@ -1061,6 +1076,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
 
   // 1) 인텐트 룰(관리 콘솔 오버라이드 반영: 비활성화 스킵·응답문 교체)
   let docTie = false;
+  /** B41: 이 물음은 올린 문서에서만 답과 후보를 찾는다(고원 기본 자료로 넓히지 않는다). */
+  let docOnly = false;
   for (const r of RULES) {
     // 테넌트 대화에서는 허용된 인텐트(인사·상담원 전환 등)만 쓴다.
     // 나머지는 테넌트 FAQ가 답해야 한다 — 다른 브랜드의 안내 문구가 새어 나가지 않게.
@@ -1113,6 +1130,17 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
           docTie = true;
           break;
         }
+        // B41: 미용실 안내(「펌: 70,000원부터」)를 올려도 「파마 가격 알려주세요」에 고원 요금 안내(「월 인입량… 견적」)가 나갔다.
+        // 올린 문서에 값이 적힌 대목이 있으면 가격 물음을 고원 요금 안내로 답하지 않고, 문서에서만 찾고 후보도 문서에서만 고른다.
+        if (r.intent === 'pricing' && docs.some((e) => PRICE_IN_RE.test(e.answer))) {
+          const priced = priceByTitle(text, docs);
+          if (priced) {
+            updateSession(sessionId, { pendingSuggestions: undefined });
+            return kbReply(priced, text, [{ keyword: priced.question.replace(/에 대해 알려주세요$/, ''), kind: 'keyword' }], 2);
+          }
+          docOnly = true;
+          break;
+        }
       }
       const baseReply = tenant?.preset.ruleReplies?.[r.intent] || ov?.reply || r.reply;
       if (r.escalate === true) return escalateWith(baseReply, r.intent, POLICY_INTENTS.has(r.intent) ? 'policy' : 'customer_request');
@@ -1146,7 +1174,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   //      테넌트 대화에는 적용하지 않는다(콘솔 룰은 기본 테넌트 소유).
   const cr = tenant ? null : matchCustomRule(text);
   // B31: 올린 대목 후보를 보여야 하는 질문(docTie)은 콘솔 규칙으로도 덮지 않는다.
-  if (cr && !docTie) {
+  if (cr && !docTie && !docOnly) {
     if (cr.escalate) return escalateWith(cr.reply, cr.intent, 'policy');
     updateSession(sessionId, { pendingSuggestions: undefined });
     return { reply: cr.reply, intent: cr.intent, escalate: false, source: 'rule', confidence: SOURCE_CONFIDENCE.rule };
@@ -1164,6 +1192,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // B39: 올린 문서가 있는데 찾아가는 길을 물으면 고원 기본 자료로 넓히지 않는다. 위치 대목이 있으면 그 대목으로 답하고,
   // 없으면 아래 「못 찾음」 길로 간다(지어내지 않음).
   const routeAsk = !docKb && docEntries.length > 0 && ROUTE_ASK_RE.test(text);
+  if (routeAsk) docOnly = true;
   if (routeAsk) {
     // 주소만 있는 위치 대목으로는 「역에서 몇 분」에 답하지 않는다 — 대목에 길 안내(역, 출구, 도보, 버스)가 있을 때만.
     const topic = docByTopic('location', text, docEntries.filter((e) => ROUTE_IN_RE.test(e.answer)));
@@ -1172,7 +1201,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
       return kbReply(topic.entry, text, [{ keyword: topic.term, kind: 'keyword' }], 2);
     }
   }
-  const kb = docKb ?? (docTie || routeAsk ? null : matchKnowledge(text, 2, entries));
+  const kb = docKb ?? (docTie || docOnly ? null : matchKnowledge(text, 2, entries));
   if (kb) {
     updateSession(sessionId, { pendingSuggestions: undefined });
     return kbReply(kb.entry, text, kb.matched, kb.score);
@@ -1223,8 +1252,8 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
   // 정답 확신은 없지만 근접한 FAQ가 있으면 후보로 제안(확신 매칭보다 낮은 문턱)
   // 다시 봄(12-29): 올린 문서에 후보가 있으면 후보도 문서에서만 — 문서 두 대목이 동점일 때 고원 기본 자료가 후보에 끼던 것.
   const docSuggest = docEntries.length ? searchKnowledge(text, 3, docEntries) : [];
-  // B39: 찾아가는 길 물음은 후보도 고원 기본 자료(도입 기간 등)에서 고르지 않는다.
-  const suggestions: ChatSuggestion[] = (docSuggest.length || routeAsk ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
+  // B39·B41: 찾아가는 길, 가게 값 물음은 후보도 고원 기본 자료(도입 기간, 요금 안내)에서 고르지 않는다.
+  const suggestions: ChatSuggestion[] = (docSuggest.length || docOnly ? docSuggest : searchKnowledge(text, 3, entries)).map((e) => ({ id: e.id, question: e.question }));
   updateSession(sessionId, { pendingSuggestions: suggestions.length ? suggestions : undefined });
 
   // 결정적 폴백 문구 — LLM이 없거나 실패해도 이 답변이 항상 남는다(빈 화면·무반응 금지).
