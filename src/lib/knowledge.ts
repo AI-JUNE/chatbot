@@ -356,18 +356,31 @@ const SHORT_ADVERB = /^(따로|미리|같이|함께|그냥|꼭|많이|보통|주
 export function soleWordMissesCore(message: string, m: { entry: KBEntry; matched: { keyword: string }[] }, docs: KBEntry[]): boolean {
   if (!m.entry.id.startsWith('doc_') || m.matched.length !== 1) return false;
   const key = compact(m.matched[0].keyword);
-  if (!key || docTitle(m.entry).includes(key)) return false;
-  // 올린 문서 **어디에도** 없는 낱말만 빠진 것으로 친다. 「당일 진료 돼요?」의 「진료」처럼 문서 다른 대목(진료시간)에 있는
-  // 흔한 말은 그 가게의 일반 낱말이라 빼지 않는다(「교정」처럼 문서에 없는 주제만 막는다).
-  const body = compact(docs.map((e) => `${docTitle(e)} ${e.answer} ${(e.keywords ?? []).join(' ')}`).join(' '));
+  if (!key) return false;
   const words = shortTokens(message)
     .filter((t) => !SHORT_PREDICATE.test(t))
     .map(stripParticle)
     .filter((w) => w.length >= 2 && /^[가-힣]+$/.test(w) && !SHORT_FILLER.test(w) && !SHORT_ADVERB.test(w) && !SHORT_VERBISH.test(w));
+  const own = compact(`${docTitle(m.entry)} ${m.entry.answer} ${(m.entry.keywords ?? []).join(' ')}`);
+  // 맞은 낱말이 제목이면 그대로 둔다. 다만 손님이 말한 것이 그보다 긴 다른 낱말이면(「수업료」 ⊃ 「수업」, 제목은 「수업 시간」)
+  // 제목이라는 까닭으로 넘기지 않는다(B45, 「초등부 수업료 알려주세요」가 수업 시간 대목으로 답했다).
+  const partial = words.some((w) => {
+    const c = compact(w);
+    return c.length > key.length && c.includes(key) && !variantsOf(c).some((v) => v && own.includes(v));
+  });
+  if (docTitle(m.entry).includes(key) && !partial) return false;
+  // 올린 문서 **어디에도** 없는 낱말만 빠진 것으로 친다. 「당일 진료 돼요?」의 「진료」처럼 문서 다른 대목(진료시간)에 있는
+  // 흔한 말은 그 가게의 일반 낱말이라 빼지 않는다(「교정」처럼 문서에 없는 주제만 막는다).
+  const body = compact(docs.map((e) => `${docTitle(e)} ${e.answer} ${(e.keywords ?? []).join(' ')}`).join(' '));
   return words.some((w) => {
     const c = compact(w);
     if (c.includes(key) || key.includes(c)) return false;
-    return !variantsOf(c).some((v) => v && body.includes(v));
+    const vs = variantsOf(c).filter(Boolean);
+    if (!vs.some((v) => body.includes(v))) return true;
+    // B45: 손님 낱말(또는 그 다른 말)이 **다른 대목의 제목 그 자체**면(「초등학생」 = 「초등반」) 그 대목에 관한 물음이다 —
+    // 그 낱말이 없는 이 대목(「수강」만 겹친 환불)으로 확답하지 않는다. 제목 일부만 같은 것(「진료」 ⊂ 「진료시간」)은 치지 않는다.
+    if (vs.some((v) => own.includes(v))) return false;
+    return docs.some((e) => e !== m.entry && e.id !== m.entry.id && vs.includes(docTitle(e)));
   });
 }
 

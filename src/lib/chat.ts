@@ -1130,7 +1130,9 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
          * 「평일 몇 시까지 해요?」는 운영시간 규칙이 잡지만 문서의 「운영 시간」 대목과 겹치는 낱말이
          * 없어, 올린 문서(평일 밤 10시) 대신 고원 기본 안내(평일 09:00~18:00)가 나갔다.
          */
-        const found = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        const foundRaw = docs.length ? matchKnowledge(text, 2, docs) ?? matchKnowledge(`${text} ${r.label}`, 2, docs) : null;
+        // B45: 규칙이 잡은 말도 B44 와 같다 — 「초등학생 수강료 얼마예요?」가 「수강」 하나로 환불 대목(「수강 시작 전 전액」)에 답했다.
+        const found = foundRaw && soleWordMissesCore(text, foundRaw, docs) ? null : foundRaw;
         // B35 다시 봄: 가격을 물었는데 고른 대목이 다른 것의 요금(「배달 요금」)이면 그 값으로 답하지 않는다.
         const docHit = found && r.intent === 'pricing' && isOtherPrice(found.entry, text) ? null : found;
         if (docHit) {
