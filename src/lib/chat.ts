@@ -212,10 +212,14 @@ const PRICE_IN_RE = /\d[\d,]*\s*(?:만\s*)?원/;
  */
 function priceByTitle(text: string, docs: KBEntry[]): KBEntry | null {
   const said = compact(text);
+  const low = text.toLowerCase();
+  // 다시 봄(12-29): 한 글자 말(「차」, 「룸」)은 다른 낱말 속에 든 것(「세차 비용」, 「파티룸 대관」)으로 그 값을 답했다.
+  // 한 글자 말은 낱말 처음(앞에 한글이 없을 때)에 올 때만 친다. 두 글자 이상은 종전대로(「투블럭커트」의 「커트」).
+  const saidHas = (v: string) => (v.length === 1 ? new RegExp(`(?<![가-힣])${v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(low) : said.includes(v));
   const hits = docs.filter((e) => {
     if (!PRICE_IN_RE.test(e.answer)) return false;
     const head = compact(e.question.replace(/에 대해 알려주세요$/, ''));
-    return head.length > 0 && head.length <= 10 && variantsOf(head).some((v) => v && said.includes(v));
+    return head.length > 0 && head.length <= 10 && variantsOf(head).some((v) => v && saidHas(v));
   });
   return hits.length === 1 ? hits[0] : null;
 }

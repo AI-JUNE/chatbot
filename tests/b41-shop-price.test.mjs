@@ -49,6 +49,21 @@ test('B41: 값이 적힌 문서가 있으면 가격 물음에 고원 요금 안�
   }
 });
 
+// 다시 봄(12-29 17시 반): 한 글자 제목이 다른 낱말 속 글자로 맞아 그 값을 답했다(재현함). 기대값은 결과 보기 전에 적었다.
+test('B41 다시 봄: 한 글자 제목은 낱말 처음일 때만(「세차」, 「파티룸」에 차·룸 값을 내지 않음)', async () => {
+  let chat = await fresh('커피: 4,500원\n차: 5,000원\n영업시간: 매일 10시~22시');
+  let r = chat.replyTo('세차 비용 얼마예요?', sid());
+  assert.doesNotMatch(r.reply, /5,000/);
+  assert.doesNotMatch(r.reply, GOWON_PRICE);
+  assert.match(chat.replyTo('차 가격 얼마예요?', sid()).reply, /5,000/);
+  chat = await fresh('룸: 1시간 30,000원\n음료: 3,000원\n영업시간: 매일 11시~23시');
+  r = chat.replyTo('파티룸 대관 가격 얼마예요?', sid());
+  assert.doesNotMatch(r.reply, /30,000/);
+  assert.match(chat.replyTo('룸 가격 얼마예요?', sid()).reply, /30,000/);
+  chat = await fresh(SALON);
+  assert.match(chat.replyTo('투블럭커트 얼마예요?', sid()).reply, /18,000/);
+});
+
 test('B41: 문서가 없거나 값이 없는 문서면 고원 요금 안내 그대로', async () => {
   let chat = await fresh(null);
   assert.match(chat.replyTo('가격 알려주세요', sid()).reply, GOWON_PRICE);

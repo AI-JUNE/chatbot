@@ -40,3 +40,16 @@ test('B42: 예약을 하려는 말은 그대로 예약 접수 규칙', async () 
   for (const q of ['예약하려고요', '예약 가능한가요', '예약해 주세요', '내일 예약하고 싶어요']) assert.equal(pick(q), 'reservation', q);
   assert.notEqual(pick('예약 안 하고 가도 돼요?'), 'reservation');
 });
+
+// 다시 봄(12-29 17시 반): 「하고 + 가야」 꼴은 deny 에 없어 양식을 시작했다(재현함). 기대값은 결과 보기 전에 적었다.
+test('B42 다시 봄: 「예약하고 가야 하나요?」 꼴도 필요한지 묻는 말, 「꼭 하고 싶어요」는 접수', async () => {
+  const chat = await fresh(SALON);
+  for (const q of ['예약 꼭 하고 가야 돼요?', '예약하고 가야 하나요?', '예약하고 와야 돼요?', '미리 예약을 하고 방문해야 하나요?']) {
+    const r = chat.replyTo(q, sid());
+    assert.ok(!String(r.intent).startsWith('form:'), `${q} => ${r.intent}`);
+    assert.match(r.reply, /빈자리|네이버 예약/, q);
+  }
+  const rules = await importLib('rules', ['normalize', 'text']);
+  const pick = (t) => rules.RULES.find((r) => (!r.deny || !r.deny.test(t)) && r.test.test(t))?.intent;
+  for (const q of ['예약 꼭 하고 싶어요', '예약하고 갈게요', '토요일 예약하고 싶은데 가능해요?']) assert.equal(pick(q), 'reservation', q);
+});
