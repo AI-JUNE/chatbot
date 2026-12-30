@@ -1491,12 +1491,44 @@ async function augmentWithLLM(
  * 자동 전환은 "답을 못 찾은 상태로 고객을 계속 붙잡아 두지 않는다"는 §9.3 취지를 챗봇에 적용한 것이다.
  * 임계·연속 횟수는 정책 상수(CONFIDENCE_THRESHOLD·LOW_CONFIDENCE_STREAK_LIMIT)이며 측정 지표가 아니다.
  */
+/**
+ * B63: 「스탠드는요?」, 「제주도는요?」처럼 바로 앞 질문의 묻는 값(얼마, 언제, 며칠, 어디)을 이어받는 말.
+ * 바로 앞 손님 말이 값을 묻는 말일 때만 「스탠드 얼마예요」로 바꿔 돌려주고, 아니면 null. 앞의 앞 질문은 보지 않는다(다른 주제로 넘어간 뒤에는 이어받지 않음).
+ */
+const FOLLOW_UP_RE = /^(\S{1,12}?)\s?(?:은|는)\s?요\s*[?？]?$/;
+const FOLLOW_ASKS: [RegExp, string][] = [
+  [/얼마/, '얼마예요'],
+  [/며칠|몇\s?일/, '며칠 걸려요'],
+  [/언제/, '언제예요'],
+  [/어디/, '어디예요'],
+];
+/** 이어 묻는 말(「제주도는요?」)이 가리키는 올린 대목 — 앞 질문이 답한 대목에 그 말이 적혀 있으면 그 대목, 아니면 그 말이 적힌 대목이 하나뿐일 때만. */
+function followUpEntry(text: string, sessionId: string, tenant: TenantContext | null): { entry: KBEntry; word: string } | null {
+  const m = FOLLOW_UP_RE.exec(text.trim());
+  if (!m || tenant) return null;
+  const turns = (getSession(sessionId).turns ?? []).filter((t) => t.speaker === 'customer');
+  const prev = turns.length >= 2 ? turns[turns.length - 2].text : '';
+  if (!FOLLOW_ASKS.some(([re]) => re.test(prev))) return null;
+  const word = compact(m[1].replace(/(?:도|은|는|이|가|을|를)$/, ''));
+  if (word.length < 2) return null;
+  const docs = entriesFor(null).filter((e) => e.id.startsWith('doc_'));
+  const has = docs.filter((e) => compact(e.answer).includes(word));
+  if (!has.length) return null;
+  const before = matchKnowledge(prev, 2, docs);
+  const same = before ? has.find((e) => e.id === before.entry.id) : undefined;
+  const entry = same ?? (has.length === 1 ? has[0] : null);
+  return entry ? { entry, word } : null;
+}
+
 export function replyTo(message: string, sessionId = 'anon', tenantId?: string | null): ChatReply {
   const text = (message || '').trim();
   if (text) appendTurn(sessionId, { at: new Date().toISOString(), speaker: 'customer', text });
   const tenant = tenantContext(tenantId);
   rememberTenant(sessionId, tenant);
-  return finalize(text, sessionId, computeReply(message, sessionId, tenant), tenant);
+  // 이어 묻기는 올린 문서의 대목에 그 말이 적혀 있을 때만 쓴다(문서에 없으면 지금처럼 모른다고 함).
+  const follow = followUpEntry(text, sessionId, tenant);
+  const computed = follow ? kbReply(follow.entry, text, [{ keyword: follow.word, kind: 'keyword' }], 2) : computeReply(message, sessionId, tenant);
+  return finalize(text, sessionId, computed, tenant);
 }
 
 let previewSeq = 0;

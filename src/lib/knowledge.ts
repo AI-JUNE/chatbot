@@ -312,6 +312,13 @@ export function matchKnowledge(message: string, minScore = 2, entries: KBEntry[]
      */
     const titled = titledDoc(best, sole.keyword, entries);
     if (titled) return { entry: titled, score: best.score, matched: best.matched, coverage: best.coverage };
+    // B63: 「배송비」처럼 값을 뜻하는 꼬리(비·료·금·값)가 붙은 낱말은 앞말(배송)이 제목인 대목이 하나뿐이고 그 대목 본문에도 그 낱말이
+    // 적혀 있으면 그 대목이 답한다(「배송비 얼마예요?」가 「교환 및 반품」의 반품 배송비로 답하던 것).
+    const stem = /^(.{2,})(?:비|료|금|값)$/.exec(compact(sole.keyword))?.[1];
+    if (stem && best.entry.id.startsWith('doc_') && !docTitle(best.entry).includes(stem)) {
+      const own = entries.filter((e) => docTitle(e).includes(stem) && compact(e.answer).includes(compact(sole.keyword)));
+      if (own.length === 1) return { entry: own[0], score: best.score, matched: best.matched, coverage: best.coverage };
+    }
     if (scored.some((m) => m !== best && m.score === best!.score && m.matched.length === 1 && m.matched[0].keyword === sole.keyword)) {
       return null;
     }
