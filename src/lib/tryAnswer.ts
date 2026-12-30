@@ -31,13 +31,13 @@ function bodyOf(answer: string, question: string): string {
 }
 
 /** 질문에서 뜻을 싣지 않는 말. 이것만 겹쳐서는 근거가 되지 않는다. */
-const FILLER = /^(알려|주세요|되나|있나|있어|없나|인가|뭔가|뭐예|뭐야|무엇|어떻게|어떤|어때|얼마|언제|며칠|어디|하나요|해요|해야|해도|걸려|가능|문의|조건|방법|안에|정도|제가|혹시|궁금|되요|돼요|할까)/;
+const FILLER = /^(알려|주세요|되나|있나|있어|없나|인가|뭔가|뭐예|뭐야|무엇|어떻게|어떤|어때|얼마|언제|며칠|어디|하나요|해요|해야|해도|걸려|가능|문의|조건|방법|안에|정도|제가|혹시|궁금|되요|돼요|할까|누가|누구)/;
 /** 다른 말 앞에 붙어 이름이 되기도 하는 말(「우리카드」, 「보통예금」) — 조사만 붙었을 때만 뜻 없는 말로 본다. */
 // B25: 「수건 요금 따로 있나요」의 「따로·별도」는 묻는 말을 꾸밀 뿐이라 안내문에 없어도 된다.
 const FILLER_WORD = /^(우리|저희|여기|거기|이거|그거|보통|요즘|따로|별도)(은|는|이|가|도|를|을|에|의|요|에서|에는|도요)?$/;
 
 /** 낱말 끝의 조사와 어미 — 길이가 긴 것부터 떼어 본다. */
-const SUFFIXES = ['이에요', '인가요', '인데요', '하나요', '하려면', '까지는', '예요', '이요', '까지', '부터', '에서', '에는', '에도', '으로', '이랑', '하면', '해야', '하고', '이면', '은', '는', '이', '가', '을', '를', '에', '도', '만', '로', '의', '요', '랑', '와', '과', '면'];
+const SUFFIXES = ['이에요', '인가요', '인데요', '하나요', '하려면', '까지는', '예요', '이요', '까지', '부터', '에서', '에는', '에도', '으로', '이랑', '하면', '해야', '하고', '이면', '돼요', '되나요', '해요', '인데', '은', '는', '이', '가', '을', '를', '에', '도', '만', '로', '의', '요', '랑', '와', '과', '면'];
 
 /** 동사·형용사로 끝나는 말 — 안내문에 없으면 핵심 낱말로 치지 않는다(「와요」, 「데려가도」, 「열어요」). */
 const PREDICATE = /(요|까|니|죠|줘|돼|해|나|[가아어여해써와봐려러]도|[가아어여해와봐]서|[하되]면|[하되]고|[하되]지)$/;
@@ -98,6 +98,27 @@ function restHit(raw: string): number {
 /** 「언제 (문) 열어요·닫아요」도 시각을 묻는 말이다(「택배 언제 와요」는 아님). 시각이 있으면 더 맞는 대목으로 본다. */
 const ASK_OPEN = /언제\s*(?:문\s*)?(?:열|닫|오픈|마감|영업)/;
 
+/**
+ * B64(12-30): 손님이 말하듯 묻는 꼬리(「받고 싶어요」, 「옮기는 거」, 「받을 수」, 「이사한 지 한 달 됐는데」, 「사면」)는
+ * 뜻을 싣지 않아 지운다. 이 말들이 핵심 낱말로 남으면 안내문에 있는 답을 못 찾음으로 냈다.
+ * 몇 가지 동사만 지운다. 「청소하는 거」, 「사고 싶어요」처럼 다른 일을 묻는 말은 남겨 못 찾음이 되게 한다.
+ */
+const SMALL_TALK: [RegExp, string][] = [
+  [/(^|\s)(?:받|알|보|듣|묻)고\s*싶[가-힣]*/g, '$1'],
+  [/(^|\s)(?:옮기|가져가|맡기)는\s*(?:거|것)(?:은|는|요)?(?=\s|[?.!,]|$)/g, '$1'],
+  [/([가-힣]{2,})한\s*지\s+(?:\S+\s*)?(?:일|주|주일|달|개월|년)(?:이|은|도)?\s*(?:됐|되었|지났)[가-힣]*/g, '$1'],
+  // 「얼마 이상 사면」의 「사면」만. 「에어컨 사면」은 사는 값을 묻는 말이라 남긴다
+  [/(이상\s*)사면(?=\s)/g, '$1'],
+];
+/** 「택배로 받을 수 있어요」의 「받을 수」. 때를 묻는 말(「몇 시에 받을 수」)에서는 지우지 않는다 — 다른 시각 줄로 답하게 된다. */
+const ABLE = /(^|\s)(?:받을|할|살|볼|쓸|탈|올|갈)\s*수(?:는|도)?\s*(?=있|없)/g;
+const ASK_WHEN = /몇\s*(?:시|일)|언제|며칠/;
+/** 「오늘 주문하면 오늘 나가요」의 「오늘」만 지운다. 「내일 취소하면」처럼 날짜에 따라 답이 갈리는 물음은 그대로 둔다. */
+const TODAY_ORDER = /(^|\s)오늘(?:은|도)?(?=\s)/g;
+
+/** 「마음에 안 들면」은 안내문의 「변심」과 같은 뜻이다. 「변심」이 없는 안내문에서는 없는 말로 친다. */
+const CHANGED_MIND = /마음에\s*(?:안\s*[드들]|들지\s*않)[가-힣]*/g;
+
 /** 앞 문장에 이어지는 조건·예외 문장의 첫머리. */
 const CONTINUES = /^(단[,\s]|단$|다만|하지만|그러나|그 외|그외|이 경우|이때|이 때|※|\*|\(|제외|또는|및)/;
 
@@ -136,7 +157,11 @@ function formsOf(w: string): string[] {
 function wordsOf(q: string): Word[] {
   const asksHours = /몇\s*시간/.test(q);
   const asksClock = /몇\s*시(?!간)/.test(q);
-  const raw = q.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
+  const changedMind = q.search(CHANGED_MIND) >= 0;
+  let said = SMALL_TALK.reduce((t, [from, to]) => t.replace(from, to), q.replace(CHANGED_MIND, ' '));
+  if (!ASK_WHEN.test(q)) said = said.replace(ABLE, '$1');
+  if (/오늘\S*\s*주문/.test(q)) said = said.replace(TODAY_ORDER, '$1');
+  const raw = said.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
   const words: Word[] = [];
   for (const w of raw) {
     const forms = formsOf(compact(w));
@@ -158,6 +183,7 @@ function wordsOf(q: string): Word[] {
       rest: forms.includes(REST_WORD),
     });
   }
+  if (changedMind) words.push({ forms: ['변심'], variants: ['변심'], predicate: false, optional: true, price: false, time: false });
   if (asksHours) words.push({ forms: [], variants: [], predicate: false, hours: true, price: false, time: false });
   if (asksClock) {
     words.push({ forms: [], variants: [], predicate: false, clock: true, price: false, time: true });
