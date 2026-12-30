@@ -49,6 +49,8 @@ export interface DocChunk {
   text: string;
   /** 표(엑셀) 한 행에서 온 조각이면 「머리글: 값」 쌍 (B16). 일반 글이면 없다. */
   fields?: [string, string][];
+  /** 문장형 소개 글에서 문장(묶음) 하나를 한 대목으로 나눈 조각이면 true (B62). */
+  solo?: boolean;
 }
 
 /** 「머리글: 값」 한 줄 — 엑셀 가져오기(`xlsxToText`)가 행마다 이렇게 적는다 (B16). */
@@ -451,6 +453,41 @@ function fitParagraph(para: string, maxChars: number): string[] {
   return out.length ? out : [para];
 }
 
+const PROSE_SPLIT_MIN_SENTENCES = 4;
+const PROSE_SPLIT_MIN_CHARS = 150;
+
+/** 앞 문장을 가리키는 말로 시작하는 문장 — 앞 문장과 한 대목이다(「단, …」, 「이 경우 …」). */
+const FOLLOW_SENTENCE = /^(?:그|이|단|다만|또한|또는|그리고|하지만|그러나|해당|위|아래|이때|만약|예외)(?:\s|,|$|는|가|도|의|를|에)/;
+/** 첫머리 인사말 — 다음 문장에 붙인다(인사말만 한 대목이 되어 「공방」 같은 말에 인사로 답하지 않게). */
+const GREETING = /^(?:안녕하세요|안녕하십니까|환영합니다|어서 오세요|감사합니다)/;
+
+/**
+ * B62: 홈페이지 소개 글처럼 **문장마다 주제가 다른 한 문단**을 대목으로 나눈다. 종전에는 줄바꿈으로만 이어진 글이
+ * 한 문단으로 합쳐져 대목 하나가 되었고, 「쉬는 날」을 물어도 글 전체로 답하거나 검색어 여덟 칸에 못 들어 못 찾았다.
+ * 문장이 셋 미만이면 나누지 않는다(짧은 안내는 한 대목이 맞다). 같은 주제로 이어지는 문장(앞 문장을 가리키는 말,
+ * 같은 낱말이 든 이웃 문장)은 한 대목으로 묶는다 — 「이틀 전 취소 전액」과 「하루 전 취소 절반」이 갈라지지 않게.
+ */
+function proseUnits(para: string): string[] {
+  const sentences = splitSentences(para);
+  // 짧은 안내(한 제목 아래 두세 문장)는 한 대목이 맞다 — 소개 글처럼 길고 문장이 많을 때만 나눈다.
+  if (sentences.length < PROSE_SPLIT_MIN_SENTENCES || para.length < PROSE_SPLIT_MIN_CHARS) return [para];
+  // 숫자로 시작하는 토막(「000원이며」, 「10분이면」)은 같은 주제의 증거가 아니다 — 값이 비슷한 이웃 문장이 묶이지 않게 뺀다.
+  const stems = (s: string) => new Set(keywordTokens(s).filter((t) => /^[가-힣]/.test(t)).map((t) => t.slice(0, 2)));
+  const units: { text: string; stems: Set<string> }[] = [];
+  for (const s of sentences) {
+    const st = stems(s);
+    const prev = units[units.length - 1];
+    const shared = prev ? [...st].some((x) => prev.stems.has(x)) : false;
+    if (prev && (FOLLOW_SENTENCE.test(s) || GREETING.test(prev.text) && prev.text.length < 40 || s.length < 14 || shared)) {
+      prev.text = `${prev.text} ${s}`;
+      prev.stems = st; // 바로 앞 문장하고만 견준다(묶음이 끝없이 이어지지 않게)
+    } else {
+      units.push({ text: s, stems: st });
+    }
+  }
+  return units.length > 1 ? units.map((u) => u.text) : [para];
+}
+
 /**
  * 문서를 청크로 나눈다.
  * 1) 마크다운/번호 제목에서 무조건 끊고, 제목 경로를 청크에 붙인다.
@@ -472,8 +509,8 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
   const text = nfc.slice(0, cutEnd(nfc, MAX_DOC_CHARS)).replace(/\r\n?/g, '\n');
 
   const stack: string[] = [];
-  const chunks: { heading: string; parts: string[]; fields?: [string, string][] }[] = [];
-  let cur: { heading: string; parts: string[]; fields?: [string, string][] } | null = null;
+  const chunks: { heading: string; parts: string[]; fields?: [string, string][]; solo?: boolean }[] = [];
+  let cur: { heading: string; parts: string[]; fields?: [string, string][]; solo?: boolean } | null = null;
   let curLen = 0;
 
   const flush = () => {
@@ -538,7 +575,19 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
       for (const [k, v] of f) {
         chunks.push({ heading: headingPath([...stack, k]), parts: [`${k}: ${v}`] });
       }
-    } else if (buf.length) push(buf.join(' '));
+    } else if (buf.length) {
+      const whole = buf.join(' ');
+      const units = proseUnits(whole);
+      if (units.length > 1) {
+        flush();
+        for (const u of units) {
+          push(u);
+          // 짧아도 앞 대목에 붙이지 않는다 — 문장마다 제 주제다(아래 짧은 조각 병합이 이 표시를 본다).
+          (cur as { solo?: boolean } | null) && ((cur as { solo?: boolean }).solo = true);
+          flush();
+        }
+      } else push(whole);
+    }
     buf = [];
   };
   /**
@@ -609,20 +658,20 @@ export function chunkDocument(raw: string, opts: ChunkOptions = {}): DocChunk[] 
   // 짧은 조각 병합 — **합쳐서 상한을 넘으면 합치지 않는다** (DS 74-2).
   // 종전에는 이 자리가 상한을 보지 않아, 꽉 찬 조각 뒤의 한 줄짜리 꼬리가 상한을 넘겼다.
   // 표의 한 행(B16)은 짧아도 앞 조각에 붙이지 않는다 — 행마다 제 답이어야 한다.
-  const merged: { heading: string; text: string; fields?: [string, string][] }[] = [];
+  const merged: { heading: string; text: string; fields?: [string, string][]; solo?: boolean }[] = [];
   for (const c of chunks) {
     const body = c.parts.join('\n');
     const prev = merged[merged.length - 1];
-    if (prev && !c.fields && !prev.fields && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
+    if (prev && !c.fields && !prev.fields && !c.solo && !prev.solo && body.length < minChars && prev.heading === c.heading && prev.text.length + 1 + body.length <= maxChars) {
       prev.text = `${prev.text}\n${body}`;
     } else {
-      merged.push({ heading: c.heading, text: body, ...(c.fields ? { fields: c.fields } : {}) });
+      merged.push({ heading: c.heading, text: body, ...(c.fields ? { fields: c.fields } : {}), ...(c.solo ? { solo: true } : {}) });
     }
   }
 
   return merged
     .filter((c) => c.text.trim().length > 0)
-    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim(), ...(c.fields ? { fields: c.fields } : {}) }));
+    .map((c, i) => ({ index: i + 1, heading: c.heading, text: c.text.trim(), ...(c.fields ? { fields: c.fields } : {}), ...(c.solo ? { solo: true } : {}) }));
 }
 
 // ---- 키워드 추출 ----
@@ -970,7 +1019,8 @@ export function ingestDocument(raw: string, opts: IngestOptions): IngestResult {
     const row = chunk.fields ? rowParts(chunk.fields) : null;
     const keywords = row
       ? extractKeywords(`${chunk.heading} ${row.values}`, opts.keywordLimit ?? 8, chunk.heading).filter((k) => !row.headers.has(k))
-      : extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? 8, chunk.heading);
+      : // 문장 하나짜리 대목은 낱말이 열 개 안팎이라 여덟 칸으로 자르면 「택배」 같은 핵심 낱말이 빠진다(B62).
+        extractKeywords(`${chunk.heading} ${chunk.text}`, opts.keywordLimit ?? (chunk.solo ? 12 : 8), chunk.heading);
     if (keywords.length === 0) {
       const flat = chunk.text.replace(/\s+/g, ' ').trim();
       dropped.push({
