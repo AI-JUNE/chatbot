@@ -5353,7 +5353,7 @@ export default function AdminPage() {
 
           {!stats && phase.esc !== 'error' && (
             <section style={S.card} aria-busy="true">
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                 <h2 style={S.h2}>최근 7일 대화량</h2>
                 <span style={S.tag}>보관 중인 기록 기준</span>
               </div>
@@ -5367,7 +5367,7 @@ export default function AdminPage() {
           {/* ── 최근 7일 대화량 ── */}
           {stats && (
             <section style={S.card}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                 <h2 style={S.h2}>최근 7일 대화량</h2>
                 {/* 모수를 한 줄로 밝힌다 (DS 43-1) — 「보관 중인 기록 기준」만으로는
                     어느 날이 빠졌는지 알 수 없다. 옛 응답(retention 없음)에는 종전 문구를 쓴다. */}

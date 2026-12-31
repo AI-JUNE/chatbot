@@ -893,3 +893,12 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .ac-open li button{grid-column:1 / -1;min-height:40px;border-radius:var(--r-sm);background:var(--brand-50);color:var(--brand-600);font-size:14px;font-weight:600;border:1px solid var(--brand-200)}
 @media (max-width:900px){.ac-open ol{grid-template-columns:minmax(0,1fr)}}
 @media print{.ac-open{display:none}}
+
+/* 화면 정리(2026-12-31): 좁은 화면의 관리 콘솔. 경로 글자가 눌려 잘리지 않게 제 줄을 주고, 지표 네 칸을 두 칸씩 놓아 한눈에 보이게 한다. */
+@media (max-width:560px){
+.ac-crumb{flex-basis:100%}
+.ac-kpi{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ac-kpicard{padding:12px 14px;min-width:0}
+.ac-kpivalue{font-size:26px}
+.ac-kpinote{text-wrap:pretty}
+}
