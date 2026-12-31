@@ -18,18 +18,18 @@ import BrandMark from './BrandMark';
  * 테스트가 `globals.css` 의 `:root` 를 실제로 파싱해 이 표와 대조한다(값이 갈라지면 실패).
  */
 export const SYSTEM_TOKENS = {
-  '--bg': '#F7F8F9',
+  '--bg': '#F7F7F7',
   '--surface': '#FFFFFF',
-  '--line': '#DCDFE4',
-  '--ink': '#172B4D',
-  '--sub': '#44546F',
-  '--mut': '#5B687F',
-  '--brand': '#0C66E4',
-  '--brand-600': '#0055CC',
-  '--brand-50': '#E9F2FF',
+  '--line': '#E2E2E2',
+  '--ink': '#1C1C1C',
+  '--sub': '#4A4A4A',
+  '--mut': '#636363',
+  '--brand': '#0B6B64',
+  '--brand-600': '#095851',
+  '--brand-50': '#ECF4F3',
   '--r-sm': '4px',
   '--r-lg': '8px',
-  '--shadow-card': '0 1px 1px rgba(9,30,66,.25),0 0 1px rgba(9,30,66,.31)',
+  '--shadow-card': 'none',
   '--font': '"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif',
 } as CSSProperties;
 
