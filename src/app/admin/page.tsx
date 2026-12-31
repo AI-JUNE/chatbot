@@ -6566,7 +6566,7 @@ export default function AdminPage() {
           <>
             <div className="ac-kpi" style={{ marginBottom: 16 }}>
               <KpiCard label="대기 중" value={String(totals.open)} note="아직 상담을 시작하지 않은 요청" />
-              <KpiCard label="상담 중" value={String(totals.in_progress)} note="상담사이 응대하고 있는 요청" />
+              <KpiCard label="상담 중" value={String(totals.in_progress)} note="상담사가 응대하고 있는 요청" />
               <KpiCard label="완료" value={String(totals.resolved)} note={`취소 ${totals.canceled}건 별도`} />
               <KpiCard label="자동 응대 완료율" value={autoRate} empty={autoRate === MEASURING} note={turnsTotal > 0 ? `전체 ${turnsTotal}쌍 중 ${stats?.conversation.autoHandled ?? 0}쌍은 챗봇이 마무리` : '대화가 쌓이면 계산합니다'} />
             </div>

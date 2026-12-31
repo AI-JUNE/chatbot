@@ -462,7 +462,7 @@ export interface ConvStats {
    * `groups` 와 같은 자리·같은 뜻).
    */
   topics: number;
-  autoHandled: number; // rule/kb로 즉시 응답한 턴
+  autoHandled: number; // rule/kb로 즉시 응답하고 상담사에게 넘기지 않은 턴
   autoRate: number; // 자동처리율(0~1, 소수 3자리)
   escalatedTurns: number;
   /** 최근 7일(오늘 포함) 일자별 집계. 보존된 로그 범위 안에서만 센다 — 없는 날은 0이 아니라 '기록 없음'이다. */
@@ -601,7 +601,7 @@ export function convStats(intentLabels?: Record<string, string>): ConvStats {
     }
     ch.turns += 1;
     ch.sessions.add(l.sessionId);
-    if (l.source === 'rule' || l.source === 'kb') ch.answered += 1;
+    if ((l.source === 'rule' || l.source === 'kb') && !l.escalate) ch.answered += 1;
     if (l.escalate) ch.escalated += 1;
     const codeCount = (byIntent[l.intent] = (byIntent[l.intent] || 0) + 1);
     // 이름으로 묶고, 대표 코드는 그 안에서 가장 많이 나온 코드로 둔다 (DS 73-1).
@@ -624,7 +624,8 @@ export function convStats(intentLabels?: Record<string, string>): ConvStats {
     bucket.turns += 1;
     bucket.sessions.add(l.sessionId);
     if (l.escalate) bucket.escalated += 1;
-    if (l.source === 'rule' || l.source === 'kb') autoHandled += 1;
+    // 상담사에게 넘긴 줄은 규칙으로 답했어도 챗봇이 마무리한 것이 아니다(접수가 대기 중인데 완료율 100% 로 보이던 것)
+    if ((l.source === 'rule' || l.source === 'kb') && !l.escalate) autoHandled += 1;
     if (l.escalate) escalatedTurns += 1;
   }
   // 일자별 집계 — 로그의 실제 타임스탬프만 쓴다. 보관 경계보다 앞선 날은 **0건이 아니라 '기록 없음'**이다.
