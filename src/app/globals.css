@@ -902,3 +902,10 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .ac-kpivalue{font-size:26px}
 .ac-kpinote{text-wrap:pretty}
 }
+
+/* 휴대폰 폭(2027-01-01): 윗 메뉴는 옆으로 밀지 않고 줄을 바꿔 모두 보인다. */
+@media (max-width:560px){
+  .ac-side{position:static;flex-wrap:wrap;overflow:visible}
+  .ac-nav{flex-wrap:wrap;gap:4px}
+  .ac-navbtn{padding:8px 9px}
+}
