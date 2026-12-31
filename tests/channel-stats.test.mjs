@@ -27,6 +27,7 @@ test('콘솔 채널별 현황 표: 열 이름, 합계 행, 측정 전 표기', (
 test('채널별 현황 문구에 금지 기호가 없다', () => {
   const src = read('src/app/admin/page.tsx');
   const i = src.indexOf('채널별 현황 (PolyFlow 챗봇 1)');
-  const block = src.slice(i, src.indexOf('무엇을 많이 묻는가', i));
+  assert.ok(src.indexOf('채널별 현황 끝', i) > i, '끝 표시');
+  const block = src.slice(i, src.indexOf('채널별 현황 끝', i));
   assert.ok(!/[·—]|→|!/.test(block.replace(/!==|!=|!\w|\(!|\{!/g, '')), '꾸밈 기호');
 });

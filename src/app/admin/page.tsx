@@ -1300,9 +1300,9 @@ function AccountDrawer({
   );
 }
 
-function KpiCard({ label, value, note, empty, loading }: { label: string; value: string; note: string; empty?: boolean; loading?: boolean }) {
+function KpiCard({ label, value, note, empty, loading, urgent, children }: { label: string; value: string; note: string; empty?: boolean; loading?: boolean; urgent?: boolean; children?: ReactNode }) {
   return (
-    <div className="ac-kpicard">
+    <div className="ac-kpicard" data-urgent={urgent ? 'true' : undefined}>
       <div className="ac-kpilabel">{label}</div>
       {loading ? (
         // 불러오는 동안은 값을 단정하지 않는다 — 「측정 중」은 데이터가 없을 때만 쓴다.
@@ -1311,6 +1311,7 @@ function KpiCard({ label, value, note, empty, loading }: { label: string; value:
         <div className="ac-kpivalue" data-empty={empty ? 'true' : undefined}>{value}</div>
       )}
       <div className="ac-kpinote">{note}</div>
+      {children}
     </div>
   );
 }
@@ -2646,6 +2647,8 @@ const S = {
   btn: { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const,
   btnGhost: { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const,
   tag: { fontSize: 12, color: 'var(--mut)' } as const,
+  /** 운영 현황의 구획 — 상자 대신 윗줄로 나눈다. */
+  sec: { borderTop: '1px solid var(--line-2)', padding: '20px 0 12px', marginBottom: 8, minWidth: 0 } as const,
 };
 
 /**
@@ -5250,303 +5253,144 @@ export default function AdminPage() {
         <p>{TAB_DESC[tab]}</p>
       </div>
       {tab === 'dash' && (
-        <>
-          <OpenStepsCard call={testcasesCall} go={goTab} />
-          <section style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div className="ac-dash">
+          <section className="ac-dash-head">
             <h2 style={{ ...S.h2, marginRight: 'auto' }}>오늘 응대 현황</h2>
             <SyncStatus at={escSyncAt} onRefresh={() => loadEsc()} />
-            <button type="button" {...busyBtn(dlBusy === '대화 기록', dlBusy !== '')} onClick={downloadLogsCsv}>
-              {dlBusy === '대화 기록' ? '다운로드 중…' : '대화 기록 다운로드'}
-            </button>
-            <button type="button" {...busyBtn(dlBusy === '백업', dlBusy !== '')} onClick={downloadBackup}>
-              {dlBusy === '백업' ? '다운로드 중…' : '백업 다운로드'}
-            </button>
-            <button
-              type="button"
-              {...busyBtn(dlBusy === '이관 파일', dlBusy !== '')}
-              onClick={downloadContent}
-              title="안내 자료와 규칙만 담습니다. 파트너 정산 정보와 변경 이력은 넣지 않습니다."
-            >
-              {dlBusy === '이관 파일' ? '다운로드 중…' : '이관 파일 다운로드'}
-            </button>
-            <button
-              type="button"
-              {...busyBtn(restoreBusy, restoreBusy)}
-              onClick={() => { if (!restoreBusy) restoreInputRef.current?.click(); }}
-            >
-              {restoreBusy ? '복원하는 중…' : '백업 복원'}
-            </button>
-            <input
-              ref={restoreInputRef}
-              type="file"
-              accept="application/json,.json"
-              style={{ display: 'none' }}
-              aria-label="복원할 백업 파일 선택"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) restoreBackup(f);
-                e.target.value = '';
-              }}
-            />
+            <details className="ac-data">
+              <summary>자료 관리</summary>
+              <div className="ac-data-body">
+                <button type="button" {...busyBtn(dlBusy === '대화 기록', dlBusy !== '')} onClick={downloadLogsCsv}>
+                  {dlBusy === '대화 기록' ? '다운로드 중…' : '대화 기록 다운로드'}
+                </button>
+                <button type="button" {...busyBtn(dlBusy === '백업', dlBusy !== '')} onClick={downloadBackup}>
+                  {dlBusy === '백업' ? '다운로드 중…' : '백업 다운로드'}
+                </button>
+                <button
+                  type="button"
+                  {...busyBtn(dlBusy === '이관 파일', dlBusy !== '')}
+                  onClick={downloadContent}
+                  title="안내 자료와 규칙만 담습니다. 파트너 정산 정보와 변경 이력은 넣지 않습니다."
+                >
+                  {dlBusy === '이관 파일' ? '다운로드 중…' : '이관 파일 다운로드'}
+                </button>
+                <button
+                  type="button"
+                  {...busyBtn(restoreBusy, restoreBusy)}
+                  onClick={() => { if (!restoreBusy) restoreInputRef.current?.click(); }}
+                >
+                  {restoreBusy ? '복원하는 중…' : '백업 복원'}
+                </button>
+                <input
+                  ref={restoreInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: 'none' }}
+                  aria-label="복원할 백업 파일 선택"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) restoreBackup(f);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </details>
           </section>
 
-          {/* ── KPI 4 — 값이 없으면 0을 지어내지 않고 「측정 중」 ── */}
+          {/* ── 먼저 볼 것: 전환 대기, 답하지 못한 질문, 오늘 대화. 값이 없으면 0을 지어내지 않고 「측정 중」 ── */}
           {stats ? (
-            <div className="ac-kpi" style={{ marginBottom: 16 }}>
-              <KpiCard
-                label="오늘 대화"
-                value={`${comma(stats.conversation.today?.turns ?? 0)}건`}
-                /* 이 수의 **모수**를 함께 적는다 (DS 43-1) — 보관 경계가 오늘 안에 있으면 오늘 수도
-                   그날 전부가 아니다(새 인스턴스는 올라온 시각 이후만 안다). 종전에는 그 사실이
-                   어디에도 없어 운영자는 이 수를 그날 전부로 읽었다. */
-                note={
-                  `대화 상대 ${comma(stats.conversation.today?.sessions ?? 0)}명, 보관 중 ${comma(stats.conversation.totalTurns)}건`
-                  + (stats.conversation.today?.coverage === 'partial' && stats.conversation.retention
-                    ? `, ${timeLabel(stats.conversation.retention.knownFrom)} 이후만 집계`
-                    : '')
-                }
-              />
-              <KpiCard
-                label="봇 처리율"
-                /* 비율을 적는 자는 한 곳이다 (DS 67-1) — 종전 식(`Math.round(autoRate * 100)`)은
-                   999/1000 을 「100%」로 적어 상담사으로 넘어간 한 건을 지웠다. 셈도 서버가
-                   미리 반올림해 둔 `autoRate` 가 아니라 **괄호 안에 적는 그 두 수**로 한다. */
-                value={stats.conversation.totalTurns > 0
-                  ? percentLabel(stats.conversation.autoHandled, stats.conversation.totalTurns) ?? MEASURING
-                  : MEASURING}
-                empty={stats.conversation.totalTurns === 0}
-                note={
-                  stats.conversation.totalTurns > 0
-                    ? `등록된 안내 자료·규칙으로 바로 답한 비율 (${comma(stats.conversation.autoHandled)}/${comma(stats.conversation.totalTurns)})`
-                    : '대화가 쌓이면 계산됩니다.'
-                }
-              />
-              <KpiCard
-                label="상담사 전환"
-                value={`${comma(stats.conversation.today?.escalated ?? 0)}건`}
-                note={`접수 대기 ${comma(stats.escalation.open)}건, 누적 접수 ${comma(stats.escalation.total)}건`}
-              />
-              <KpiCard
-                label="평균 응답 시간"
-                value={typeof stats.conversation.avgLatencyMs === 'number' ? latencyLabel(stats.conversation.avgLatencyMs) : MEASURING}
-                empty={typeof stats.conversation.avgLatencyMs !== 'number'}
-                note={
-                  typeof stats.conversation.avgLatencyMs === 'number'
-                    ? `서버가 답을 만드는 데 걸린 시간, 최근 ${comma(stats.conversation.latencySamples ?? 0)}건 평균`
-                    : '대화가 쌓이면 서버 처리 시간 기준으로 계산됩니다.'
-                }
-              />
-            </div>
+            <>
+              <div className="ac-kpi ac-kpi--now">
+                <KpiCard
+                  label="상담사 전환 대기"
+                  value={`${comma(stats.escalation.open)}건`}
+                  urgent={stats.escalation.open > 0}
+                  note={`오늘 전환 제안 ${comma(stats.conversation.today?.escalated ?? 0)}건, 누적 접수 ${comma(stats.escalation.total)}건`}
+                >
+                  {stats.escalation.open > 0 && (
+                    <button type="button" className="ac-linkbtn ac-kpigo" onClick={() => { setEscFilter('open'); setEscQuery(''); goTab('esc'); }}>대기 요청 보기</button>
+                  )}
+                </KpiCard>
+                <KpiCard
+                  label="답하지 못한 질문"
+                  value={unanswered ? `${comma(unanswered.turns)}번` : MEASURING}
+                  empty={!unanswered}
+                  note={unanswered
+                    ? unanswered.groups > 0 ? `${comma(unanswered.groups)}가지 질문에 기본 안내로 답했습니다` : '답을 찾지 못한 질문이 없습니다'
+                    : '대화가 쌓이면 계산됩니다.'}
+                >
+                  {unanswered && unanswered.items.length > 0 && (
+                    <button type="button" className="ac-linkbtn ac-kpigo" onClick={() => document.getElementById('ac-unanswered')?.scrollIntoView()}>질문 보기</button>
+                  )}
+                </KpiCard>
+                <KpiCard
+                  label="오늘 대화"
+                  value={`${comma(stats.conversation.today?.turns ?? 0)}건`}
+                  /* 이 수의 **모수**를 함께 적는다 (DS 43-1) — 보관 경계가 오늘 안에 있으면 오늘 수도
+                     그날 전부가 아니다(새 인스턴스는 올라온 시각 이후만 안다). 종전에는 그 사실이
+                     어디에도 없어 운영자는 이 수를 그날 전부로 읽었다. */
+                  note={
+                    `대화 상대 ${comma(stats.conversation.today?.sessions ?? 0)}명, 보관 중 ${comma(stats.conversation.totalTurns)}건`
+                    + (stats.conversation.today?.coverage === 'partial' && stats.conversation.retention
+                      ? `, ${timeLabel(stats.conversation.retention.knownFrom)} 이후만 집계`
+                      : '')
+                  }
+                >
+                  {recentTurns.length > 0 && (
+                    <button type="button" className="ac-linkbtn ac-kpigo" onClick={() => document.getElementById('ac-recent')?.scrollIntoView()}>대화 보기</button>
+                  )}
+                </KpiCard>
+              </div>
+              <div className="ac-kpi ac-kpi--sub">
+                <KpiCard
+                  label="봇 처리율"
+                  /* 비율을 적는 자는 한 곳이다 (DS 67-1) — 종전 식(`Math.round(autoRate * 100)`)은
+                     999/1000 을 「100%」로 적어 상담사으로 넘어간 한 건을 지웠다. 셈도 서버가
+                     미리 반올림해 둔 `autoRate` 가 아니라 **괄호 안에 적는 그 두 수**로 한다. */
+                  value={stats.conversation.totalTurns > 0
+                    ? percentLabel(stats.conversation.autoHandled, stats.conversation.totalTurns) ?? MEASURING
+                    : MEASURING}
+                  empty={stats.conversation.totalTurns === 0}
+                  note={
+                    stats.conversation.totalTurns > 0
+                      ? `등록된 안내 자료·규칙으로 바로 답한 비율 (${comma(stats.conversation.autoHandled)}/${comma(stats.conversation.totalTurns)})`
+                      : '대화가 쌓이면 계산됩니다.'
+                  }
+                />
+                <KpiCard
+                  label="평균 응답 시간"
+                  value={typeof stats.conversation.avgLatencyMs === 'number' ? latencyLabel(stats.conversation.avgLatencyMs) : MEASURING}
+                  empty={typeof stats.conversation.avgLatencyMs !== 'number'}
+                  note={
+                    typeof stats.conversation.avgLatencyMs === 'number'
+                      ? `서버가 답을 만드는 데 걸린 시간, 최근 ${comma(stats.conversation.latencySamples ?? 0)}건 평균`
+                      : '대화가 쌓이면 서버 처리 시간 기준으로 계산됩니다.'
+                  }
+                />
+              </div>
+            </>
           ) : (
-            <div className="ac-kpi" style={{ marginBottom: 16 }} aria-busy="true">
-              {['오늘 대화', '봇 처리율', '상담사 전환', '평균 응답 시간'].map((k) => (
-                <KpiCard key={k} label={k} value="" loading note={phase.esc === 'error' ? '현황을 불러오지 못했습니다.' : '현황을 불러오는 중입니다.'} />
-              ))}
-            </div>
+            <>
+              <div className="ac-kpi ac-kpi--now" aria-busy="true">
+                {['상담사 전환 대기', '답하지 못한 질문', '오늘 대화'].map((k) => (
+                  <KpiCard key={k} label={k} value="" loading note={phase.esc === 'error' ? '현황을 불러오지 못했습니다.' : '현황을 불러오는 중입니다.'} />
+                ))}
+              </div>
+              <div className="ac-kpi ac-kpi--sub" aria-busy="true">
+                {['봇 처리율', '평균 응답 시간'].map((k) => (
+                  <KpiCard key={k} label={k} value="" loading note="" />
+                ))}
+              </div>
+            </>
           )}
 
           {!stats && phase.esc === 'error' && (
-            <section style={S.card}>
+            <section style={S.sec}>
               <LoadState phase="error" busy="" fail="현황을 불러오지 못했습니다" onRetry={() => loadEsc()} />
             </section>
           )}
 
-          {!stats && phase.esc !== 'error' && (
-            <section style={S.card} aria-busy="true">
-              <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                <h2 style={S.h2}>최근 7일 대화량</h2>
-                <span style={S.tag}>보관 중인 기록 기준</span>
-              </div>
-              <div className="ac-skelchart" role="status" aria-live="polite">
-                <span className="ac-srhide">현황을 불러오는 중입니다</span>
-                {[46, 70, 58, 92, 64, 80, 52].map((h, i) => <Skeleton key={i} h={h} style={{ height: `${h}%` }} />)}
-              </div>
-            </section>
-          )}
-
-          {/* ── 최근 7일 대화량 ── */}
-          {stats && (
-            <section style={S.card}>
-              <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-                <h2 style={S.h2}>최근 7일 대화량</h2>
-                {/* 모수를 한 줄로 밝힌다 (DS 43-1) — 「보관 중인 기록 기준」만으로는
-                    어느 날이 빠졌는지 알 수 없다. 옛 응답(retention 없음)에는 종전 문구를 쓴다. */}
-                <span style={S.tag}>
-                  {stats.conversation.retention
-                    ? `${timeLabel(stats.conversation.retention.knownFrom)} 이후 보관된 기록 기준 · 최대 ${comma(stats.conversation.retention.limit)}건 · ${KST_SCREEN_NOTE}`
-                    : '보관 중인 기록 기준'}
-                </span>
-              </div>
-              {stats.conversation.daily && stats.conversation.daily.some((d) => d.turns > 0) ? (
-                <TrendChart daily={stats.conversation.daily} />
-              ) : (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
-                  {/* 기록이 밀려나 비어 있는 것을 「대화가 없었다」고 말하지 않는다 (DS 43-1). */}
-                  {stats.conversation.daily?.some((d) => d.coverage === 'none')
-                    ? `${MEASURING}: 보관된 기록 안에는 대화가 없습니다. 그 앞의 날은 보관 한도에 밀려 기록이 남지 않았습니다(대화 0건이라는 뜻이 아닙니다).`
-                    : `${MEASURING}: 최근 7일 안에 기록된 대화가 없습니다. 위젯이나 「응답 테스트」에서 대화하면 여기에 쌓입니다.`}
-                </p>
-              )}
-            </section>
-          )}
-
-          {/* ── 고객사별 현황 ──
-              고객사가 둘 이상일 때만 그린다 — 한 곳뿐이면 위의 KPI 와 같은 수라 보탤 사실이 없다.
-              종전에는 모든 고객사를 하나로 합쳐 세어, 이음에 리포트로 줄 수 있는 수치가 한 줄도
-              없었다(DS 36-1). */}
-          {stats && (stats.conversation.byTenant?.length ?? 0) > 1 && (
-            <section style={S.card}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
-                <h2 style={S.h2}>고객사별 현황</h2>
-                <span style={S.tag}>보관 중인 기록 기준, 대화 많은 곳부터</span>
-              </div>
-              <ScrollX label="고객사별 현황">
-                <table className="ac-table">
-                  <caption className="ac-srhide">고객사별 현황</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">고객사</th>
-                      <th scope="col">대화</th>
-                      <th scope="col">사람 수(대화 단위)</th>
-                      <th scope="col">상담사 전환 제안</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(stats.conversation.byTenant ?? []).map((t) => (
-                      <tr key={t.tenant ?? ''}>
-                        <th scope="row" style={{ fontWeight: 700 }}>{t.label || UNNAMED_TENANT}</th>
-                        <td style={{ fontVariantNumeric: 'tabular-nums' }}>{comma(t.turns)}건</td>
-                        <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--sub)' }}>{comma(t.sessions)}</td>
-                        <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--sub)' }}>{comma(t.escalated)}건</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </ScrollX>
-            </section>
-          )}
-
-          {/* ── 채널별 현황 (PolyFlow 챗봇 1): 콜봇 통계와 같은 열 구조, 합계 행, 칸 안 막대 ── */}
-          {stats && (stats.conversation.channelRows?.length ?? 0) > 0 && (() => {
-            const rows = stats.conversation.channelRows ?? [];
-            const sum = rows.reduce(
-              (a, r) => ({ turns: a.turns + r.turns, sessions: a.sessions + r.sessions, answered: a.answered + r.answered, escalated: a.escalated + r.escalated }),
-              { turns: 0, sessions: 0, answered: 0, escalated: 0 },
-            );
-            const cell = { fontVariantNumeric: 'tabular-nums' as const, textAlign: 'right' as const };
-            const rateCell = (part: number, whole: number) => {
-              const label = percentLabel(part, whole);
-              const w = whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
-              return (
-                <td style={cell}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
-                    <span aria-hidden="true" style={{ width: 48, height: 4, background: 'var(--line)', borderRadius: 2, display: 'inline-block' }}>
-                      <span style={{ display: 'block', width: `${w}%`, height: 4, background: 'var(--sub)', borderRadius: 2 }} />
-                    </span>
-                    {label ?? MEASURING}
-                  </span>
-                </td>
-              );
-            };
-            return (
-              <section style={S.card}>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                  <h2 style={S.h2}>채널별 현황</h2>
-                  <span style={S.tag}>보관 중인 기록 기준, 대화 많은 채널부터</span>
-                </div>
-                <ScrollX label="채널별 현황">
-                  <table className="ac-table">
-                    <caption className="ac-srhide">채널별 현황</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">채널</th>
-                        <th scope="col" style={cell}>대화</th>
-                        <th scope="col" style={cell}>대화 단위 사람 수</th>
-                        <th scope="col" style={cell}>응답</th>
-                        <th scope="col" style={cell}>응답률</th>
-                        <th scope="col" style={cell}>상담 전환</th>
-                        <th scope="col" style={cell}>상담 전환율</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <tr key={r.channel}>
-                          <th scope="row" style={{ fontWeight: 700 }}>{CHANNEL_LABELS[r.channel] || r.channel}</th>
-                          <td style={cell}>{comma(r.turns)}건</td>
-                          <td style={cell}>{comma(r.sessions)}</td>
-                          <td style={cell}>{comma(r.answered)}건</td>
-                          {rateCell(r.answered, r.turns)}
-                          <td style={cell}>{comma(r.escalated)}건</td>
-                          {rateCell(r.escalated, r.turns)}
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr>
-                        <th scope="row">합계</th>
-                        <td style={cell}>{comma(sum.turns)}건</td>
-                        <td style={cell}>{comma(sum.sessions)}</td>
-                        <td style={cell}>{comma(sum.answered)}건</td>
-                        {rateCell(sum.answered, sum.turns)}
-                        <td style={cell}>{comma(sum.escalated)}건</td>
-                        {rateCell(sum.escalated, sum.turns)}
-                      </tr>
-                    </tfoot>
-                  </table>
-                </ScrollX>
-                <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 10 }}>
-                  응답은 등록된 규칙이나 안내 자료로 바로 답한 대화, 상담 전환은 상담사 전환을 제안한 대화입니다.
-                </p>
-              </section>
-            );
-          })()}
-
-          {/* ── 무엇을 많이 묻는가 ── */}
-          {stats && (
-            <section style={S.card}>
-              {/* 글이 길어졌으므로 375px 에서 접힌다 — 고정 너비가 없다. */}
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                <h2 style={S.h2}>많이 묻는 주제</h2>
-                {/* 「상위 10개」만 적던 자리 — 몇 가지 중 몇 가지인지 말한다 (DS 73-2 · DS 31-3).
-                    바로 아랫 카드(「답하지 못한 질문」)와 **같은 틀**로 적는다. 옛 응답에는
-                    모수가 없으므로 그때는 보여 준 수만 적는다(모르는 수를 지어내지 않는다). */}
-                <span style={S.tag} role="status">
-                  {typeof stats.conversation.topics === 'number'
-                    ? stats.conversation.topics > stats.conversation.topIntents.length
-                      ? `${comma(stats.conversation.topics)}가지 중 ${comma(stats.conversation.topIntents.length)}가지`
-                      : `${comma(stats.conversation.topics)}가지`
-                    : `상위 ${stats.conversation.topIntents.length || 0}개`}
-                </span>
-              </div>
-              {stats.conversation.topIntents.length > 0 ? (
-                stats.conversation.topIntents.map((t) => {
-                  const max = stats.conversation.topIntents[0].count || 1;
-                  return (
-                    <div key={t.intent} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                      <span style={{ width: 150, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.label || UNNAMED_TOPIC}>
-                        {t.label || UNNAMED_TOPIC}
-                      </span>
-                      <div style={{ flex: 1, background: 'var(--brand-50)', borderRadius: 999, height: 10, minWidth: 60 }}>
-                        {/* 바닥을 두는 까닭은 추세 차트와 같다 (DS 67-3) — 자는 한 곳이다. */}
-                        <div style={{ width: `${barLen(t.count, max, 100, TOPIC_BAR_MIN)}%`, background: 'var(--brand)', borderRadius: 999, height: 10 }} />
-                      </div>
-                      <span style={{ ...S.tag, width: 40, textAlign: 'right' }}>{t.count}건</span>
-                    </div>
-                  );
-                })
-              ) : (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>{MEASURING}: 아직 집계할 대화가 없습니다.</p>
-              )}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                {Object.entries(stats.conversation.bySource).map(([k, v]) => (
-                  <span key={k} className="ac-pill">{sourceView(k)} {v}건</span>
-                ))}
-                {Object.entries(stats.conversation.byChannel).map(([k, v]) => (
-                  <span key={k} className="ac-pill">{CHANNEL_LABELS[k] || k} {v}건</span>
-                ))}
-              </div>
-            </section>
-          )}
+          <OpenStepsCard call={testcasesCall} go={goTab} />
 
           {/*
             ── 보완 목록 ──
@@ -5555,7 +5399,7 @@ export default function AdminPage() {
             말하지 않았고, 평가는 받아 두고도 부르는 곳이 없었다. 두 카드가 그 자리를 메운다.
           */}
           {unanswered && unanswered.items.length > 0 && (
-            <section style={S.card}>
+            <section id="ac-unanswered" style={S.sec}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
                 <h2 style={S.h2}>미응답 질문</h2>
                 <span style={S.tag} role="status">
@@ -5623,132 +5467,339 @@ export default function AdminPage() {
             </section>
           )}
 
-          {/* ── 답변 평가(고객이 누른 👍/👎) ── */}
-          {stats && (
-            <section style={S.card}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-                <h2 style={S.h2}>답변 평가</h2>
-                <span style={S.tag}>상담창에서 고객이 누른 평가</span>
-              </div>
-              {stats.feedback && stats.feedback.total > 0 ? (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>
-                      {/* 서버의 `helpfulRate` 는 **이미 정수로 반올림된** 값이라 199/200 이
-                          「100%」로 온다 (DS 67-2) — 바로 옆 알약이 「아쉬워요 1건」이라고
-                          적고 있는데도 그렇다. 화면은 받은 두 수로 직접 적는다. */}
-                      {percentLabel(stats.feedback.up, stats.feedback.total) ?? MEASURING}
-                    </span>
-                    <span style={{ fontSize: 13, color: 'var(--sub)' }}>도움이 됐다는 응답</span>
-                    <span className="ac-pill" style={TONE.ok}>도움됐어요 {comma(stats.feedback.up)}건</span>
-                    <span className="ac-pill" style={TONE.warn}>아쉬워요 {comma(stats.feedback.down)}건</span>
+          {/* 아무 기록이 없으면 「측정 중」 상자를 되풀이하지 않고 한 줄로 줄인다 */}
+          {stats && stats.conversation.totalTurns === 0 && stats.conversation.topIntents.length === 0 && !(stats.feedback && stats.feedback.total > 0)
+            && !stats.conversation.daily?.some((x) => x.turns > 0) ? (
+            <p className="ac-dash-quiet">{MEASURING}: 기록된 대화가 없습니다. 위젯이나 「응답 테스트」에서 대화하면 대화량, 많이 묻는 주제, 채널별 현황, 답변 평가가 여기에 나타납니다.</p>
+          ) : (
+            <>
+              <div className="ac-pair">
+              {!stats && phase.esc !== 'error' && (
+                <section style={S.sec} aria-busy="true">
+                  <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                    <h2 style={S.h2}>최근 7일 대화량</h2>
+                    <span style={S.tag}>보관 중인 기록 기준</span>
                   </div>
-                  {stats.feedback.topDown.length > 0 && (
-                    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
-                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                        <h3 style={{ fontSize: 13.5, fontWeight: 800 }}>보완이 필요한 자료</h3>
-                        {/* 다섯 줄이 전부인 것처럼 보이던 자리 (DS 73-3 · DS 31-3) — 몇 가지 중
-                            몇 가지인지 말한다. 옛 응답에는 모수가 없으므로 아무 말도 하지 않는다. */}
-                        {typeof stats.feedback.downTargets === 'number' && stats.feedback.downTargets > stats.feedback.topDown.length && (
-                          <span style={S.tag} role="status">
-                            {comma(stats.feedback.downTargets)}가지 중 {comma(stats.feedback.topDown.length)}가지
+                  <div className="ac-skelchart" role="status" aria-live="polite">
+                    <span className="ac-srhide">현황을 불러오는 중입니다</span>
+                    {[46, 70, 58, 92, 64, 80, 52].map((h, i) => <Skeleton key={i} h={h} style={{ height: `${h}%` }} />)}
+                  </div>
+                </section>
+              )}
+
+              {/* ── 최근 7일 대화량 ── */}
+              {stats && (
+                <section style={S.sec}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                    <h2 style={S.h2}>최근 7일 대화량</h2>
+                    {/* 모수를 한 줄로 밝힌다 (DS 43-1) — 「보관 중인 기록 기준」만으로는
+                        어느 날이 빠졌는지 알 수 없다. 옛 응답(retention 없음)에는 종전 문구를 쓴다. */}
+                    <span style={S.tag}>
+                      {stats.conversation.retention
+                        ? `${timeLabel(stats.conversation.retention.knownFrom)} 이후 보관된 기록 기준 · 최대 ${comma(stats.conversation.retention.limit)}건 · ${KST_SCREEN_NOTE}`
+                        : '보관 중인 기록 기준'}
+                    </span>
+                  </div>
+                  {stats.conversation.daily && stats.conversation.daily.some((d) => d.turns > 0) ? (
+                    <TrendChart daily={stats.conversation.daily} />
+                  ) : (
+                    <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
+                      {/* 기록이 밀려나 비어 있는 것을 「대화가 없었다」고 말하지 않는다 (DS 43-1). */}
+                      {stats.conversation.daily?.some((d) => d.coverage === 'none')
+                        ? `${MEASURING}: 보관된 기록 안에는 대화가 없습니다. 그 앞의 날은 보관 한도에 밀려 기록이 남지 않았습니다(대화 0건이라는 뜻이 아닙니다).`
+                        : `${MEASURING}: 최근 7일 안에 기록된 대화가 없습니다. 위젯이나 「응답 테스트」에서 대화하면 여기에 쌓입니다.`}
+                    </p>
+                  )}
+                </section>
+              )}
+              {/* ── 무엇을 많이 묻는가 ── */}
+              {stats && (
+                <section style={S.sec}>
+                  {/* 글이 길어졌으므로 375px 에서 접힌다 — 고정 너비가 없다. */}
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                    <h2 style={S.h2}>많이 묻는 주제</h2>
+                    {/* 「상위 10개」만 적던 자리 — 몇 가지 중 몇 가지인지 말한다 (DS 73-2 · DS 31-3).
+                        바로 아랫 카드(「답하지 못한 질문」)와 **같은 틀**로 적는다. 옛 응답에는
+                        모수가 없으므로 그때는 보여 준 수만 적는다(모르는 수를 지어내지 않는다). */}
+                    <span style={S.tag} role="status">
+                      {typeof stats.conversation.topics === 'number'
+                        ? stats.conversation.topics > stats.conversation.topIntents.length
+                          ? `${comma(stats.conversation.topics)}가지 중 ${comma(stats.conversation.topIntents.length)}가지`
+                          : `${comma(stats.conversation.topics)}가지`
+                        : `상위 ${stats.conversation.topIntents.length || 0}개`}
+                    </span>
+                  </div>
+                  {stats.conversation.topIntents.length > 0 ? (
+                    stats.conversation.topIntents.map((t) => {
+                      const max = stats.conversation.topIntents[0].count || 1;
+                      return (
+                        <div key={t.intent} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                          <span style={{ width: 150, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.label || UNNAMED_TOPIC}>
+                            {t.label || UNNAMED_TOPIC}
                           </span>
-                        )}
-                      </div>
-                      <ul className="ac-rows" aria-label="아쉬워요가 많은 자료">
-                        {stats.feedback.topDown.map((d) => {
-                          /**
-                           * **분모를 함께 적는다** (DS 73-3).
-                           *
-                           * 자료는 많이 쓰일수록 👎도 받는다 — 종전에는 「아쉬워요 1건」만 적어,
-                           * 👍 30건·👎 1건인 자료가 👍 0건·👎 1건인 자료와 같은 줄로 보였다.
-                           * 바로 위 큰 글씨가 비율인 화면에서 이 줄만 분모가 없었다(DS 67-1).
-                           * 옛 응답에는 👍 수가 없다 — 그때는 「0건」이 아니라 **모른다**이므로
-                           * 종전처럼 👎 수만 적는다(없는 수를 지어내지 않는다 · §13).
-                           */
-                          const pill =
-                            typeof d.up === 'number' ? (
-                              <span className="ac-pill" style={TONE.warn}>
-                                평가 {comma(d.up + d.down)}건 중 아쉬워요 {comma(d.down)}건
-                              </span>
-                            ) : (
-                              <span className="ac-pill" style={TONE.warn}>아쉬워요 {d.down}건</span>
-                            );
-                          // 열쇠는 서버가 만든 것을 쓴다(DS 43-2) — 라벨을 열쇠로 쓰면 같은 이름을
-                          // 공유하는 자료 둘이 한 줄로 합쳐지고, 이름을 고치면 줄이 새로 생긴다.
-                          const key = d.key || d.citation;
-                          // 데려갈 곳이 없는 **세 가지**는 버튼으로 만들지 않는다: 근거 없이 답한
-                          // 답변(고칠 자료가 없다), 지워진 자료(검색해도 0건이다 — 누른 사람을
-                          // 빈 목록 앞에 세우지 않는다), 그리고 이름을 되돌리지 못한 복원분
-                          // (DS 58-2 — 검색할 이름 자체가 없다).
-                          const lost = Boolean(d.citationLost);
-                          const dead = d.citation === NO_CITATION_LABEL || lost || d.missing;
-                          if (dead) {
-                            const gone = Boolean(d.missing) && d.citation !== NO_CITATION_LABEL;
+                          <div style={{ flex: 1, background: 'var(--brand-50)', borderRadius: 999, height: 10, minWidth: 60 }}>
+                            {/* 바닥을 두는 까닭은 추세 차트와 같다 (DS 67-3) — 자는 한 곳이다. */}
+                            <div style={{ width: `${barLen(t.count, max, 100, TOPIC_BAR_MIN)}%`, background: 'var(--brand)', borderRadius: 999, height: 10 }} />
+                          </div>
+                          <span style={{ ...S.tag, width: 40, textAlign: 'right' }}>{t.count}건</span>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>{MEASURING}: 아직 집계할 대화가 없습니다.</p>
+                  )}
+                  {stats.conversation.topIntents.length > 0 && (
+                    <p className="ac-dash-sum">
+                      응답 근거: {Object.entries(stats.conversation.bySource).map(([k, v]) => `${sourceView(k)} ${comma(Number(v))}건`).join(', ')}
+                      <br />
+                      채널: {Object.entries(stats.conversation.byChannel).map(([k, v]) => `${CHANNEL_LABELS[k] || k} ${comma(Number(v))}건`).join(', ')}
+                    </p>
+                  )}
+                </section>
+              )}
+              {/* 많이 묻는 주제 끝 */}
+              </div>
+
+            {/* ── 고객사별 현황 ──
+                고객사가 둘 이상일 때만 그린다 — 한 곳뿐이면 위의 KPI 와 같은 수라 보탤 사실이 없다.
+                종전에는 모든 고객사를 하나로 합쳐 세어, 이음에 리포트로 줄 수 있는 수치가 한 줄도
+                없었다(DS 36-1). */}
+            {stats && (stats.conversation.byTenant?.length ?? 0) > 1 && (
+              <section style={S.sec}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12 }}>
+                  <h2 style={S.h2}>고객사별 현황</h2>
+                  <span style={S.tag}>보관 중인 기록 기준, 대화 많은 곳부터</span>
+                </div>
+                <ScrollX label="고객사별 현황">
+                  <table className="ac-table">
+                    <caption className="ac-srhide">고객사별 현황</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">고객사</th>
+                        <th scope="col">대화</th>
+                        <th scope="col">사람 수(대화 단위)</th>
+                        <th scope="col">상담사 전환 제안</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(stats.conversation.byTenant ?? []).map((t) => (
+                        <tr key={t.tenant ?? ''}>
+                          <th scope="row" style={{ fontWeight: 700 }}>{t.label || UNNAMED_TENANT}</th>
+                          <td style={{ fontVariantNumeric: 'tabular-nums' }}>{comma(t.turns)}건</td>
+                          <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--sub)' }}>{comma(t.sessions)}</td>
+                          <td style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--sub)' }}>{comma(t.escalated)}건</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollX>
+              </section>
+            )}
+
+            {/* ── 채널별 현황 (PolyFlow 챗봇 1): 콜봇 통계와 같은 열 구조, 합계 행, 칸 안 막대 ── */}
+            {stats && (stats.conversation.channelRows?.length ?? 0) > 0 && (() => {
+              const rows = stats.conversation.channelRows ?? [];
+              const sum = rows.reduce(
+                (a, r) => ({ turns: a.turns + r.turns, sessions: a.sessions + r.sessions, answered: a.answered + r.answered, escalated: a.escalated + r.escalated }),
+                { turns: 0, sessions: 0, answered: 0, escalated: 0 },
+              );
+              const cell = { fontVariantNumeric: 'tabular-nums' as const, textAlign: 'right' as const };
+              const rateCell = (part: number, whole: number) => {
+                const label = percentLabel(part, whole);
+                const w = whole > 0 ? Math.min(100, Math.round((part / whole) * 100)) : 0;
+                return (
+                  <td style={cell}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
+                      <span aria-hidden="true" style={{ width: 48, height: 4, background: 'var(--line)', borderRadius: 2, display: 'inline-block' }}>
+                        <span style={{ display: 'block', width: `${w}%`, height: 4, background: 'var(--sub)', borderRadius: 2 }} />
+                      </span>
+                      {label ?? MEASURING}
+                    </span>
+                  </td>
+                );
+              };
+              return (
+                <section style={S.sec}>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                    <h2 style={S.h2}>채널별 현황</h2>
+                    <span style={S.tag}>보관 중인 기록 기준, 대화 많은 채널부터</span>
+                  </div>
+                  <ScrollX label="채널별 현황">
+                    <table className="ac-table">
+                      <caption className="ac-srhide">채널별 현황</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">채널</th>
+                          <th scope="col" style={cell}>대화</th>
+                          <th scope="col" style={cell}>대화 단위 사람 수</th>
+                          <th scope="col" style={cell}>응답</th>
+                          <th scope="col" style={cell}>응답률</th>
+                          <th scope="col" style={cell}>상담 전환</th>
+                          <th scope="col" style={cell}>상담 전환율</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => (
+                          <tr key={r.channel}>
+                            <th scope="row" style={{ fontWeight: 700 }}>{CHANNEL_LABELS[r.channel] || r.channel}</th>
+                            <td style={cell}>{comma(r.turns)}건</td>
+                            <td style={cell}>{comma(r.sessions)}</td>
+                            <td style={cell}>{comma(r.answered)}건</td>
+                            {rateCell(r.answered, r.turns)}
+                            <td style={cell}>{comma(r.escalated)}건</td>
+                            {rateCell(r.escalated, r.turns)}
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <th scope="row">합계</th>
+                          <td style={cell}>{comma(sum.turns)}건</td>
+                          <td style={cell}>{comma(sum.sessions)}</td>
+                          <td style={cell}>{comma(sum.answered)}건</td>
+                          {rateCell(sum.answered, sum.turns)}
+                          <td style={cell}>{comma(sum.escalated)}건</td>
+                          {rateCell(sum.escalated, sum.turns)}
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </ScrollX>
+                  <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 10 }}>
+                    응답은 등록된 규칙이나 안내 자료로 바로 답한 대화, 상담 전환은 상담사 전환을 제안한 대화입니다.
+                  </p>
+                </section>
+              );
+            })()}
+            {/* 채널별 현황 끝 */}
+
+            {/* ── 답변 평가(고객이 누른 👍/👎) ── */}
+            {stats && (
+              <section style={S.sec}>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <h2 style={S.h2}>답변 평가</h2>
+                  <span style={S.tag}>상담창에서 고객이 누른 평가</span>
+                </div>
+                {stats.feedback && stats.feedback.total > 0 ? (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>
+                        {/* 서버의 `helpfulRate` 는 **이미 정수로 반올림된** 값이라 199/200 이
+                            「100%」로 온다 (DS 67-2) — 바로 옆 알약이 「아쉬워요 1건」이라고
+                            적고 있는데도 그렇다. 화면은 받은 두 수로 직접 적는다. */}
+                        {percentLabel(stats.feedback.up, stats.feedback.total) ?? MEASURING}
+                      </span>
+                      <span style={{ fontSize: 13, color: 'var(--sub)' }}>도움이 됐다는 응답</span>
+                      <span className="ac-pill" style={TONE.ok}>도움됐어요 {comma(stats.feedback.up)}건</span>
+                      <span className="ac-pill" style={TONE.warn}>아쉬워요 {comma(stats.feedback.down)}건</span>
+                    </div>
+                    {stats.feedback.topDown.length > 0 && (
+                      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
+                          <h3 style={{ fontSize: 13.5, fontWeight: 800 }}>보완이 필요한 자료</h3>
+                          {/* 다섯 줄이 전부인 것처럼 보이던 자리 (DS 73-3 · DS 31-3) — 몇 가지 중
+                              몇 가지인지 말한다. 옛 응답에는 모수가 없으므로 아무 말도 하지 않는다. */}
+                          {typeof stats.feedback.downTargets === 'number' && stats.feedback.downTargets > stats.feedback.topDown.length && (
+                            <span style={S.tag} role="status">
+                              {comma(stats.feedback.downTargets)}가지 중 {comma(stats.feedback.topDown.length)}가지
+                            </span>
+                          )}
+                        </div>
+                        <ul className="ac-rows" aria-label="아쉬워요가 많은 자료">
+                          {stats.feedback.topDown.map((d) => {
                             /**
-                             * 세 줄은 **서로 다른 사실**이라 다르게 적는다 (DS 58-2).
+                             * **분모를 함께 적는다** (DS 73-3).
                              *
-                             * 종전에는 「근거 없음」 한 줄이 둘을 겸했다 — 복원된 평가(근거는
-                             * 있었으나 어느 자료인지 모른다)까지 「등록된 자료 없이 답한
-                             * 답변입니다. 위의 「답하지 못한 질문」부터 채워 주세요」로 적어,
-                             * 없던 일을 사실로 말하고 운영자를 엉뚱한 일로 보냈다.
+                             * 자료는 많이 쓰일수록 👎도 받는다 — 종전에는 「아쉬워요 1건」만 적어,
+                             * 👍 30건·👎 1건인 자료가 👍 0건·👎 1건인 자료와 같은 줄로 보였다.
+                             * 바로 위 큰 글씨가 비율인 화면에서 이 줄만 분모가 없었다(DS 67-1).
+                             * 옛 응답에는 👍 수가 없다 — 그때는 「0건」이 아니라 **모른다**이므로
+                             * 종전처럼 👎 수만 적는다(없는 수를 지어내지 않는다 · §13).
                              */
+                            const pill =
+                              typeof d.up === 'number' ? (
+                                <span className="ac-pill" style={TONE.warn}>
+                                  평가 {comma(d.up + d.down)}건 중 아쉬워요 {comma(d.down)}건
+                                </span>
+                              ) : (
+                                <span className="ac-pill" style={TONE.warn}>아쉬워요 {d.down}건</span>
+                              );
+                            // 열쇠는 서버가 만든 것을 쓴다(DS 43-2) — 라벨을 열쇠로 쓰면 같은 이름을
+                            // 공유하는 자료 둘이 한 줄로 합쳐지고, 이름을 고치면 줄이 새로 생긴다.
+                            const key = d.key || d.citation;
+                            // 데려갈 곳이 없는 **세 가지**는 버튼으로 만들지 않는다: 근거 없이 답한
+                            // 답변(고칠 자료가 없다), 지워진 자료(검색해도 0건이다 — 누른 사람을
+                            // 빈 목록 앞에 세우지 않는다), 그리고 이름을 되돌리지 못한 복원분
+                            // (DS 58-2 — 검색할 이름 자체가 없다).
+                            const lost = Boolean(d.citationLost);
+                            const dead = d.citation === NO_CITATION_LABEL || lost || d.missing;
+                            if (dead) {
+                              const gone = Boolean(d.missing) && d.citation !== NO_CITATION_LABEL;
+                              /**
+                               * 세 줄은 **서로 다른 사실**이라 다르게 적는다 (DS 58-2).
+                               *
+                               * 종전에는 「근거 없음」 한 줄이 둘을 겸했다 — 복원된 평가(근거는
+                               * 있었으나 어느 자료인지 모른다)까지 「등록된 자료 없이 답한
+                               * 답변입니다. 위의 「답하지 못한 질문」부터 채워 주세요」로 적어,
+                               * 없던 일을 사실로 말하고 운영자를 엉뚱한 일로 보냈다.
+                               */
+                              return (
+                                <li key={key}>
+                                  <div className="ac-row" data-static="">
+                                    <span className="ac-row-main">
+                                      <span className="ac-row-msg" title={d.citation}>
+                                        {gone ? clip(d.citation, 90) : lost ? UNKNOWN_KB_LABEL : NO_CITATION_LABEL}
+                                      </span>
+                                      {/* 데려갈 곳이 없는 줄에서는 **설명이 그 줄의 내용**이다 — 한 줄로 깎아
+                                          말줄임하면(`.ac-row-reply` 의 기본값) 375px 에서 다음에 할 일이
+                                          잘려 보이지 않는다. 누를 수 없는 줄이라 높이가 늘어도 괜찮다. */}
+                                      <span className="ac-row-reply" style={{ whiteSpace: 'normal', overflow: 'visible' }}>
+                                        {gone
+                                          ? '지금은 없는 자료입니다(지워졌습니다). 같은 질문이 또 오면 새로 등록해 주세요.'
+                                          : lost
+                                            ? '백업에서 되살린 평가입니다. 근거를 들고 답한 평가이지만 어느 자료였는지는 남아 있지 않습니다. 이 수만으로 고칠 자료를 고르지 마세요.'
+                                            : '등록된 자료 없이 답한 답변입니다. 위의 「미응답 질문」부터 채워 주세요.'}
+                                      </span>
+                                    </span>
+                                    <span className="ac-row-side">{pill}</span>
+                                  </div>
+                                </li>
+                              );
+                            }
                             return (
                               <li key={key}>
-                                <div className="ac-row" data-static="">
+                                <button
+                                  type="button"
+                                  className="ac-row"
+                                  onClick={() => { goTab('kb'); setKbCat(''); setKbQuery(d.citation); }}
+                                >
                                   <span className="ac-row-main">
-                                    <span className="ac-row-msg" title={d.citation}>
-                                      {gone ? clip(d.citation, 90) : lost ? UNKNOWN_KB_LABEL : NO_CITATION_LABEL}
-                                    </span>
-                                    {/* 데려갈 곳이 없는 줄에서는 **설명이 그 줄의 내용**이다 — 한 줄로 깎아
-                                        말줄임하면(`.ac-row-reply` 의 기본값) 375px 에서 다음에 할 일이
-                                        잘려 보이지 않는다. 누를 수 없는 줄이라 높이가 늘어도 괜찮다. */}
-                                    <span className="ac-row-reply" style={{ whiteSpace: 'normal', overflow: 'visible' }}>
-                                      {gone
-                                        ? '지금은 없는 자료입니다(지워졌습니다). 같은 질문이 또 오면 새로 등록해 주세요.'
-                                        : lost
-                                          ? '백업에서 되살린 평가입니다. 근거를 들고 답한 평가이지만 어느 자료였는지는 남아 있지 않습니다. 이 수만으로 고칠 자료를 고르지 마세요.'
-                                          : '등록된 자료 없이 답한 답변입니다. 위의 「미응답 질문」부터 채워 주세요.'}
-                                    </span>
+                                    <span className="ac-row-msg" title={d.citation}>{clip(d.citation, 90)}</span>
+                                    <span className="ac-row-reply">답변 지식에서 이 자료를 찾습니다</span>
                                   </span>
                                   <span className="ac-row-side">{pill}</span>
-                                </div>
+                                </button>
                               </li>
                             );
-                          }
-                          return (
-                            <li key={key}>
-                              <button
-                                type="button"
-                                className="ac-row"
-                                onClick={() => { goTab('kb'); setKbCat(''); setKbQuery(d.citation); }}
-                              >
-                                <span className="ac-row-main">
-                                  <span className="ac-row-msg" title={d.citation}>{clip(d.citation, 90)}</span>
-                                  <span className="ac-row-reply">답변 지식에서 이 자료를 찾습니다</span>
-                                </span>
-                                <span className="ac-row-side">{pill}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
-                  {MEASURING}: 아직 평가가 없습니다. 상담창의 답변 아래 「도움이 됐나요」를 고객이 누르면 여기에 모입니다.
+                          })}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
+                    {MEASURING}: 아직 평가가 없습니다. 상담창의 답변 아래 「도움이 됐나요」를 고객이 누르면 여기에 모입니다.
+                  </p>
+                )}
+                <p style={{ ...S.tag, marginTop: 12 }}>
+                  평가에는 대화 내용이 들어 있지 않습니다. 어떤 자료를 근거로 답했는지와 평가값만 기록합니다.
                 </p>
-              )}
-              <p style={{ ...S.tag, marginTop: 12 }}>
-                평가에는 대화 내용이 들어 있지 않습니다. 어떤 자료를 근거로 답했는지와 평가값만 기록합니다.
-              </p>
-            </section>
+              </section>
+            )}
+            </>
           )}
 
           {/* ── 최근 대화 ── */}
-          <section style={S.card}>
+          <section id="ac-recent" style={S.sec}>
             {/* 글이 길어졌으므로 375px 에서 접힌다 — 고정 너비가 없다(DS 71-3). */}
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
               <h2 style={S.h2}>최근 대화</h2>
@@ -5801,7 +5852,7 @@ export default function AdminPage() {
               대화 기록은 최근 분량만 보관합니다. 오래 보관하려면 위의 「대화 기록 다운로드」를 이용해 주세요.
             </p>
           </section>
-        </>
+        </div>
       )}
 
       {tab === 'kb' && (() => {

@@ -4094,7 +4094,7 @@ test('많이 묻는 주제가 이름으로 묶이고 몇 가지 중 몇 가지�
   assert.match(route, /const conversation = convStats\(labels\);/, '집계에 이름을 넘기지 않는다');
 
   // ③ 화면이 모수를 적는다 — 바로 아랫 카드(「답하지 못한 질문」)와 같은 틀이다.
-  const card = src.slice(src.indexOf('<h2 style={S.h2}>많이 묻는 주제</h2>'), src.indexOf('── 보완 목록 ──'));
+  const card = src.slice(src.indexOf('── 무엇을 많이 묻는가 ──'), src.indexOf('많이 묻는 주제 끝'));
   assert.equal(card.includes('상위 {stats.conversation.topIntents.length || 0}개'), false, '「상위 n개」만 적는 자리가 남아 있다');
   assert.match(card, /typeof stats\.conversation\.topics === 'number'/, '옛 응답에서도 모수가 있는 척한다');
   assert.ok(
