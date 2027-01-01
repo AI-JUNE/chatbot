@@ -77,7 +77,7 @@ export default function TryIt({ own = false }: { own?: boolean }) {
       )}
       <div className="lp-try-log" ref={log} role="log" aria-live="polite">
         {msgs.length === 0 && (
-          <div className="lp-try-bot">{own ? '왼쪽에 안내문을 붙이고 고객이 물어볼 말을 넣으면 여기에 답이 나옵니다.' : '안녕하세요. 궁금한 내용을 눌러 보세요.'}</div>
+          <div className="lp-try-bot">{own ? '안내문을 붙이고 고객이 물어볼 말을 넣으면 여기에 답이 나옵니다.' : '안녕하세요. 궁금한 내용을 눌러 보세요.'}</div>
         )}
         {msgs.map((m, i) => m.who === 'me'
           ? <div key={i} className="lp-try-me">{m.text}</div>
