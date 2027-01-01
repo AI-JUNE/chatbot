@@ -746,7 +746,7 @@ test('디자인 토큰이 AICC Portal 팔레트를 쓴다', () => {
     assert.ok(css.includes(token), `토큰 ${token} 이 없다`);
   }
   const ds = read('src/app/gowon-tokens.css');
-  for (const v of ['--gw-blue-600:#0B6B64', '--gw-n900:#1C1C1C', '--gw-n200:#E2E2E2', '--gw-n50:#F7F7F7']) {
+  for (const v of ['--gw-blue-600:#0C66E4', '--gw-n900:#172B4D', '--gw-n200:#DCDFE4', '--gw-n50:#F7F8F9']) {
     assert.ok(ds.includes(v), `디자인 시스템 토큰 ${v} 이 없다`);
   }
   assert.match(css, /--shadow-card:/, '카드 그림자 규격이 토큰으로 있어야 한다');
@@ -960,7 +960,7 @@ test('404·오류 화면이 브랜드 규격으로 있고 내부 오류 내용�
   assert.match(ge, /<html lang="ko">/, 'global-error 는 루트 레이아웃을 대체하므로 lang 을 직접 준다');
   // 토큰 사본은 SystemPage 의 SYSTEM_TOKENS 한 벌뿐이다(DS 16-1) — global-error 는 그것을 body 에 얹는다.
   assert.match(ge, /SYSTEM_TOKENS/, 'globals.css 가 없으므로 토큰을 직접 얹어야 한다');
-  assert.match(sys, /'--brand': '#0B6B64'/, '토큰 사본이 SystemPage 에 있어야 한다');
+  assert.match(sys, /'--brand': '#0C66E4'/, '토큰 사본이 SystemPage 에 있어야 한다');
 });
 
 /* ══════════ 랜딩 — 상용 수준 구조 & 운영자 정보 비노출 ══════════ */
@@ -1053,8 +1053,8 @@ test('루트 레이아웃이 링크 미리보기(OG·트위터)·테마색·meta
   assert.match(s, /openGraph: \{[^}]*locale: 'ko_KR'/);
   assert.match(s, /twitter: \{ card: 'summary_large_image'/);
   assert.match(s, /export const viewport: Viewport/);
-  assert.match(s, /themeColor: '#0B6B64'/, '테마색은 --gw-blue-600 과 같아야 한다');
-  assert.match(read('src/app/gowon-tokens.css'), /--gw-blue-600:#0B6B64;/);
+  assert.match(s, /themeColor: '#0C66E4'/, '테마색은 --gw-blue-600 과 같아야 한다');
+  assert.match(read('src/app/gowon-tokens.css'), /--gw-blue-600:#0C66E4;/);
   assert.match(read('src/app/globals.css'), /--brand:var\(--gw-blue-600\);/);
 });
 

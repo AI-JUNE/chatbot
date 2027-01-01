@@ -3332,6 +3332,8 @@ export default function AdminPage() {
   const [ticketBusy, setTicketBusy] = useState(false);
   const ticketReturnRef = useRef<HTMLElement | null>(null);
   const ticketCloseRef = useRef<HTMLButtonElement>(null);
+  /** 운영 현황 첫 화면에 먼저 세우는 전환 대기 요청. 오래 기다린 것이 앞이다. */
+  const waiting = tickets.filter((t) => t.status === 'open').sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const openTicket = (id: string, from: HTMLElement | null) => {
     ticketReturnRef.current = from;
     setTicketId(id);
@@ -5341,6 +5343,123 @@ export default function AdminPage() {
                   )}
                 </KpiCard>
               </div>
+            </>
+          ) : (
+            <>
+              <div className="ac-kpi ac-kpi--now" aria-busy="true">
+                {['상담사 전환 대기', '답하지 못한 질문', '오늘 대화'].map((k) => (
+                  <KpiCard key={k} label={k} value="" loading note={phase.esc === 'error' ? '현황을 불러오지 못했습니다.' : '현황을 불러오는 중입니다.'} />
+                ))}
+              </div>
+            </>
+          )}
+
+          {!stats && phase.esc === 'error' && (
+            <section style={S.sec}>
+              <LoadState phase="error" busy="" fail="현황을 불러오지 못했습니다" onRetry={() => loadEsc()} />
+            </section>
+          )}
+
+          {/* ── 먼저 처리할 것: 전환을 기다리는 요청과 답하지 못한 질문 ── */}
+          <div className="ac-first">
+            {waiting.length > 0 && (
+              <section className="ac-firstbox" aria-labelledby="ac-waiting">
+                <div className="ac-firsth">
+                  <h2 id="ac-waiting" style={S.h2}>전환 대기 요청</h2>
+                  <button type="button" className="ac-linkbtn" onClick={() => { setEscFilter('open'); setEscQuery(''); goTab('esc'); }}>전체 보기</button>
+                </div>
+                <ul className="ac-rows" aria-label="전환 대기 요청 목록">
+                  {waiting.slice(0, 5).map((t) => (
+                    <li key={t.id}>
+                      <div className="ac-row" data-static="">
+                        <span className="ac-row-main">
+                          <span className="ac-row-msg" title={t.message}>{clip(t.message || '남긴 말 없이 상담사를 요청했습니다', 90)}</span>
+                          <span className="ac-row-reply">
+                            {shortTicket(t.id)}, {timeLabel(t.createdAt)} 접수, {t.reasonCode ? (HANDOFF_REASON_LABELS[t.reasonCode] ?? t.reasonCode) : t.reason}
+                          </span>
+                        </span>
+                        <span className="ac-row-side">
+                          <span className="ac-pill">{t.tenantLabel || UNNAMED_TENANT}</span>
+                          <button type="button" className="ac-viewbtn" aria-label={`${clip(t.message || shortTicket(t.id), 40)} 요청 열기`} onClick={(e) => openTicket(t.id, e.currentTarget)}>열기</button>
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {unanswered && unanswered.items.length > 0 && (
+              <section id="ac-unanswered" className="ac-firstbox">
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
+                  <h2 style={S.h2}>미응답 질문</h2>
+                  <span style={S.tag} role="status">
+                    {unanswered.groups > unanswered.items.length
+                      ? `${comma(unanswered.groups)}가지 중 ${comma(unanswered.items.length)}가지 · 모두 ${comma(unanswered.turns)}번`
+                      : `${comma(unanswered.groups)}가지 · 모두 ${comma(unanswered.turns)}번`}
+                  </span>
+                </div>
+                <p style={{ fontSize: 13, color: 'var(--sub)', marginBottom: 12 }}>
+                  등록된 자료·규칙에서 답을 찾지 못해 기본 안내로 끝난 질문입니다. 자주 온 질문이 위에 있습니다.
+                  고객사마다 답변 근거로 쓰는 자료가 달라 묶음도 고객사별로 나뉩니다.
+                </p>
+                <ul className="ac-rows" aria-label="미응답 질문 목록">
+                  {unanswered.items.map((u) => {
+                    /**
+                     * 고객사 자료(테넌트 FAQ)는 파일이 원본이라 콘솔에서 고칠 수 없다 — 「자료 만들기」가
+                     * 데려가는 「안내 자료」는 **기본 구성**이 쓰는 자료다(DS 36-1).
+                     * 종전에는 두 고객사의 질문이 한 묶음에 섞인 채 모두 그 버튼을 달고 있어, 운영자가
+                     * 이음 손님이 못 받은 답을 고원 자료에 적어 넣고도 이음 위젯은 그대로였다.
+                     */
+                    const ownKb = !u.tenant;
+                    return (
+                      <li key={u.key}>
+                        <div className="ac-row" data-static="">
+                          <span className="ac-row-main">
+                            <span className="ac-row-msg" title={u.question}>{clip(u.question, 90)}</span>
+                            <span className="ac-row-reply">
+                              마지막 {timeLabel(u.lastAt)}
+                              {!ownKb && ` · ${u.tenantLabel || UNNAMED_TENANT} 안내 자료(파일)에 없는 질문입니다`}
+                            </span>
+                          </span>
+                          <span className="ac-row-side">
+                            <span className="ac-pill">{u.tenantLabel || UNNAMED_TENANT}</span>
+                            <span className="ac-pill" style={TONE.warn}>{u.count}번</span>
+                            {ownKb ? (
+                              <button
+                                type="button"
+                                className="ac-viewbtn"
+                                onClick={() => draftKbFromQuestion(u.question)}
+                              >
+                                이 질문으로 자료 만들기
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="ac-viewbtn"
+                                aria-label={`${u.tenantLabel || UNNAMED_TENANT} 자료 확인하기`}
+                                onClick={() => {
+                                  goTab('tenant');
+                                  if (!u.tenant) return;
+                                  setTenantId(u.tenant);
+                                  setTenantView(null);
+                                  loadTenant(u.tenant);
+                                }}
+                              >
+                                고객사 자료 확인
+                              </button>
+                            )}
+                          </span>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+          </div>
+
+          {stats ? (
+            <>
               <div className="ac-kpi ac-kpi--sub">
                 <KpiCard
                   label="봇 처리율"
@@ -5371,23 +5490,12 @@ export default function AdminPage() {
             </>
           ) : (
             <>
-              <div className="ac-kpi ac-kpi--now" aria-busy="true">
-                {['상담사 전환 대기', '답하지 못한 질문', '오늘 대화'].map((k) => (
-                  <KpiCard key={k} label={k} value="" loading note={phase.esc === 'error' ? '현황을 불러오지 못했습니다.' : '현황을 불러오는 중입니다.'} />
-                ))}
-              </div>
               <div className="ac-kpi ac-kpi--sub" aria-busy="true">
                 {['봇 처리율', '평균 응답 시간'].map((k) => (
                   <KpiCard key={k} label={k} value="" loading note="" />
                 ))}
               </div>
             </>
-          )}
-
-          {!stats && phase.esc === 'error' && (
-            <section style={S.sec}>
-              <LoadState phase="error" busy="" fail="현황을 불러오지 못했습니다" onRetry={() => loadEsc()} />
-            </section>
           )}
 
           <OpenStepsCard call={testcasesCall} go={goTab} />
@@ -5398,75 +5506,6 @@ export default function AdminPage() {
             돌아오는 쪽 절반이 화면에 없었다(DS 32-1·32-2). 숫자는 보여 주면서 **무엇을 고칠지**는
             말하지 않았고, 평가는 받아 두고도 부르는 곳이 없었다. 두 카드가 그 자리를 메운다.
           */}
-          {unanswered && unanswered.items.length > 0 && (
-            <section id="ac-unanswered" style={S.sec}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                <h2 style={S.h2}>미응답 질문</h2>
-                <span style={S.tag} role="status">
-                  {unanswered.groups > unanswered.items.length
-                    ? `${comma(unanswered.groups)}가지 중 ${comma(unanswered.items.length)}가지 · 모두 ${comma(unanswered.turns)}번`
-                    : `${comma(unanswered.groups)}가지 · 모두 ${comma(unanswered.turns)}번`}
-                </span>
-              </div>
-              <p style={{ fontSize: 13, color: 'var(--sub)', marginBottom: 12 }}>
-                등록된 자료·규칙에서 답을 찾지 못해 기본 안내로 끝난 질문입니다. 자주 온 질문이 위에 있습니다.
-                고객사마다 답변 근거로 쓰는 자료가 달라 묶음도 고객사별로 나뉩니다.
-              </p>
-              <ul className="ac-rows" aria-label="미응답 질문 목록">
-                {unanswered.items.map((u) => {
-                  /**
-                   * 고객사 자료(테넌트 FAQ)는 파일이 원본이라 콘솔에서 고칠 수 없다 — 「자료 만들기」가
-                   * 데려가는 「안내 자료」는 **기본 구성**이 쓰는 자료다(DS 36-1).
-                   * 종전에는 두 고객사의 질문이 한 묶음에 섞인 채 모두 그 버튼을 달고 있어, 운영자가
-                   * 이음 손님이 못 받은 답을 고원 자료에 적어 넣고도 이음 위젯은 그대로였다.
-                   */
-                  const ownKb = !u.tenant;
-                  return (
-                    <li key={u.key}>
-                      <div className="ac-row" data-static="">
-                        <span className="ac-row-main">
-                          <span className="ac-row-msg" title={u.question}>{clip(u.question, 90)}</span>
-                          <span className="ac-row-reply">
-                            마지막 {timeLabel(u.lastAt)}
-                            {!ownKb && ` · ${u.tenantLabel || UNNAMED_TENANT} 안내 자료(파일)에 없는 질문입니다`}
-                          </span>
-                        </span>
-                        <span className="ac-row-side">
-                          <span className="ac-pill">{u.tenantLabel || UNNAMED_TENANT}</span>
-                          <span className="ac-pill" style={TONE.warn}>{u.count}번</span>
-                          {ownKb ? (
-                            <button
-                              type="button"
-                              className="ac-viewbtn"
-                              onClick={() => draftKbFromQuestion(u.question)}
-                            >
-                              이 질문으로 자료 만들기
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="ac-viewbtn"
-                              aria-label={`${u.tenantLabel || UNNAMED_TENANT} 자료 확인하기`}
-                              onClick={() => {
-                                goTab('tenant');
-                                if (!u.tenant) return;
-                                setTenantId(u.tenant);
-                                setTenantView(null);
-                                loadTenant(u.tenant);
-                              }}
-                            >
-                              고객사 자료 확인
-                            </button>
-                          )}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
           {/* 아무 기록이 없으면 「측정 중」 상자를 되풀이하지 않고 한 줄로 줄인다 */}
           {stats && stats.conversation.totalTurns === 0 && stats.conversation.topIntents.length === 0 && !(stats.feedback && stats.feedback.total > 0)
             && !stats.conversation.daily?.some((x) => x.turns > 0) ? (
@@ -5849,7 +5888,7 @@ export default function AdminPage() {
               </ul>
             )}
             <p style={{ ...S.tag, marginTop: 12 }}>
-              대화 기록은 최근 분량만 보관합니다. 오래 보관하려면 위의 「대화 기록 다운로드」를 이용해 주세요.
+              대화 기록은 최근 분량만 보관합니다. 오래 보관하려면 위 「자료 관리」의 「대화 기록 다운로드」를 이용해 주세요.
             </p>
           </section>
         </div>

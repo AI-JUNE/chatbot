@@ -41,7 +41,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   // 브랜드 primary — globals.css 의 --brand 와 같은 값(메타 태그는 var() 를 쓸 수 없다).
-  themeColor: '#0B6B64',
+  themeColor: '#0C66E4',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

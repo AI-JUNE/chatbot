@@ -9,7 +9,7 @@ const layout = readFileSync('src/app/layout.tsx', 'utf8');
 const root = css.split(':root{')[1].split('\n}')[0];
 
 test('디자인 시스템 토큰 파일이 기준값을 담고 레이아웃이 globals.css 보다 먼저 싣는다', () => {
-  for (const v of ['--gw-blue-600:#0B6B64', '--gw-blue-700:#095851', '--gw-blue-50:#ECF4F3', '--gw-n900:#1C1C1C', '--gw-r-lg:8px', '--gw-r-sm:4px']) {
+  for (const v of ['--gw-blue-600:#0C66E4', '--gw-blue-700:#0055CC', '--gw-blue-50:#E9F2FF', '--gw-n900:#172B4D', '--gw-r-lg:8px', '--gw-r-sm:3px']) {
     assert.ok(ds.includes(v), `${v} 가 없다`);
   }
   assert.ok(layout.indexOf("'./gowon-tokens.css'") > -1, '레이아웃이 토큰 파일을 싣지 않는다');

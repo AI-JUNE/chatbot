@@ -13,18 +13,18 @@
   --ink:var(--gw-n900); --sub:var(--gw-n700); --mut:var(--svc-mut);
   /* 서비스 전용 값(--svc-*, 공통 토큰은 덮어쓰지 않는다): --gw-n600 은 흰 바탕 5.0:1 이지만 선택·위험 틴트 바탕에서는
    * 4.46~4.50:1 로 AA 에 못 미친다. 틴트 위에 얹는 보조 문구가 이 제품에 있어 n600 과 n700 사이로 한 단 내렸다. */
-  --svc-mut:#636363;
+  --svc-mut:#5B687F;
   /* 어두운 배경(--ink) 위 보조 문구 — --mut 의 짝. --mut 는 밝은 면(surface·bg·틴트)에서
    * 4.5:1 을 넘기려고 어둡게 잡았으므로 어두운 면 위에서는 이 토큰을 쓴다. */
-  --mut-on-ink:#A3A3A3;
-  /* brand 바탕 마무리 띠 위 보조 문구(흰 글자). #0B6B64 위 4.5:1 이상. */
+  --mut-on-ink:#94A3B8;
+  /* brand 바탕 마무리 띠 위 보조 문구(흰 글자). #0C66E4 위 4.5:1 이상. */
   --on-brand-mut:#FFFFFF;
   --brand:var(--gw-blue-600); --brand-600:var(--gw-blue-700); --brand-50:var(--gw-blue-50);
   /* 손을 올린 카드의 테두리 틴트 — 기준 원본(`index.html` 의 `.pr:hover`·`.fc:hover`)이 쓰는 자리를
    * 이 저장소의 브랜드 계열(50·200·600) 안에서 고른 값이다. 이 색은 **무엇을 말하지 않는다**
    * (손을 올렸다는 사실은 테두리·그림자·2px 리프트가 함께 말하고, 누를 수 있다는 사실은 커서와
    * 초점 테두리가 말한다) — 그래서 글자 대비 기준을 따로 세우지 않는다. */
-  --brand-200:#B5D5D2;
+  --brand-200:#B3D0F7;
   /* 상태 본문색 — 상태 칩·배너·오류 문구가 글자색으로 쓴다. Tailwind 기본값(500~600)은
    * 밝은 면에서 3:1 안팎이라 AA(4.5:1)에 못 미친다 — DS 10-1 과 같은 기준으로 한 단 내렸다.
    * 밝은 면 6종(surface·bg·brand-50·success-50·warn-50·danger-50) 전부에서 최소 4.59:1. */
@@ -48,6 +48,8 @@
   /* 손을 올린 카드가 떠오를 때의 그림자 — 디자인 시스템은 색 그림자를 금지하므로 overlay 한 종류를 쓴다. */
   --shadow-lift:var(--gw-shadow-overlay);
   --font:var(--gw-font);
+  /* 운영 현황 맨 위 파란 판 */
+  --hero-1:#1D63DB; --hero-2:#1348AE; --hero-sub:#E9F2FF; --hero-warn:#FFE0A3;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 /* 스티키 상단바(62px) 높이만큼 앵커 착지점을 내린다 — 없으면 #trust·#faq 같은 링크가
@@ -920,14 +922,23 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .ac-data[open]{flex-basis:100%;text-align:right}
 .ac-data[open]>summary::after{content:"-"}
 .ac-data-body{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:8px}
-.ac-kpi--now{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--ink);border-bottom:1px solid var(--line)}
+/* 맨 위 파란 바탕(2027-01-01 대표 승인 기준): 전환 대기, 답하지 못한 질문, 오늘 대화. */
+.ac-kpi--now{grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:linear-gradient(160deg,var(--hero-1),var(--hero-2));border-radius:12px;padding:8px 28px;margin-bottom:16px;color:#fff}
 .ac-kpi--now .ac-kpicard,.ac-kpi--sub .ac-kpicard{background:transparent;border:0;border-radius:0;box-shadow:none;min-width:0}
-.ac-kpi--now .ac-kpicard{padding:16px 24px 12px 0}
-.ac-kpi--now .ac-kpicard+.ac-kpicard{border-left:1px solid var(--line);padding-left:24px}
-.ac-kpi--now .ac-kpilabel{font-size:14px;color:var(--ink)}
-.ac-kpi--now .ac-kpivalue{font-size:44px;line-height:52px;font-weight:600}
-.ac-kpi--now .ac-kpivalue[data-empty="true"]{font-size:20px}
-.ac-kpi--now .ac-kpicard[data-urgent] .ac-kpivalue{color:var(--danger)}
+.ac-kpi--now .ac-kpicard{padding:16px 24px 16px 0}
+.ac-kpi--now .ac-kpicard+.ac-kpicard{border-left:1px solid rgba(255,255,255,.25);padding-left:24px}
+.ac-kpi--now .ac-kpilabel{font-size:14px;color:#fff}
+.ac-kpi--now .ac-kpivalue{font-size:48px;line-height:56px;font-weight:600;color:#fff}
+.ac-kpi--now .ac-kpivalue[data-empty="true"]{font-size:20px;color:var(--hero-sub)}
+.ac-kpi--now .ac-kpicard[data-urgent] .ac-kpivalue{color:var(--hero-warn)}
+.ac-kpi--now .ac-kpinote{color:var(--hero-sub);font-size:12px}
+.ac-kpi--now .ac-kpigo{color:#fff}
+.ac-kpi--now .ac-kpigo:hover{background:rgba(255,255,255,.14);color:#fff}
+.ac-kpi--now :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.ac-first{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;align-items:start;margin-bottom:12px}
+.ac-first:empty{display:none}
+.ac-firstbox{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px}
+.ac-firsth{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
 .ac-kpigo{display:inline-flex;align-items:center;margin:4px 0 0 -8px;text-decoration:underline;text-underline-offset:3px}
 .ac-kpi--sub{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin-bottom:16px}
 .ac-kpi--sub .ac-kpicard{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:10px 0}
@@ -939,8 +950,9 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
 .ac-dash .ac-open{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0}
 @media (max-width:1000px){.ac-pair{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:560px){
-  .ac-kpi--now{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ac-kpi--now .ac-kpicard:first-child{grid-column:1 / -1;border-bottom:1px solid var(--line)}
+  .ac-kpi--now{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px 16px}
+  .ac-firstbox{padding:14px}
+  .ac-kpi--now .ac-kpicard:first-child{grid-column:1 / -1;border-bottom:1px solid rgba(255,255,255,.25)}
   .ac-kpi--now .ac-kpicard:nth-child(2){border-left:0;padding-left:0;padding-right:12px}
   .ac-kpi--now .ac-kpicard:nth-child(3){padding-left:12px;padding-right:0}
   .ac-kpi--sub{grid-template-columns:minmax(0,1fr)}
