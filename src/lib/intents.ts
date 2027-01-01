@@ -57,7 +57,7 @@ function formLabel(rest: string): string {
   if (stage === 'start') return `${title} 시작`;
   if (stage === 'complete') return `${title} 완료`;
   if (stage === 'cancelled') return `${title} 중단`;
-  if (stage === 'max_retry') return `${title} · 상담원 연결`;
+  if (stage === 'max_retry') return `${title}, 상담원 연결`;
   return `${title} 진행 중`;
 }
 
@@ -74,7 +74,7 @@ export function intentLabel(intent: string, extra?: Record<string, string>): str
   if (ENGINE_LABELS[code]) return ENGINE_LABELS[code];
   if (code.startsWith('kb:')) {
     const category = code.slice(3).trim();
-    return category ? `자료 안내 · ${category}` : '자료 안내';
+    return category ? `자료 안내, ${category}` : '자료 안내';
   }
   if (code.startsWith('form:')) return formLabel(code.slice(5));
   return UNKNOWN_INTENT_LABEL;

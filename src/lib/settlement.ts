@@ -55,7 +55,7 @@ export const SETTLEMENT_ISSUE_LABELS: Record<SettlementIssue, string> = {
   none: '',
   no_fee_rate: '수수료율 미설정',
   no_base_amount: '월 이용료 미입력',
-  no_fee_rate_and_base: '월 이용료·수수료율 미설정',
+  no_fee_rate_and_base: '월 이용료, 수수료율 미설정',
 };
 
 export interface SettlementRow {
@@ -130,7 +130,7 @@ const EXCLUSION_NOTE: Record<SettlementExclusion, (n: number) => string> = {
   direct: (n) => `직접 계약 ${n}건은 파트너 정산 대상이 아니라 제외했습니다.`,
   churned: (n) => `파트너 귀속이지만 지금 해지 상태인 ${n}건은 제외했습니다.`,
   prospect: (n) => `파트너 귀속이지만 아직 계약 상태가 아닌(검토 중) ${n}건은 제외했습니다.`,
-  no_contract_date: (n) => `파트너 귀속·계약 상태이지만 계약일이 적혀 있지 않아 ${n}건을 제외했습니다.`,
+  no_contract_date: (n) => `파트너 귀속, 계약 상태이지만 계약일이 적혀 있지 않아 ${n}건을 제외했습니다.`,
   after_period: (n) => `파트너 귀속이지만 계약일이 기간 이후인 ${n}건은 제외했습니다.`,
 };
 
@@ -278,7 +278,7 @@ export function buildSettlement(input: SettlementInput): SettlementResult {
   // 그 사실을 화면 어디에서도 알 수 없었다.
   const excludedTotal = EXCLUSION_ORDER.reduce((s, k) => s + excluded[k], 0);
   notes.push(`이 조건으로 조회한 고객사 ${all.length}곳 = 정산 대상 ${rows.length}곳 + 제외 ${excludedTotal}곳.`);
-  notes.push('이 리포트는 산출 근거 자료이며 청구서가 아닙니다. 실제 청구·지급은 계약서 확정 후 승인이 필요합니다.');
+  notes.push('이 리포트는 산출 근거 자료이며 청구서가 아닙니다. 실제 청구와 지급은 계약서 확정 후 승인이 필요합니다.');
 
   return {
     ok: true,

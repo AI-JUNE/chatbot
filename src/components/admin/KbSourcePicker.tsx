@@ -2,8 +2,8 @@
 // 문서 등록 폼 위의 「가져오기」: 웹페이지 주소 또는 PDF·XLSX 에서 본문을 뽑아 폼에 채운다. 등록은 폼의 미리보기를 거친다.
 import { useRef, useState } from 'react';
 
-const input = { flex: '1 1 220px', minWidth: 0, border: '1px solid var(--line-2)', borderRadius: 10, padding: '8px 10px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
-const btn = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14, fontWeight: 600, minHeight: 40, cursor: 'pointer' } as const;
+const input = { flex: '1 1 220px', minWidth: 0, border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 8px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
+const btn = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14, fontWeight: 600, minHeight: 40, cursor: 'pointer' } as const;
 
 export default function KbSourcePicker({ token, filled, onFill }: {
   token: Record<string, string>;
@@ -57,7 +57,7 @@ export default function KbSourcePicker({ token, filled, onFill }: {
           }} />
       </div>
       {error && <p role="alert" className="ac-err">{error}</p>}
-      {note && <p role="status" style={{ fontSize: 12, color: 'var(--sub)', marginTop: 6 }}>{note}</p>}
+      {note && <p role="status" style={{ fontSize: 13, color: 'var(--sub)', marginTop: 6 }}>{note}</p>}
     </div>
   );
 }

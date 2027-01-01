@@ -43,7 +43,7 @@ export default function GuidePage() {
       <a href="#main" className="skip-link">본문 바로가기</a>
       <header className="lg-top">
         <div className="lg-wrap lg-topin">
-          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontWeight: 800, fontSize: 16, letterSpacing: '-.02em' }}>
+          <Link href="/" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, letterSpacing: '-.02em' }}>
             <BrandMark size={28} />
             GOWON Chat
           </Link>

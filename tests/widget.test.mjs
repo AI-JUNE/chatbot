@@ -1359,7 +1359,7 @@ test('입력창이 민감정보를 적지 말라고 안내한다 (DS 45-2)', opt
   // 방침·약관이 그 안내를 한다고 적어 둔 쪽도 함께 확인한다(한쪽만 고치면 다시 어긋난다).
   for (const page of ['../src/app/privacy/page.tsx', '../src/app/terms/page.tsx']) {
     const s = readFileSync(new URL(page, import.meta.url), 'utf8');
-    assert.match(s, /주민등록번호[·\s]*카드번호/, `${page} 가 민감정보 안내를 더 이상 약속하지 않는다 — 화면 쪽을 다시 보아야 한다`);
+    assert.match(s, /주민등록번호[, \s]*카드번호/, `${page} 가 민감정보 안내를 더 이상 약속하지 않는다 — 화면 쪽을 다시 보아야 한다`);
   }
 });
 

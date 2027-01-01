@@ -19,10 +19,10 @@ const STATUS_STYLE: Record<Status, { color: string; background: string }> = {
 };
 
 const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', marginBottom: 16 } as const;
-const h2 = { fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' } as const;
-const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
-const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
-const input = { border: '1px solid var(--line-2)', borderRadius: 10, padding: '7px 10px', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 } as const;
+const h2 = { fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' } as const;
+const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
+const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
+const input = { border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 8px', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 } as const;
 
 const sameRows = (a: Row[], b: Row[]) => a.length === b.length && a.every((r, i) => r.question === b[i].question && r.expect === b[i].expect && r.tenant === b[i].tenant);
 
@@ -122,7 +122,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
     <section style={{ ...card, marginTop: 16 }} aria-labelledby="tc-h" data-testid="testcases-panel">
       <div className="ac-toolbar">
         <h2 id="tc-h" style={h2}>테스트 케이스 일괄 확인</h2>
-        <span role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--mut)', marginLeft: 'auto' }}>
+        <span role="status" aria-live="polite" style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 'auto' }}>
           {busy === 'load' ? '불러오는 중…' : busy === 'run' ? '실행 중…' : busy === 'save' ? '저장 중…' : note}
         </span>
       </div>
@@ -130,7 +130,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
         질문과 근거로 쓸 안내 자료를 적어 두고 한 번에 실행합니다. 실행은 대화 기록과 월간 집계에 남지 않고, 자료와 규칙만으로 답합니다.
       </p>
 
-      {error && <div role="alert" style={{ margin: '0 16px 12px', padding: '10px 12px', fontSize: 13, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-50)', border: '1px solid var(--danger-200)', borderRadius: 'var(--r-sm)' }}>{error}</div>}
+      {error && <div role="alert" style={{ margin: '0 16px 12px', padding: '8px 12px', fontSize: 13, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-50)', border: '1px solid var(--danger-200)', borderRadius: 'var(--r-sm)' }}>{error}</div>}
 
       <div style={{ padding: '0 16px 12px', display: 'grid', gap: 8 }}>
         {rows.length === 0 && busy !== 'load' && <p style={{ fontSize: 13, color: 'var(--mut)' }}>저장된 테스트 케이스가 없습니다. 질문 추가를 눌러 시작하세요.</p>}
@@ -160,7 +160,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
 
       <div className="ac-toolbar" style={{ borderTop: '1px solid var(--line)' }}>
         <button type="button" style={btnGhost} disabled={rows.length >= max || busy !== ''} onClick={() => { setRows((x) => [...x, { question: '', expect: '', tenant: '' }]); setNote(''); }}>질문 추가</button>
-        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ' · 저장하지 않은 변경이 있습니다' : ''}</span>
+        <span style={{ fontSize: 13, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ', 저장하지 않은 변경이 있습니다' : ''}</span>
         <button type="button" style={{ ...btnGhost, marginLeft: 'auto', opacity: dirty ? 1 : 0.5 }} disabled={!dirty || busy !== ''} onClick={() => { void save(); }}>저장</button>
         <button type="button" style={{ ...btn, opacity: rows.length === 0 || busy !== '' ? 0.5 : 1 }} disabled={rows.length === 0 || busy !== ''} onClick={() => { void run(); }}>
           {busy === 'run' ? '실행 중…' : '모두 실행'}
@@ -170,7 +170,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
       {summary && outcomes && (
         <div style={{ borderTop: '1px solid var(--line)' }} data-testid="testcases-result">
           <p role="status" style={{ padding: '12px 16px 4px', fontSize: 14, fontWeight: 700 }}>
-            {summary.total}건 중 통과 {summary.pass}건 · 실패 {summary.fail}건 · 근거 없음 {summary.noBasis}건
+            {summary.total}건 중 통과 {summary.pass}건, 실패 {summary.fail}건, 근거 없음 {summary.noBasis}건
           </p>
           <div className="ac-scrollx" style={{ overflowX: 'auto' }}>
             <table className="ac-table">
@@ -181,11 +181,11 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
               <tbody>
                 {outcomes.map((o) => (
                   <tr key={o.id}>
-                    <td><span style={{ ...STATUS_STYLE[o.status], fontWeight: 700, fontSize: 12, padding: '3px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>{STATUS_LABEL[o.status]}</span></td>
+                    <td><span style={{ ...STATUS_STYLE[o.status], fontWeight: 700, fontSize: 13, padding: '4px 8px', borderRadius: 999, whiteSpace: 'nowrap' }}>{STATUS_LABEL[o.status]}</span></td>
                     <td>{o.question}</td>
                     <td>{o.expect ? kbName(o.expect) : '지정 없음'}</td>
                     <td>{o.actual ? kbName(o.actual) : o.status === 'no_basis' ? '없음' : '규칙'}</td>
-                    <td style={{ color: 'var(--sub)', fontSize: 12.5 }}>{o.reply}</td>
+                    <td style={{ color: 'var(--sub)', fontSize: 13 }}>{o.reply}</td>
                   </tr>
                 ))}
               </tbody>

@@ -70,16 +70,16 @@ export default function SystemPage({
       <style>{SYS_CSS}</style>
       <section
         aria-labelledby="sys-title"
-        style={{ width: '100%', maxWidth: 440, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r-lg)', padding: '34px 28px 28px', boxShadow: 'var(--shadow-card)', textAlign: 'center' }}
+        style={{ width: '100%', maxWidth: 440, background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r-lg)', padding: '32px 28px 28px', boxShadow: 'var(--shadow-card)', textAlign: 'center' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
           <BrandMark size={30} />
           <span style={{ fontSize: 14, fontWeight: 800, letterSpacing: '-.01em' }}>GOWON Chat</span>
         </div>
-        <p style={{ display: 'inline-block', fontSize: 11.5, fontWeight: 800, letterSpacing: '.08em', color: 'var(--mut)', border: '1px solid var(--line)', borderRadius: 999, padding: '3px 10px' }}>{code}</p>
-        <h1 id="sys-title" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.02em', margin: '12px 0 8px', lineHeight: 1.3 }}>{title}</h1>
+        <p style={{ display: 'inline-block', fontSize: 13, fontWeight: 800, letterSpacing: '.08em', color: 'var(--mut)', border: '1px solid var(--line)', borderRadius: 999, padding: '4px 8px' }}>{code}</p>
+        <h1 id="sys-title" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', margin: '12px 0 8px', lineHeight: 1.3 }}>{title}</h1>
         <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.65 }}>{body}</p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 22 }}>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 20 }}>
           {actions.map((a) =>
             a.kind === 'link' ? (
               <Link key={a.label} href={a.href} className="sys-btn" data-primary={a.primary ? '' : undefined}>{a.label}</Link>
@@ -89,7 +89,7 @@ export default function SystemPage({
           )}
         </div>
         {reference && (
-          <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 18 }}>
+          <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 16 }}>
             문의하실 때 참조 번호 <code style={{ fontFamily: 'inherit', fontWeight: 700, color: 'var(--sub)' }}>{reference}</code> 를 함께 알려 주세요.
           </p>
         )}

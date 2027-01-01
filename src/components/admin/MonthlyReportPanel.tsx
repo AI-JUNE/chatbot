@@ -6,9 +6,9 @@ import { tenantLabel } from '@/lib/tenants';
 import type { MonthlyReport } from '@/lib/opsReport';
 
 const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', marginBottom: 16 } as const;
-const h2 = { fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' } as const;
-const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
-const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
+const h2 = { fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' } as const;
+const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
+const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
 const num = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const;
 const empty = { padding: '20px 16px', fontSize: 13, color: 'var(--mut)' } as const;
 
@@ -120,7 +120,7 @@ export default function MonthlyReportPanel({ get, download, downloading }: {
             <option value="">{tenantLabel(null)}</option>
             {tenantIds.map((id) => <option key={id} value={id}>{tenantLabel(id)}</option>)}
           </select>
-          <span role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--mut)', marginLeft: 'auto' }}>{busy ? '불러오는 중…' : ''}</span>
+          <span role="status" aria-live="polite" style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 'auto' }}>{busy ? '불러오는 중…' : ''}</span>
           <button type="button" className="ac-noprint" style={{ ...btnGhost, opacity: r ? 1 : 0.5 }} disabled={!r} onClick={() => window.print()}>인쇄</button>
           <button
             type="button"
@@ -153,14 +153,14 @@ export default function MonthlyReportPanel({ get, download, downloading }: {
             rows={r.questions.map((q) => [q.question, q.count, kstMinute(q.lastAt), q.count >= 2 ? 'FAQ 추가 권장' : '내용 확인 후 결정'])}
             none="이 달에 답하지 못한 질문 중 보관 중인 문장이 없습니다." />
           {r.questionGroups > r.questions.length && (
-            <p style={{ fontSize: 12, color: 'var(--mut)', margin: '-8px 0 16px' }}>질문 {count(r.questionGroups)}종 중 자주 온 {count(r.questions.length)}종을 표시했습니다.</p>
+            <p style={{ fontSize: 13, color: 'var(--mut)', margin: '-8px 0 16px' }}>질문 {count(r.questionGroups)}종 중 자주 온 {count(r.questions.length)}종을 표시했습니다.</p>
           )}
           <Table title="상담원 연결 사유" head={['사유', '건수']} rows={r.byReason.map((x) => [x.label, x.count])} none="이 달에 새로 만들어진 상담원 연결 접수가 없습니다." />
           <Table title="답변 근거" head={['근거', '건수']} rows={r.bySource.map((x) => [x.label, x.count])} none="이 달에 집계된 문의가 없습니다." />
           <Table title="날짜별" head={['날짜', '문의 수', '상담원 연결 접수']} rows={r.daily.map((d) => [d.date, d.turns, d.tickets])} none="이 달에 집계된 날이 없습니다." />
           <section style={{ ...card, padding: '12px 16px' }} aria-label="집계 기준">
             <h2 style={{ ...h2, fontSize: 13, marginBottom: 6 }}>집계 기준</h2>
-            <ul style={{ fontSize: 12, color: 'var(--sub)', paddingLeft: 18, display: 'grid', gap: 3 }}>
+            <ul style={{ fontSize: 13, color: 'var(--sub)', paddingLeft: 16, display: 'grid', gap: 4 }}>
               {r.notes.map((n) => <li key={n}>{n}</li>)}
             </ul>
           </section>

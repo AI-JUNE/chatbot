@@ -100,7 +100,7 @@ export function validateInquiry(input: InquiryInput): string | null {
   if (msg.length > LEAD_MAX.msg) {
     return `문의 내용은 ${LEAD_MAX.msg.toLocaleString('ko-KR')}자 안으로 줄여 주세요(지금 ${msg.length.toLocaleString('ko-KR')}자). 쓴 글은 그대로 남아 있습니다.`;
   }
-  if (!input.consent) return '개인정보 수집·이용에 동의해 주세요.';
+  if (!input.consent) return '개인정보 수집 및 이용에 동의해 주세요.';
   return null;
 }
 

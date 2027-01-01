@@ -774,7 +774,7 @@ function computeReply(message: string, sessionId = 'anon', tenant: TenantContext
            */
           reply:
             `${josa(form.title, '을', '를')} 중단했어요. 접수는 만들지 않았습니다.` +
-            ' 지금까지 나눈 대화는 상담 기록에 남고, 전화번호·이메일 같은 값은 가려서 보관합니다.' +
+            ' 지금까지 나눈 대화는 상담 기록에 남고, 전화번호, 이메일 같은 값은 가려서 보관합니다.' +
             ' 다시 필요하시면 언제든 말씀해 주세요.',
           intent: `form:${form.id}:cancelled`,
           escalate: false,

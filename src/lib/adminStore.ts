@@ -142,7 +142,7 @@ export function upsertKB(input: KBUpsertInput): UpsertResult {
     const question = clean(input.question);
     const answer = clean(input.answer);
     if (!question || !answer || keywords.length === 0) {
-      return { ok: false, error: '대표 질문·답변·키워드를 모두 입력해 주세요.' };
+      return { ok: false, error: '대표 질문, 답변, 키워드를 모두 입력해 주세요.' };
     }
     const source = clean(input.source);
     const entry: KBEntry = {
@@ -369,7 +369,7 @@ export function upsertCustomRule(input: CustomRuleInput): CustomRuleResult {
     const label = clean(input.label);
     const reply = clean(input.reply);
     if (!label || !reply || keywords.length === 0) {
-      return { ok: false, error: '규칙 이름·고객이 쓸 표현·답변을 모두 입력해 주세요.' };
+      return { ok: false, error: '규칙 이름, 고객이 쓸 표현, 답변을 모두 입력해 주세요.' };
     }
     const rule: CustomRule = {
       intent,

@@ -168,7 +168,7 @@ export default function Home() {
           * 메뉴가 둘째 줄로 접혀 높이와 세로 여백이 달라지는데, 인라인으로 적은 값은
           * 미디어 쿼리가 이기지 못한다(`padding:'0 22px'` 하나가 세로 여백을 통째로 막는다). */}
         <div className="lp-topin">
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9, fontWeight: 800, fontSize: 16, letterSpacing: '-.02em' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 15, letterSpacing: '-.02em' }}>
             <BrandMark size={28} />
             GOWON Chat
           </span>
@@ -192,10 +192,10 @@ export default function Home() {
       <section className="lp-sec" data-face="hero" aria-labelledby="hero-h">
         <div className="lp-hero lp-wrap">
           <div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, color: 'var(--brand-600)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 999, padding: '7px 14px' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--brand-600)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 999, padding: '8px 12px' }}>
               인공지능(AI)이 응대합니다
             </span>
-            <h1 id="hero-h" style={{ fontSize: 'clamp(32px,5vw,54px)', fontWeight: 800, letterSpacing: '-.035em', lineHeight: 1.14, margin: '18px 0 16px' }}>
+            <h1 id="hero-h" className="lp-h1" style={{ fontWeight: 800, letterSpacing: '-.035em', lineHeight: 1.14, margin: '16px 0 16px' }}>
               등록한 자료를 <span style={{ color: 'var(--brand)' }}>근거로</span> 답하는<br />상담 챗봇
             </h1>
             <p className="lp-lead">
@@ -233,12 +233,12 @@ export default function Home() {
           </div>
           <div className="lp-grid">
             {TRUST.map((t) => (
-              <div key={t.title} className="lp-card" style={{ padding: '22px 20px' }}>
-                <span style={{ display: 'inline-flex', width: 36, height: 36, borderRadius: 11, background: 'var(--brand-50)', color: 'var(--brand-600)', alignItems: 'center', justifyContent: 'center' }}>
+              <div key={t.title} className="lp-card" style={{ padding: '20px 20px' }}>
+                <span style={{ display: 'inline-flex', width: 36, height: 36, borderRadius: 8, background: 'var(--brand-50)', color: 'var(--brand-600)', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={t.icon} size={18} />
                 </span>
-                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '12px 0 8px', letterSpacing: '-.015em' }}>{t.title}</h3>
-                <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{t.body}</p>
+                <h3 style={{ fontSize: 15, fontWeight: 800, margin: '12px 0 8px', letterSpacing: '-.015em' }}>{t.title}</h3>
+                <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{t.body}</p>
               </div>
             ))}
           </div>
@@ -273,13 +273,13 @@ export default function Home() {
           <div className="lp-grid">
             {FEATURES.map((f) => (
               <div key={f.title} className="lp-card" style={{ padding: '20px 20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--brand-50)', color: 'var(--brand-600)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ width: 34, height: 34, borderRadius: 8, background: 'var(--brand-50)', color: 'var(--brand-600)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={f.icon} size={17} />
                   </span>
                   <h3 style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.015em' }}>{f.title}</h3>
                 </div>
-                <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: '11px 0 0' }}>{f.body}</p>
+                <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: '12px 0 0' }}>{f.body}</p>
               </div>
             ))}
           </div>
@@ -298,8 +298,8 @@ export default function Home() {
               <div key={s.title} className="lp-card lp-photo lp-shot">
                 <img src={s.src} alt={s.alt} width={720} height={480} loading="lazy" decoding="async" />
                 <div>
-                  <h3 style={{ fontSize: 16, fontWeight: 800, margin: '0 0 8px', letterSpacing: '-.015em' }}>{s.title}</h3>
-                  <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
+                  <h3 style={{ fontSize: 15, fontWeight: 800, margin: '0 0 8px', letterSpacing: '-.015em' }}>{s.title}</h3>
+                  <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
                 </div>
               </div>
             ))}
@@ -316,12 +316,12 @@ export default function Home() {
           </div>
           <div className="lp-grid">
             {CHANNELS.map((c) => (
-              <div key={c.title} className="lp-card" style={{ padding: '22px 20px' }}>
-                <span style={{ display: 'inline-flex', width: 36, height: 36, borderRadius: 11, background: 'var(--brand-50)', color: 'var(--brand-600)', alignItems: 'center', justifyContent: 'center' }}>
+              <div key={c.title} className="lp-card" style={{ padding: '20px 20px' }}>
+                <span style={{ display: 'inline-flex', width: 36, height: 36, borderRadius: 8, background: 'var(--brand-50)', color: 'var(--brand-600)', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={c.icon} size={18} />
                 </span>
-                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '12px 0 8px' }}>{c.title}</h3>
-                <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: '0 0 12px' }}>{c.body}</p>
+                <h3 style={{ fontSize: 15, fontWeight: 800, margin: '12px 0 8px' }}>{c.title}</h3>
+                <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: '0 0 12px' }}>{c.body}</p>
                 <span className="lp-st" data-tone={c.tone}>{c.state}</span>
               </div>
             ))}
@@ -339,10 +339,10 @@ export default function Home() {
           </div>
           <div className="lp-grid">
             {STEPS.map((s) => (
-              <div key={s.n} className="lp-card" style={{ padding: '22px 20px' }}>
+              <div key={s.n} className="lp-card" style={{ padding: '20px 20px' }}>
                 <span aria-hidden="true" style={{ display: 'inline-flex', width: 30, height: 30, borderRadius: '50%', background: 'var(--brand)', color: '#fff', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: 14 }}>{s.n}</span>
-                <h3 style={{ fontSize: 16, fontWeight: 800, margin: '13px 0 8px' }}>{s.title}</h3>
-                <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
+                <h3 style={{ fontSize: 15, fontWeight: 800, margin: '12px 0 8px' }}>{s.title}</h3>
+                <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: 0 }}>{s.body}</p>
               </div>
             ))}
           </div>
@@ -384,7 +384,7 @@ export default function Home() {
             {FAQ.map((f) => (
               <details key={f.q} className="lp-faq lp-panel">
                 <summary>{f.q}</summary>
-                <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.75, margin: '10px 0 0' }}>{f.a}</p>
+                <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.75, margin: '8px 0 0' }}>{f.a}</p>
               </details>
             ))}
           </div>

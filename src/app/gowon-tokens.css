@@ -24,10 +24,10 @@
   --gw-link:var(--gw-blue-600);
   /* 글자 */
   --gw-font:"Pretendard Variable",Pretendard,"Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
-  --gw-fs-sm:12px; --gw-lh-sm:16px; --gw-fs-md:14px; --gw-lh-md:20px; --gw-fs-lg:16px; --gw-lh-lg:24px;
-  --gw-fs-h3:16px; --gw-fs-h2:20px; --gw-fs-h1:24px;
+  --gw-fs-sm:13px; --gw-lh-sm:16px; --gw-fs-md:14px; --gw-lh-md:20px; --gw-fs-lg:15px; --gw-lh-lg:24px;
+  --gw-fs-h3:15px; --gw-fs-h2:20px; --gw-fs-h1:24px;
   /* 모서리, 그림자, 움직임 */
-  --gw-r-sm:3px; --gw-r-md:4px; --gw-r-lg:8px;
+  --gw-r-sm:4px; --gw-r-md:4px; --gw-r-lg:8px;
   --gw-shadow-raised:0 1px 1px rgba(9,30,66,.25),0 0 1px rgba(9,30,66,.31);
   --gw-shadow-overlay:0 8px 12px rgba(9,30,66,.15),0 0 1px rgba(9,30,66,.31);
   --gw-ease:cubic-bezier(.15,1,.3,1); --gw-t-fast:100ms; --gw-t-med:200ms;

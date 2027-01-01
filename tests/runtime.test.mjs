@@ -1925,7 +1925,7 @@ test('엔진이 내는 인텐트 전부에 사람이 읽는 이름이 붙는다 
   }
 
   // 3) 가장 흔한 경로 — 등록 자료로 답한 대화. 카테고리가 그대로 보여야 운영자가 구분할 수 있다.
-  assert.equal(intentLabel('kb:환불·반품'), '자료 안내 · 환불·반품');
+  assert.equal(intentLabel('kb:환불과 반품'), '자료 안내, 환불과 반품');
   assert.equal(intentLabel('kb:'), '자료 안내', '카테고리가 비면 콜론만 남기지 않는다');
 
   // 4) 접수 폼 — 어느 접수가 어디까지 갔는지로 읽힌다.
@@ -1934,7 +1934,7 @@ test('엔진이 내는 인텐트 전부에 사람이 읽는 이름이 붙는다 
   assert.equal(intentLabel('form:reservation:datetime:retry'), '예약 접수 진행 중');
   assert.equal(intentLabel('form:trouble:complete'), '장애 신고 접수 완료');
   assert.equal(intentLabel('form:trouble:cancelled'), '장애 신고 접수 중단');
-  assert.equal(intentLabel('form:reservation:max_retry'), '예약 접수 · 상담원 연결');
+  assert.equal(intentLabel('form:reservation:max_retry'), '예약 접수, 상담원 연결');
 
   // 5) 운영자가 만든 규칙 — 자기가 붙인 이름이 나와야 한다(코드는 `cr_<시각>` 이라 읽을 수 없다).
   const custom = intentLabelMap([{ intent: 'cr_m1x2y3', label: '쿠폰 재발급 안내' }, { intent: '', label: '버려짐' }]);
@@ -1998,7 +1998,7 @@ test('이관 요약 평문에 내부 코드가 남지 않는다 (DS 22-1)', opts
     turns: [],
     slots: {},
   });
-  assert.match(withTicket.text, /접수번호 tkt_abcd… · 카카오톡 접수/);
+  assert.match(withTicket.text, /접수번호 tkt_abcd…, 카카오톡 접수/);
   assert.match(withTicket.text, /이관 사유: 재시도 한도 초과/);
   assert.equal(withTicket.text.includes('max_retry'), false, '사유 코드가 남았다');
   // 운영자가 만든 규칙으로 답하던 대화면 그 규칙 이름이 「직전 주제」가 된다.
@@ -2054,7 +2054,7 @@ test('감사 로그가 작업을 이름으로 말한다 (DS 22-3)', opts, async 
     for (const e of audit.listAudit(10)) {
       assert.equal(/[A-Za-z]/.test(audit.auditActionLabel(e.action)), false, `${e.action}: 표시명에 영문이 섞였다`);
     }
-    assert.equal(audit.auditActionLabel('partner.upsert'), '파트너 등록·수정');
+    assert.equal(audit.auditActionLabel('partner.upsert'), '파트너 등록, 수정');
     assert.equal(audit.auditActionLabel('settlement.export'), '정산 리포트 내려받기');
     // 옛 스냅샷에서 복원된 모르는 코드도 코드로 내보내지 않는다.
     assert.equal(audit.auditActionLabel('someone.new'), '관리 작업');
@@ -2062,7 +2062,7 @@ test('감사 로그가 작업을 이름으로 말한다 (DS 22-3)', opts, async 
     const csv = audit.auditToCsv();
     const [header, first] = csv.split('\r\n');
     assert.equal(header, '번호,시각,작업,작업코드,대상,내용,인증,시각(ISO)', '열 이름이 받는 사람의 말이 아니다');
-    assert.ok(first.includes('파트너 등록·수정'), `작업 이름이 빠졌다: ${first}`);
+    assert.ok(first.includes('파트너 등록, 수정'), `작업 이름이 빠졌다: ${first}`);
     assert.ok(first.includes('partner.upsert'), '옮겨 담을 코드 열이 빠졌다');
     assert.ok(first.includes('로그인됨'), '인증 여부가 true/false 로 남았다');
   } finally {
@@ -2237,7 +2237,7 @@ test('지나간 날짜·시각은 예약으로 받지 않는다 (DS 30-1)', opts
   const lastWinter = S.validateSlot(DT_SLOT, '2026-01-05 14:00', FIXED_NOW);
   assert.equal(lastWinter.ok, false);
   assert.match(lastWinter.message, /1월 5일 오후 2시는 이미 지났습니다/, lastWinter.message);
-  assert.match(lastWinter.message, /앞으로의 날짜·시간/, '다음에 할 일을 말해야 한다');
+  assert.match(lastWinter.message, /앞으로의 날짜와 시간/, '다음에 할 일을 말해야 한다');
   // 지난 때는 반쪽이 아니다 — 들고 있을 값이 없다.
   assert.equal(lastWinter.parts, undefined);
 
@@ -2278,7 +2278,7 @@ test('날짜·시간 반쪽으로는 확정하지 않고 모르는 쪽만 묻는
   // 둘 다 못 알아들으면 들고 있을 반쪽이 없다(종전 문구 그대로).
   const neither = S.validateSlot(DT_SLOT, '아무때나요', FIXED_NOW);
   assert.equal(neither.ok, false);
-  assert.match(neither.message, /날짜·시간을 확인하지 못했습니다/);
+  assert.match(neither.message, /날짜와 시간을 확인하지 못했습니다/);
   assert.equal(neither.parts, undefined);
 
   // 앞 턴의 반쪽과 합쳐 푼다 — 이번 입력에 있는 쪽이 이긴다.
@@ -7692,7 +7692,7 @@ test('같은 말이 다시 들어와도 두 번 처리되지 않는다 (DS 72-1)
   assert.equal(first.intent, 'form:reservation:datetime', '재현 전제가 깨졌다 — 폼이 시작되지 않았다');
   const again = replyTo('홍길동', a);
   assert.equal(again.intent, 'form:reservation:datetime:retry', '재현이 깨졌다 — 두 번째가 그냥 넘어갔다');
-  assert.match(again.reply, /날짜·시간을 확인하지 못했습니다/, '성함이 날짜 칸의 답으로 들어가지 않는다');
+  assert.match(again.reply, /날짜와 시간을 확인하지 못했습니다/, '성함이 날짜 칸의 답으로 들어가지 않는다');
   assert.equal(S.getSession(a).form.retries, 1, '이름을 적은 사람이 날짜를 틀린 것이 된다');
   assert.equal(S.getSession(a).turnTotal, 6, '주고받은 말이 두 마디 늘어난다');
 
@@ -8058,13 +8058,13 @@ test('보이지 않는 글자만 적은 칸은 빈 칸이다 — 자료·내 규
   assert.equal(`${ZW}${SOFT}`.trim().length, 2, '재현 조건이 성립하지 않는다 — trim 이 지우고 있다');
 
   const blankKb = store.upsertKB({ id: 'ds74-blank', question: ZW, answer: `${ZW}${SOFT}`, keywords: ['보이지않는'] });
-  assert.equal(blankKb.ok, false, '보이지 않는 질문·답변이 지식베이스에 들어간다');
-  assert.match(blankKb.error, /대표 질문·답변·키워드를 모두 입력해 주세요/);
+  assert.equal(blankKb.ok, false, '보이지 않는 질문, 답변이 지식베이스에 들어간다');
+  assert.match(blankKb.error, /대표 질문, 답변, 키워드를 모두 입력해 주세요/);
   assert.equal(store.listKB().some((e) => e.id === 'ds74-blank'), false, '거절했는데 자료가 남았다');
 
   const blankRule = store.upsertCustomRule({ intent: 'ds74_blank', label: ZW, reply: ZW, keywords: ['보이지않는'] });
-  assert.equal(blankRule.ok, false, '보이지 않는 규칙 이름·답변이 저장된다');
-  assert.match(blankRule.error, /규칙 이름·고객이 쓸 표현·답변을 모두 입력해 주세요/);
+  assert.equal(blankRule.ok, false, '보이지 않는 규칙 이름, 답변이 저장된다');
+  assert.match(blankRule.error, /규칙 이름, 고객이 쓸 표현, 답변을 모두 입력해 주세요/);
 
   // 섞여 온 글자는 **지우고 저장한다**(값을 버리지 않는다) — 붙여 넣은 글에 흔히 섞여 온다.
   const mixed = store.upsertKB({ id: 'ds74-mixed', question: `환불${ZW} 규정`, answer: `7일${SOFT} 이내`, keywords: [`환불${ZW}`, ''] });

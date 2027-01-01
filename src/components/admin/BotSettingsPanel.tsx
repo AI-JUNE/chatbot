@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { unsavedNote } from '@/components/admin/savedNote';
 import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGuard';
 
-const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', padding: 20, marginTop: 16, marginBottom: 16, display: 'grid', gap: 14 } as const;
-const input = { width: '100%', border: '1px solid var(--line-2)', borderRadius: 10, padding: '8px 10px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
+const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', padding: 20, marginTop: 16, marginBottom: 16, display: 'grid', gap: 12 } as const;
+const input = { width: '100%', border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 8px', fontSize: 14, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit' } as const;
 const label = { display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 } as const;
-const hint = { fontSize: 12, color: 'var(--mut)', fontWeight: 400 } as const;
-const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14, justifySelf: 'start' } as const;
+const hint = { fontSize: 13, color: 'var(--mut)', fontWeight: 400 } as const;
+const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14, justifySelf: 'start' } as const;
 
 interface Form { maxLength: string; clarify: string; empathy: string }
 const EMPTY: Form = { maxLength: '', clarify: '', empathy: '' };
@@ -80,7 +80,7 @@ export default function BotSettingsPanel({ call, onDirty }: {
 
   return (
     <section style={card} aria-labelledby="bot-settings-h">
-      <h2 id="bot-settings-h" style={{ fontSize: 16, fontWeight: 800 }}>답변 설정</h2>
+      <h2 id="bot-settings-h" style={{ fontSize: 15, fontWeight: 800 }}>답변 설정</h2>
       <label style={label}>최대 답변 길이 <span style={hint}>글자 수. 문장이 끝나는 곳에서 줄입니다. 비우면 제한이 없습니다.</span>
         <input style={{ ...input, maxWidth: 160 }} inputMode="numeric" value={form.maxLength} placeholder="예: 400" onChange={(e) => set({ maxLength: e.target.value })} />
       </label>
