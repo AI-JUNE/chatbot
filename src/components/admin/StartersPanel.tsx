@@ -121,7 +121,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
 
       <div className="ac-toolbar" style={{ borderTop: '1px solid var(--line)' }}>
         <button type="button" style={btnGhost} disabled={rows.length >= max || busy !== ''} onClick={() => { setRows((x) => [...x, '']); setNote(''); }}>질문 추가</button>
-        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ' · 저장하지 않은 변경이 있습니다' : ''}</span>
+        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ', 저장하지 않은 변경이 있습니다' : ''}</span>
         <button type="button" style={{ ...btn, marginLeft: 'auto', opacity: dirty && busy === '' ? 1 : 0.5 }} disabled={!dirty || busy !== ''} onClick={() => { void save(); }}>저장</button>
       </div>
 

@@ -87,9 +87,9 @@ export async function POST(req: NextRequest) {
       action: 'kb.import',
       target: ellipsize(title.value, AUDIT_NAME_LEN),
       detail:
-        `지식 묶음 등록(${check.exportedAt}): 문서 ${check.docs.length} · 신규 ${result.created.length} · 갱신 ${result.updated.length} · 실패 ${result.errors.length}` +
-        (check.rejected.length ? ` · 뺀 문서 ${check.rejected.length}(${rejectedSummary(check.rejected)})` : '') +
-        (overlap.stale.length ? ` · 지난 등록분 ${overlap.stale.length}건 남음` : ''),
+        `지식 묶음 등록(${check.exportedAt}): 문서 ${check.docs.length}, 신규 ${result.created.length}, 갱신 ${result.updated.length}, 실패 ${result.errors.length}` +
+        (check.rejected.length ? `, 뺀 문서 ${check.rejected.length}(${rejectedSummary(check.rejected)})` : '') +
+        (overlap.stale.length ? `, 지난 등록분 ${overlap.stale.length}건 남음` : ''),
       authed: isAdminAuthed(req),
     });
     return ok({
@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
     return fail(
       'invalid_input',
       ingested.chunks > 0
-        ? `문서를 ${ingested.chunks}조각으로 나눴지만 모든 조각에서 검색에 쓸 낱말을 찾지 못했습니다. 조각마다 두 글자 이상인 낱말이 하나는 있어야 등록됩니다(숫자·기호·한 글자만 있는 표는 등록되지 않습니다).`
+        ? `문서를 ${ingested.chunks}조각으로 나눴지만 모든 조각에서 검색에 쓸 낱말을 찾지 못했습니다. 조각마다 두 글자 이상인 낱말이 하나는 있어야 등록됩니다(숫자, 기호, 한 글자만 있는 표는 등록되지 않습니다).`
         : '문서에서 등록할 만한 내용을 찾지 못했습니다. 본문이 너무 짧거나 키워드가 없습니다.',
     );
   }
@@ -156,10 +156,10 @@ export async function POST(req: NextRequest) {
     target: ellipsize(title.value, AUDIT_NAME_LEN),
     // 남는 조각은 등록 이력에도 남긴다 — 「그때 무엇이 남았는지」를 나중에 감사 로그에서 찾는다.
     detail:
-      `문서 등록: 신규 ${result.created.length} · 갱신 ${result.updated.length} · 실패 ${result.errors.length}` +
-      (overlap.stale.length ? ` · 지난 등록분 ${overlap.stale.length}건 남음` : '') +
+      `문서 등록: 신규 ${result.created.length}, 갱신 ${result.updated.length}, 실패 ${result.errors.length}` +
+      (overlap.stale.length ? `, 지난 등록분 ${overlap.stale.length}건 남음` : '') +
       // 들어가지 않은 조각도 남긴다 (DS 58-3) — 「그때 무엇이 빠졌는지」를 나중에 묻게 되는 자리다.
-      (ingested.dropped.length ? ` · 검색어 없어 제외 ${ingested.dropped.length}조각` : ''),
+      (ingested.dropped.length ? `, 검색어 없어 제외 ${ingested.dropped.length}조각` : ''),
     authed: isAdminAuthed(req),
   });
   return ok({

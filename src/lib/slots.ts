@@ -677,12 +677,12 @@ export function validateSlot(slot: SlotSpec, input: string, now: Date = new Date
     // 모르는 쪽만 묻는다(처음부터 다시 말하게 하지 않는다).
     if (date !== null && time === null) return { ok: false, parts: { date, time: null }, message: `${dateWords(date)}, 몇 시로 할지 알려 주세요.` };
     if (date === null && time !== null) return { ok: false, parts: { date: null, time }, message: `${timeWords(time)}, 며칠인지 알려 주세요.` };
-    if (date === null || time === null) return { ok: false, message: `날짜·시간을 확인하지 못했습니다. ${slot.hint}` };
+    if (date === null || time === null) return { ok: false, message: `날짜와 시간을 확인하지 못했습니다. ${slot.hint}` };
 
     // 지난 때는 받지 않는다. 받아 두면 운영자에게 **이미 끝난 시각**으로 적힌 예약이 가고,
     // 고객은 접수됐다고 믿는다(연도를 적은 날짜는 「지났으면 내년」 보정이 닿지 않는 자리였다).
     if (isPastKst(date, time, now)) {
-      return { ok: false, message: `${josa(`${dateWords(date)} ${timeWords(time)}`, '은', '는')} 이미 지났습니다. 앞으로의 날짜·시간으로 알려주세요.` };
+      return { ok: false, message: `${josa(`${dateWords(date)} ${timeWords(time)}`, '은', '는')} 이미 지났습니다. 앞으로의 날짜와 시간으로 알려주세요.` };
     }
     return { ok: true, value: `${date} ${time}` };
   }

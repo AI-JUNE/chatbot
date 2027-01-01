@@ -98,7 +98,7 @@ export default function InquiryForm() {
       <label className="lp-inq-consent">
         <input type="checkbox" name="consent" checked={form.consent} onChange={(e) => set('consent', e.target.checked)} />
         <span>
-          개인정보 수집·이용에 동의합니다. (필수){' '}
+          개인정보 수집 및 이용에 동의합니다. (필수){' '}
           <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">개인정보처리방침 보기</a>
         </span>
       </label>

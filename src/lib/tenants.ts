@@ -177,7 +177,7 @@ export function faqToKB(preset: TenantPreset, faq: unknown): { entries: KBEntry[
     const f = raw as Partial<TenantFAQ>;
     const keywords = Array.isArray(f.keywords) ? f.keywords.map((k) => String(k).trim().toLowerCase()).filter(Boolean) : [];
     if (!f.id || !f.question || !f.answer || !keywords.length || typeof f.no !== 'number') {
-      skipped.push(`${i + 1}번 항목: id·no·question·answer·keywords가 모두 필요합니다.`);
+      skipped.push(`${i + 1}번 항목: id, no, question, answer, keywords가 모두 필요합니다.`);
       continue;
     }
     // 질문 문구 자체도 키워드로 넣어 "질문을 그대로 붙여넣는" 사용 패턴을 잡는다.

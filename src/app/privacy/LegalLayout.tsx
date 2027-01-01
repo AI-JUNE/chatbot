@@ -86,7 +86,7 @@ export default function LegalLayout({
               {/* 저장소 안의 개발 표기(「[승인 필요]」)를 공개 페이지에 그대로 싣지 않는다 — 뜻은 문장으로(DS 5-7). */}
               <span>
                 본 문서는 상용화 준비용 <strong>검토 초안</strong>입니다. 정식 게시 전 법무 검토를 거치며,
-                본문에 <span className="todo">[미확정]</span>으로 표시된 항목은 실제 운영정책·사업자등록
+                본문에 <span className="todo">[미확정]</span>으로 표시된 항목은 실제 운영정책, 사업자등록
                 정보에 맞춰 확정한 뒤 게시합니다.
               </span>
             </p>

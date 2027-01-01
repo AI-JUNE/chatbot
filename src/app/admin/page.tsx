@@ -1898,7 +1898,7 @@ type ReportFailureCode = 'build' | 'network' | 'timeout' | 'rejected';
  * `STORAGE_HEALTH` 와 같은 모양이다: 닫힌 목록은 화면이 문장을 들고 있다).
  */
 const REPORT_FAILURE: Record<ReportFailureCode, string> = {
-  rejected: '수집처가 리포트를 받지 않았습니다. 배포 설정의 수집처 주소·키를 확인해 주세요.',
+  rejected: '수집처가 리포트를 받지 않았습니다. 배포 설정의 수집처 주소, 키를 확인해 주세요.',
   network: '수집처에 연결하지 못했습니다. 잠시 후 다시 확인해 주세요.',
   timeout: '수집처가 제때 응답하지 않았습니다. 잠시 후 다시 확인해 주세요.',
   build: '리포트를 만들지 못했습니다. 개발팀에 알려 주세요.',
@@ -2027,7 +2027,7 @@ const ISSUE_LABELS: Record<SettlementRowView['issue'], string> = {
   none: '',
   no_fee_rate: '수수료율 미설정',
   no_base_amount: '월 이용료 미입력',
-  no_fee_rate_and_base: '월 이용료·수수료율 미설정',
+  no_fee_rate_and_base: '월 이용료, 수수료율 미설정',
 };
 /** 금액 표시 — 값이 없으면 임의로 0을 쓰지 않고 "미입력"이라고 밝힌다. */
 function wonLabel(v: number | null | undefined): string {
@@ -2050,7 +2050,7 @@ function SettleNotes({ notes, open = false }: { notes: string[]; open?: boolean 
   if (notes.length === 0) return null;
   return (
     <details open={open} style={{ padding: '12px 16px', textAlign: 'left' }}>
-      <summary style={{ fontSize: 12.5, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준·한계 {notes.length}건</summary>
+      <summary style={{ fontSize: 12.5, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준, 한계 {notes.length}건</summary>
       <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 12.5, color: 'var(--sub)' }}>
         {notes.map((n, i) => <li key={i} style={{ marginBottom: 3 }}>{n}</li>)}
       </ul>
@@ -2503,7 +2503,7 @@ function GlobalSearch({ search, onFirstOpen, onHelpKey }: { search: (term: strin
         type="search"
         role="combobox"
         autoComplete="off"
-        placeholder="대화·자료·규칙·요청·고객사 검색"
+        placeholder="대화, 자료, 규칙, 요청, 고객사 검색"
         value={q}
         aria-expanded={open && !!term}
         aria-controls={listId}
@@ -2867,9 +2867,9 @@ function installSnippet(origin: string, opts?: InstallOpts): string {
 /** 설치 스니펫에 붙일 수 있는 선택 속성(공개 계약 — embed.js 와 같이 유지한다). */
 const INSTALL_OPTIONS: [string, string][] = [
   ['data-position="left"', '상담창을 화면 왼쪽 아래에 붙입니다(기본값: 오른쪽).'],
-  ['data-offset="24"', `화면 가장자리와의 여백(px · 0~${INSTALL_OFFSET_MAX}).`],
+  ['data-offset="24"', `화면 가장자리와의 여백(px, 0~${INSTALL_OFFSET_MAX}).`],
   ['data-z="2147483000"', '다른 요소에 가려질 때 쌓임 순서를 올립니다(정수만).'],
-  ['data-tenant="my-shop"', '고객사 전용 문구·색·안내 자료를 적용합니다.'],
+  ['data-tenant="my-shop"', '고객사 전용 문구, 색, 안내 자료를 적용합니다.'],
 ];
 
 export default function AdminPage() {
@@ -3149,7 +3149,7 @@ export default function AdminPage() {
     if (impBusy) return; // 버튼을 비활성화하지 않으므로(초점 유지) 중복 실행은 여기서 막는다
     // 보지 않은 것을 등록하지 않는다 (DS 44-2) — 미리보기 뒤에 칸이 바뀌었으면 거절하고 데려간다.
     if (commit && (!candidates || impSig(imp) !== impSeen)) {
-      notify('문서명·본문·항목 길이가 미리보기와 다릅니다. 「미리보기」를 다시 눌러 확인한 뒤 등록해 주세요.', 'fail');
+      notify('문서명, 본문, 항목 길이가 미리보기와 다릅니다. 「미리보기」를 다시 눌러 확인한 뒤 등록해 주세요.', 'fail');
       focusErrorField('kb-imp-preview');
       return;
     }
@@ -4356,7 +4356,7 @@ export default function AdminPage() {
     if (staleBusy || items.length === 0) return;
     const ok = await askConfirm({
       title: `지난 등록분 ${items.length}건을 지울까요?`,
-      target: items.map((x) => x.question).slice(0, 3).join(' · ') + (items.length > 3 ? ` 외 ${items.length - 3}건` : ''),
+      target: items.map((x) => x.question).slice(0, 3).join(', ') + (items.length > 3 ? ` 외 ${items.length - 3}건` : ''),
       body: '이번에 올린 문서에 없는 항목입니다. 삭제하면 되돌릴 수 없고, 이 항목을 근거로 답하던 질문은 더 이상 답변되지 않습니다.',
       confirmLabel: `${items.length}건 삭제`,
     });
@@ -4762,7 +4762,7 @@ export default function AdminPage() {
       if (dupes > 0) {
         issues.push(
           `같은 식별자가 두 번 이상 적힌 항목 ${dupes}건은 먼저 나온 것만 남기고 건너뛰었습니다.`
-            + ' 파일을 합치는 과정에서 생긴 중복일 수 있으니 고객사·파트너 수를 확인해 주세요.',
+            + ' 파일을 합치는 과정에서 생긴 중복일 수 있으니 고객사, 파트너 수를 확인해 주세요.',
         );
       }
       if (issues.length > 0) {
@@ -4787,8 +4787,8 @@ export default function AdminPage() {
     if ((status === 'resolved' || status === 'canceled') && target?.contact) {
       const agreed = await askConfirm({
         title: status === 'resolved' ? '완료로 바꾸면 연락처를 파기합니다' : '취소로 바꾸면 연락처를 파기합니다',
-        target: `접수 ${shortTicket(id)} · ${maskContact(target.contact)}`,
-        body: '상담이 끝난 연락처는 지체 없이 파기한다고 개인정보처리방침에 약속했습니다. 파기한 연락처는 다시 열어도 되살릴 수 없습니다. 이관 사유·요약·대화 기록은 그대로 남습니다.',
+        target: `접수 ${shortTicket(id)}, ${maskContact(target.contact)}`,
+        body: '상담이 끝난 연락처는 지체 없이 파기한다고 개인정보처리방침에 약속했습니다. 파기한 연락처는 다시 열어도 되살릴 수 없습니다. 이관 사유, 요약, 대화 기록은 그대로 남습니다.',
         confirmLabel: '파기하고 바꾸기',
       });
       if (!agreed) return;
@@ -5245,7 +5245,7 @@ export default function AdminPage() {
         {offline && (
           <div className="ac-offline" role="status" aria-live="assertive">
             <svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M2 2l20 20" /><path d="M8.5 16.4a5 5 0 0 1 7 0" /><path d="M5 12.9a10 10 0 0 1 4.2-2.5" /><path d="M12 8a14 14 0 0 1 10 4.1" /><circle cx="12" cy="20" r=".8" /></svg>
-            인터넷 연결이 끊겼습니다. 화면은 볼 수 있지만 저장·새로고침은 연결이 돌아온 뒤에 됩니다.
+            인터넷 연결이 끊겼습니다. 화면은 볼 수 있지만 저장, 새로고침은 연결이 돌아온 뒤에 됩니다.
           </div>
         )}
 
@@ -5394,12 +5394,12 @@ export default function AdminPage() {
                   <h2 style={S.h2}>미응답 질문</h2>
                   <span style={S.tag} role="status">
                     {unanswered.groups > unanswered.items.length
-                      ? `${comma(unanswered.groups)}가지 중 ${comma(unanswered.items.length)}가지 · 모두 ${comma(unanswered.turns)}번`
-                      : `${comma(unanswered.groups)}가지 · 모두 ${comma(unanswered.turns)}번`}
+                      ? `${comma(unanswered.groups)}가지 중 ${comma(unanswered.items.length)}가지, 모두 ${comma(unanswered.turns)}번`
+                      : `${comma(unanswered.groups)}가지, 모두 ${comma(unanswered.turns)}번`}
                   </span>
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--sub)', marginBottom: 12 }}>
-                  등록된 자료·규칙에서 답을 찾지 못해 기본 안내로 끝난 질문입니다. 자주 온 질문이 위에 있습니다.
+                  등록된 자료, 규칙에서 답을 찾지 못해 기본 안내로 끝난 질문입니다. 자주 온 질문이 위에 있습니다.
                   고객사마다 답변 근거로 쓰는 자료가 달라 묶음도 고객사별로 나뉩니다.
                 </p>
                 <ul className="ac-rows" aria-label="미응답 질문 목록">
@@ -5418,7 +5418,7 @@ export default function AdminPage() {
                             <span className="ac-row-msg" title={u.question}>{clip(u.question, 90)}</span>
                             <span className="ac-row-reply">
                               마지막 {timeLabel(u.lastAt)}
-                              {!ownKb && ` · ${u.tenantLabel || UNNAMED_TENANT} 안내 자료(파일)에 없는 질문입니다`}
+                              {!ownKb && `, ${u.tenantLabel || UNNAMED_TENANT} 안내 자료(파일)에 없는 질문입니다`}
                             </span>
                           </span>
                           <span className="ac-row-side">
@@ -5472,7 +5472,7 @@ export default function AdminPage() {
                   empty={stats.conversation.totalTurns === 0}
                   note={
                     stats.conversation.totalTurns > 0
-                      ? `등록된 안내 자료·규칙으로 바로 답한 비율 (${comma(stats.conversation.autoHandled)}/${comma(stats.conversation.totalTurns)})`
+                      ? `등록된 안내 자료, 규칙으로 바로 답한 비율 (${comma(stats.conversation.autoHandled)}/${comma(stats.conversation.totalTurns)})`
                       : '대화가 쌓이면 계산됩니다.'
                   }
                 />
@@ -5535,7 +5535,7 @@ export default function AdminPage() {
                         어느 날이 빠졌는지 알 수 없다. 옛 응답(retention 없음)에는 종전 문구를 쓴다. */}
                     <span style={S.tag}>
                       {stats.conversation.retention
-                        ? `${timeLabel(stats.conversation.retention.knownFrom)} 이후 보관된 기록 기준 · 최대 ${comma(stats.conversation.retention.limit)}건 · ${KST_SCREEN_NOTE}`
+                        ? `${timeLabel(stats.conversation.retention.knownFrom)} 이후 보관된 기록 기준, 최대 ${comma(stats.conversation.retention.limit)}건, ${KST_SCREEN_NOTE}`
                         : '보관 중인 기록 기준'}
                     </span>
                   </div>
@@ -5921,7 +5921,7 @@ export default function AdminPage() {
                     id="ac-kb-q"
                     className="ac-search"
                     type="search"
-                    placeholder="질문·답변·키워드 검색"
+                    placeholder="질문, 답변, 키워드 검색"
                     value={kbQuery}
                     onChange={(e) => setKbQuery(e.target.value)}
                   />
@@ -5953,7 +5953,7 @@ export default function AdminPage() {
                       <thead>
                         <tr>
                           <SortTh label="카테고리" col="cat" width={96} sort={tableSort.kb} onSort={toggleSort('kb')} />
-                          <SortTh label="질문 · 답변" col="q" sort={tableSort.kb} onSort={toggleSort('kb')} />
+                          <SortTh label="질문과 답변" col="q" sort={tableSort.kb} onSort={toggleSort('kb')} />
                           <th scope="col" style={{ width: 160 }} className="ac-col-wide">키워드</th>
                           <th scope="col" style={{ width: 116 }}><span className="ac-srhide">작업</span></th>
                         </tr>
@@ -5986,10 +5986,10 @@ export default function AdminPage() {
           <section style={S.card} aria-labelledby="ac-kb-import">
             <h2 id="ac-kb-import" style={{ ...S.h2, marginBottom: 6 }}>문서로 안내 자료 만들기</h2>
             <p style={{ fontSize: 12.5, color: 'var(--mut)', marginBottom: 10 }}>
-              안내문·약관·매뉴얼 텍스트를 붙여넣으면 제목·문단 단위로 잘라 FAQ 후보를 만듭니다. 미리보기로 확인한 뒤 등록하세요.
+              안내문, 약관, 매뉴얼 텍스트를 붙여넣으면 제목, 문단 단위로 잘라 FAQ 후보를 만듭니다. 미리보기로 확인한 뒤 등록하세요.
               {/* 무엇을 읽는지 적는다 (DS 79-1·79-2·79-3) — 종전에는 제목만 읽는다고 적어 두고
                   글머리표·표·강조 표시를 고객 말풍선에 글자로 내보냈다. */}
-              목록(<code>-</code>·<code>•</code>)과 표(<code>|</code>·탭)는 고객이 읽을 줄로 바꾸고, 강조·링크 표시는 떼어 냅니다.
+              목록(<code>-</code>, <code>•</code>)과 표(<code>|</code> 또는 탭)는 고객이 읽을 줄로 바꾸고, 강조, 링크 표시는 떼어 냅니다.
               등록된 항목은 답변에 <strong>출처(근거)</strong>가 함께 표시됩니다. 키워드는 자동 추출값이므로 등록 후 보정하는 것을 권장합니다.
             </p>
             <div className="ac-grid3">
@@ -6039,7 +6039,7 @@ export default function AdminPage() {
               <textarea
                 id="kb-imp-text"
                 style={{ ...S.input, minHeight: 150, fontFamily: 'inherit', ...(impErr.text ? { borderColor: 'var(--danger)' } : {}) }}
-                placeholder={'문서 본문을 붙여넣으세요.\n# 제목, ## 소제목, "1. 항목", "제1조" 형식을 구분 기준으로 인식합니다.\n글머리표·표는 고객이 읽을 줄로 바뀝니다.'}
+                placeholder={'문서 본문을 붙여넣으세요.\n# 제목, ## 소제목, "1. 항목", "제1조" 형식을 구분 기준으로 인식합니다.\n글머리표, 표는 고객이 읽을 줄로 바뀝니다.'}
                 value={imp.text}
                 aria-required="true"
                 aria-invalid={impErr.text ? 'true' : undefined}
@@ -6085,7 +6085,7 @@ export default function AdminPage() {
                 )}
                 {impOverlap.otherTitles.length > 0 && (
                   <p className="ac-err">
-                    이 자리에는 다른 문서(「{impOverlap.otherTitles.join('」·「')}」)의 자료가 들어 있습니다. 문서명이 달라도 띄어쓰기·문장부호를 뺀 이름이 같으면 같은 자리를 씁니다. 등록하면 그 자료를 덮어씁니다.
+                    이 자리에는 다른 문서(「{impOverlap.otherTitles.join('」, 「')}」)의 자료가 들어 있습니다. 문서명이 달라도 띄어쓰기, 문장부호를 뺀 이름이 같으면 같은 자리를 씁니다. 등록하면 그 자료를 덮어씁니다.
                   </p>
                 )}
                 {impOverlap.stale.length > 0 && (
@@ -6095,7 +6095,7 @@ export default function AdminPage() {
                     </p>
                     <ul className="ac-rulehint" style={{ margin: '4px 0 8px 18px' }}>
                       {impOverlap.stale.slice(0, 5).map((s) => (
-                        <li key={s.id}>{s.question}{s.source ? ` · 출처 ${s.source}` : ''}</li>
+                        <li key={s.id}>{s.question}{s.source ? `, 출처 ${s.source}` : ''}</li>
                       ))}
                       {impOverlap.stale.length > 5 && <li>외 {impOverlap.stale.length - 5}건</li>}
                     </ul>
@@ -6116,13 +6116,13 @@ export default function AdminPage() {
             {impDropped.length > 0 && (
               <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
                 <p className="ac-err">
-                  검색어를 찾지 못해 <strong>{impDropped.length}조각</strong>은 등록되지 않습니다. 그 대목을 물어 오면 챗봇은 기본 안내로 답합니다. 두 글자 이상인 낱말이 하나는 있어야 합니다(숫자·기호·한 글자만 있는 표가 여기 걸립니다).
+                  검색어를 찾지 못해 <strong>{impDropped.length}조각</strong>은 등록되지 않습니다. 그 대목을 물어 오면 챗봇은 기본 안내로 답합니다. 두 글자 이상인 낱말이 하나는 있어야 합니다(숫자, 기호, 한 글자만 있는 표가 여기 걸립니다).
                 </p>
                 <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
                   {impDropped.slice(0, 5).map((d) => (
                     <li key={d.index}>
-                      #{d.index} · {d.heading || '제목 없음(문서 맨 앞)'} · {comma(d.chars)}자
-                      {d.head ? ` · 「${d.head}」` : ''}
+                      #{d.index}, {d.heading || '제목 없음(문서 맨 앞)'}, {comma(d.chars)}자
+                      {d.head ? `, 「${d.head}」` : ''}
                     </li>
                   ))}
                   {impDropped.length > 5 && <li>외 {impDropped.length - 5}조각</li>}
@@ -6141,7 +6141,7 @@ export default function AdminPage() {
                 <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
                   {impRejected.slice(0, 10).map((r, i) => (
                     <li key={`${r.id}-${i}`}>
-                      {r.title || '제목 없음'}{r.id ? ` (${r.id})` : ''} · {r.label}
+                      {r.title || '제목 없음'}{r.id ? ` (${r.id})` : ''}, {r.label}
                     </li>
                   ))}
                   {impRejected.length > 10 && <li>외 {impRejected.length - 10}건</li>}
@@ -6157,11 +6157,11 @@ export default function AdminPage() {
                 <div style={{ ...S.tag, marginBottom: 6 }}>
                   {impChanged ? '지난 미리보기' : '후보'} {candidates.length}개
                   {/* 번호에 구멍이 났으면 **왜 났는지**가 같은 줄에 있어야 한다 (DS 58-3). */}
-                  {impDropped.length > 0 && ` · 빠진 번호 ${impDropped.length}개는 위에 적은 조각입니다`}
+                  {impDropped.length > 0 && `, 빠진 번호 ${impDropped.length}개는 위에 적은 조각입니다`}
                 </div>
                 {candidates.map((c) => (
                   <div key={c.id} style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: 10, marginBottom: 8 }}>
-                    <div style={S.tag}>#{c.chunkIndex} · {c.id} · 출처: {c.source}</div>
+                    <div style={S.tag}>#{c.chunkIndex}, {c.id}, 출처: {c.source}</div>
                     <strong style={{ fontSize: 14 }}>{c.question}</strong>
                     <p style={{ fontSize: 13, color: 'var(--sub)', margin: '5px 0', whiteSpace: 'pre-wrap' }}>{c.answer}</p>
                     <div style={S.tag}>키워드: {c.keywords.join(', ')}</div>
@@ -6317,7 +6317,7 @@ export default function AdminPage() {
               <div className="ac-toolbar">
                 <h2 id="ac-rule-custom" style={{ ...S.h2, marginRight: 'auto' }}>내가 만든 규칙 <span style={{ fontSize: 12.5, color: 'var(--mut)', fontWeight: 600 }}>{shownCustom.length}/{customRules.length}건</span></h2>
                 <label htmlFor="ac-rule-q" className="ac-srhide">규칙 검색</label>
-                <input id="ac-rule-q" className="ac-search" type="search" placeholder="이름·표현·답변 검색" value={ruleQuery} onChange={(e) => setRuleQuery(e.target.value)} />
+                <input id="ac-rule-q" className="ac-search" type="search" placeholder="이름, 표현, 답변 검색" value={ruleQuery} onChange={(e) => setRuleQuery(e.target.value)} />
               </div>
               <p style={{ ...S.tag, padding: '10px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다. 기본 규칙 다음, 안내 자료 검색 이전에 적용됩니다.</p>
               {customRules.length === 0 ? (
@@ -6396,7 +6396,7 @@ export default function AdminPage() {
               <div className="ac-toolbar">
                 <h2 id="ac-rule-builtin" style={{ ...S.h2, marginRight: 'auto' }}>기본 규칙 <span style={{ fontSize: 12.5, color: 'var(--mut)', fontWeight: 600 }}>{shownBuiltin.length}/{rules.length}건</span></h2>
               </div>
-              <p style={{ ...S.tag, padding: '10px 16px 0' }}>인사·요금·상담사 전환처럼 어느 상담에나 필요한 규칙입니다. 켜고 끄거나 답변 문구만 바꿀 수 있고, 조건은 바꿀 수 없습니다.</p>
+              <p style={{ ...S.tag, padding: '10px 16px 0' }}>인사, 요금, 상담사 전환처럼 어느 상담에나 필요한 규칙입니다. 켜고 끄거나 답변 문구만 바꿀 수 있고, 조건은 바꿀 수 없습니다.</p>
               {rules.length === 0 ? (
                 <LoadState phase={phase.rules === 'done' ? 'error' : phase.rules} busy="규칙을 불러오는 중입니다" fail="규칙을 불러오지 못했습니다" onRetry={loadRules} rows={4} />
               ) : shownBuiltin.length === 0 ? (
@@ -6549,7 +6549,7 @@ export default function AdminPage() {
                     <div className="ac-pv-bot">
                       {crForm.reply.trim()}
                       {/* 「적용됩니다」라고 단정하지 않는다 — 먼저 걸리는 규칙이 있으면 이 답은 나가지 않는다(DS 44-3). */}
-                      <span className="ac-pv-cite">이 문장에 「{probeHits[0]}」 표현이 있습니다{crForm.escalate ? ' · 적용되면 이어서 상담사 접수 안내' : ''}</span>
+                      <span className="ac-pv-cite">이 문장에 「{probeHits[0]}」 표현이 있습니다{crForm.escalate ? ', 적용되면 이어서 상담사 접수 안내' : ''}</span>
                     </div>
                   ) : ruleProbe.trim() ? (
                     <p className="ac-pv-note">{probeHits.length === 0 ? '이 문장에는 입력한 표현이 없어 규칙이 적용되지 않습니다.' : '답변을 입력하면 말풍선으로 미리 봅니다.'}</p>
@@ -6560,7 +6560,7 @@ export default function AdminPage() {
                 {/* 가려진 규칙을 고치는 중이면 **그 사실**이 미리보기 옆에 있어야 한다 — 말풍선만 보면 나가는 답이라 믿는다. */}
                 {crEditing && customRules.find((r) => r.intent === crEditing)?.shadowedBy && (
                   <p className="ac-err" style={{ marginTop: 6 }}>
-                    지금은 기본 규칙·먼저 만든 규칙이 먼저 답해 이 규칙이 쓰이지 않습니다(목록의 「가려짐」 참고).
+                    지금은 기본 규칙, 먼저 만든 규칙이 먼저 답해 이 규칙이 쓰이지 않습니다(목록의 「가려짐」 참고).
                   </p>
                 )}
                 <p className="ac-rulehint" style={{ marginTop: 6 }}>여기서는 표현 포함 여부만 봅니다. 기본 규칙이나 먼저 만든 규칙이 같은 표현을 쓰면 그쪽이 먼저 답하므로, 저장한 뒤 목록의 「가려짐」 표시와 「응답 테스트」에서 확인하세요.</p>
@@ -6683,8 +6683,8 @@ export default function AdminPage() {
                 <input
                   className="ac-search"
                   type="search"
-                  aria-label="요청 검색(고객 말·고객사·사유·접수번호)"
-                  placeholder="고객 말·고객사·사유·접수번호 검색"
+                  aria-label="요청 검색(고객 말, 고객사, 사유, 접수번호)"
+                  placeholder="고객 말, 고객사, 사유, 접수번호 검색"
                   value={escQuery}
                   onChange={(e) => setEscQuery(e.target.value)}
                   style={{ marginLeft: 'auto' }}
@@ -6693,7 +6693,7 @@ export default function AdminPage() {
                     따로 적는다. 검색칸도 **불러온 범위**만 뒤진다(추가 요청을 보내지 않는다). */}
                 <span style={S.tag} aria-live="polite">
                   {filtered.length}/{tickets.length}건
-                  {ticketPage?.truncated ? ` · 전체 ${comma(ticketTotal)}건 중 최근 ${comma(tickets.length)}건만 불러왔습니다` : ''}
+                  {ticketPage?.truncated ? `, 전체 ${comma(ticketTotal)}건 중 최근 ${comma(tickets.length)}건만 불러왔습니다` : ''}
                 </span>
                 {ticketPage?.truncated && ticketLimit < TICKET_PAGE_MAX && (
                   <button
@@ -6718,10 +6718,10 @@ export default function AdminPage() {
                 /* 대기·상담 중 접수는 상한에 밀려 사라지지 않는다(서버가 먼저 담는다) — 그 사실을
                    적지 않으면 운영자는 「대기 건이 빠졌을 수도 있다」고 의심하며 일한다 (DS 43-3). */
                 <p className="ac-rulehint" style={{ margin: '0 16px 12px' }}>
-                  대기·상담 중 요청은 모두 들어 있고, 완료·취소는 최신 것부터 채웁니다.
+                  대기, 상담 중 요청은 모두 들어 있고, 완료, 취소는 최신 것부터 채웁니다.
                   {ticketLimit >= TICKET_PAGE_MAX
                     ? ` 한 번에 불러오는 상한(${comma(TICKET_PAGE_MAX)}건)에 닿았습니다. 그보다 오래된 완료와 취소 요청은 이 화면에서 볼 수 없습니다.`
-                    : ' 더 오래된 완료·취소 요청은 「더 불러오기」를 눌러 주세요.'}
+                    : ' 더 오래된 완료, 취소 요청은 「더 불러오기」를 눌러 주세요.'}
                 </p>
               )}
 
@@ -6874,7 +6874,7 @@ export default function AdminPage() {
             )}
             {!canWrite && (
               <p role="note" style={{ ...S.card, fontSize: 13, padding: '12px 16px' }}>
-                <b>조회 전용 계정</b>입니다. 파트너 담당자 계정은 자기 파트너에 귀속된 고객사만 볼 수 있고 등록·수정은 할 수 없습니다. 변경이 필요하면 고원 관리자에게 요청해 주세요.
+                <b>조회 전용 계정</b>입니다. 파트너 담당자 계정은 자기 파트너에 귀속된 고객사만 볼 수 있고 등록, 수정은 할 수 없습니다. 변경이 필요하면 고원 관리자에게 요청해 주세요.
               </p>
             )}
 
@@ -6887,8 +6887,8 @@ export default function AdminPage() {
                     <input
                       className="ac-search"
                       type="search"
-                      aria-label="고객사 검색(고객사명·파트너·담당자)"
-                      placeholder="고객사명·파트너·담당자 검색"
+                      aria-label="고객사 검색(고객사명, 파트너, 담당자)"
+                      placeholder="고객사명, 파트너, 담당자 검색"
                       value={accountQuery}
                       onChange={(e) => setAccountQuery(e.target.value)}
                     />
@@ -6988,8 +6988,8 @@ export default function AdminPage() {
                   <div className="ac-toolbar">
                     <h2 id="partner-list-h" style={{ ...S.h2, marginRight: 4 }}>파트너</h2>
                     <span style={S.tag}>
-                      {partners.length}곳 · 고객사 수는 귀속 기준 건수만 셉니다
-                      {missingRollups.length > 0 ? ` · 등록 목록에 없는 귀속 ${missingRollups.length}곳이 아래에 함께 있습니다` : ''}
+                      {partners.length}곳, 고객사 수는 귀속 기준 건수만 셉니다
+                      {missingRollups.length > 0 ? `, 등록 목록에 없는 귀속 ${missingRollups.length}곳이 아래에 함께 있습니다` : ''}
                     </span>
                     {canWrite && partners.length > 0 && (
                       <button type="button" style={{ ...S.btnGhost, marginLeft: 'auto' }} onClick={async () => {
@@ -7074,7 +7074,7 @@ export default function AdminPage() {
                   </p>
                 )}
                 <p style={S.tag}>
-                  계약 주체는 고원이고 파트너는 유치와 운영을 맡습니다. 여기에는 어느 고객사를 누가 데려왔는지만 기록하며, 담당자는 이름만 저장합니다. 실제 정산·청구는 계약서가 확정된 뒤에 진행합니다.
+                  계약 주체는 고원이고 파트너는 유치와 운영을 맡습니다. 여기에는 어느 고객사를 누가 데려왔는지만 기록하며, 담당자는 이름만 저장합니다. 실제 정산, 청구는 계약서가 확정된 뒤에 진행합니다.
                 </p>
               </div>
 
@@ -7299,7 +7299,7 @@ export default function AdminPage() {
                 </button>
               </div>
               <p style={{ ...S.tag, padding: '10px 16px' }}>
-                월 이용료(계약서 입력값) × 수수료율로 산출 근거를 만듭니다. 값이 없는 항목은 0으로 채우지 않고 합계에서 빼며 사유를 표시합니다. 실제 청구·지급은 계약서가 확정된 뒤에 진행합니다.
+                월 이용료(계약서 입력값) × 수수료율로 산출 근거를 만듭니다. 값이 없는 항목은 0으로 채우지 않고 합계에서 빼며 사유를 표시합니다. 실제 청구와 지급은 계약서가 확정된 뒤에 진행합니다.
               </p>
             </section>
 
@@ -7312,14 +7312,14 @@ export default function AdminPage() {
 
             <div className="ac-kpi" style={{ marginBottom: 16 }}>
               <KpiCard label="대상 고객사" value={r ? String(r.totals.accounts) : MEASURING} empty={!r} note={r ? `${monthLabel} 기준 계약 중` : '리포트를 불러오는 중'} />
-              <KpiCard label="산출 완료" value={r ? String(r.totals.billable) : MEASURING} empty={!r} note="월 이용료·수수료율이 모두 있는 건" />
+              <KpiCard label="산출 완료" value={r ? String(r.totals.billable) : MEASURING} empty={!r} note="월 이용료, 수수료율이 모두 있는 건" />
               <KpiCard label="미산출" value={r ? String(r.totals.incomplete) : MEASURING} empty={!r} note={r && r.totals.incomplete > 0 ? '근거가 부족해 합계에서 뺐습니다' : '근거 부족 건 없음'} />
               <KpiCard label="수수료 합계" value={feeTotal} empty={feeEmpty} note={r && r.totals.partial ? '확정 금액 아님, 미산출 건 제외' : r && r.totals.billable > 0 ? `기준금액 ${won(r.totals.baseAmountKrw)}` : '산출된 건이 없습니다'} />
             </div>
 
             {r && r.totals.partial && (
               <p role="alert" style={{ ...S.card, borderColor: 'var(--warn-200)', background: 'var(--warn-50)', padding: '12px 16px', fontSize: 13, color: 'var(--warn)', fontWeight: 600 }}>
-                근거가 부족한 {r.totals.incomplete}건이 합계에서 빠져 있습니다. 이 합계는 확정 금액이 아닙니다. 「파트너·귀속」에서 월 이용료와 수수료율을 채우면 다시 계산됩니다.
+                근거가 부족한 {r.totals.incomplete}건이 합계에서 빠져 있습니다. 이 합계는 확정 금액이 아닙니다. 「파트너와 귀속」에서 월 이용료와 수수료율을 채우면 다시 계산됩니다.
               </p>
             )}
 
@@ -7521,7 +7521,7 @@ export default function AdminPage() {
             <section style={{ ...S.card, padding: 0 }} aria-labelledby="tenant-faq-h">
               <div className="ac-toolbar">
                 <h2 id="tenant-faq-h" style={S.h2}>FAQ 목록</h2>
-                <span style={S.tag}>{tenantView.faq.length}건 · 답변 아래 근거 카드에 「근거」 열의 라벨이 그대로 표시됩니다</span>
+                <span style={S.tag}>{tenantView.faq.length}건, 답변 아래 근거 카드에 「근거」 열의 라벨이 그대로 표시됩니다</span>
               </div>
               {tenantView.faq.length === 0 ? (
                 <div className="ac-empty">
@@ -7597,9 +7597,9 @@ export default function AdminPage() {
                       서버가 든 것도 한도까지뿐이다. 옛 응답(모수 없음)에는 종전 문구를 쓴다. */}
                   <p style={{ ...S.tag, marginTop: 2 }}>
                     {auditRange
-                      ? `보관 중인 ${comma(auditRange.kept)}건 중 최근 ${comma(auditEvents.length)}건 · ${timeLabel(auditRange.knownFrom)} 이후 · 보관 한도 ${comma(auditRange.limit)}건 · ${KST_SCREEN_NOTE}`
+                      ? `보관 중인 ${comma(auditRange.kept)}건 중 최근 ${comma(auditEvents.length)}건, ${timeLabel(auditRange.knownFrom)} 이후, 보관 한도 ${comma(auditRange.limit)}건, ${KST_SCREEN_NOTE}`
                       : '최근 100건'}
-                    {auditRange?.dropped && ' · 한도를 넘어선 더 오래된 기록은 서버에도 남아 있지 않습니다'}
+                    {auditRange?.dropped && ', 한도를 넘어선 더 오래된 기록은 서버에도 남아 있지 않습니다'}
                   </p>
                   {/* 경계보다 앞선 줄이 섞여 있으면 **그 사이를 성한 기록으로 읽히게 두지 않는다**
                       (DS 58-1). 복원은 덮지 않고 더하므로(DS 48-3) 파일이 들고 온 옛 기록과 지금
@@ -7649,7 +7649,7 @@ export default function AdminPage() {
                       <tr>
                         <SortTh label="시각" col="at" sort={tableSort.audit} onSort={toggleSort('audit')} />
                         <SortTh label="작업" col="action" sort={tableSort.audit} onSort={toggleSort('audit')} />
-                        <SortTh label="대상·내용" col="target" sort={tableSort.audit} onSort={toggleSort('audit')} />
+                        <SortTh label="대상, 내용" col="target" sort={tableSort.audit} onSort={toggleSort('audit')} />
                         <SortTh label="인증" col="authed" className="ac-col-wide" sort={tableSort.audit} onSort={toggleSort('audit')} />
                       </tr>
                     </thead>
@@ -7769,7 +7769,7 @@ export default function AdminPage() {
                       </span>
                       {monitor.reports && (
                         <span className="ac-pill" style={monitor.reports.failed > 0 ? TONE.danger : undefined}>
-                          전달 {monitor.reports.sent}건 · 실패 {monitor.reports.failed}건
+                          전달 {monitor.reports.sent}건, 실패 {monitor.reports.failed}건
                         </span>
                       )}
                     </div>
@@ -7834,7 +7834,7 @@ export default function AdminPage() {
                   </select>
                   <span style={S.tag}>
                     {testTenant
-                      ? '고객사 전용 안내 자료·문구로 답합니다(「테넌트 지식」의 자료).'
+                      ? '고객사 전용 안내 자료, 문구로 답합니다(「테넌트 지식」의 자료).'
                       : '「답변 지식」에 등록한 안내 자료로 답합니다.'}
                   </span>
                 </div>
@@ -7870,7 +7870,7 @@ export default function AdminPage() {
                 <span style={S.tag}>최근 답변부터</span>
               </div>
               {testLog.length === 0 ? (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>메시지를 보내면 어떤 자료·규칙을 근거로 답했는지 여기에 표시됩니다.</p>
+                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>메시지를 보내면 어떤 자료, 규칙을 근거로 답했는지 여기에 표시됩니다.</p>
               ) : (
                 testLog.map((t, i) => (
                   <div key={i} className="ac-why" data-latest={i === 0 ? 'true' : undefined}>
@@ -7879,7 +7879,7 @@ export default function AdminPage() {
                       {/* 보낼 때 고른 기준 — 지금 고른 것이 아니라 그때 보낸 것이다(DS 36-3). */}
                       <dt>기준</dt><dd>{t.basis || DEFAULT_TENANT_VIEW_LABEL}</dd>
                       <dt>주제</dt><dd>{t.intentLabel || UNNAMED_TOPIC}</dd>
-                      <dt>근거</dt><dd>{sourceView(t.source)}{t.citation ? ` · ${t.citation.source}` : ''}</dd>
+                      <dt>근거</dt><dd>{sourceView(t.source)}{t.citation ? `, ${t.citation.source}` : ''}</dd>
                       {t.citation && (<><dt>인용</dt><dd style={{ color: 'var(--sub)' }}>“{t.citation.snippet}”</dd></>)}
                       {/* 비율을 적는 자는 한 곳이다 (DS 67-1) — 엔진 값은 0.01 자리로 이미
                           떨어져 있어 종전 식도 거짓말을 하지 않았지만, 같은 일을 두 벌로 두면
@@ -7991,11 +7991,11 @@ export default function AdminPage() {
               value={installGap}
               onChange={(e) => setInstallGap(e.target.value)}
             />
-            <span style={S.tag}>px · 0~{INSTALL_OFFSET_MAX}</span>
+            <span style={S.tag}>px, 0~{INSTALL_OFFSET_MAX}</span>
           </div>
           <p style={{ ...S.tag, marginBottom: 10 }}>
             {installTenant
-              ? '고른 고객사의 안내 자료·문구·색으로 답합니다.'
+              ? '고른 고객사의 안내 자료, 문구, 색으로 답합니다.'
               : '「답변 지식」에 등록한 안내 자료로 답합니다.'}
           </p>
           {/* 한 줄짜리 스니펫이라 좁은 화면에서는 반드시 넘친다 — 마우스 휠 없이도 끝까지 볼 수 있어야 한다. */}

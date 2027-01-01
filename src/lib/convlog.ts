@@ -327,7 +327,7 @@ export function turnsToCsv(intentLabels?: Record<string, string>): string {
     // 이 두 문장은 변경 이력 CSV 와 **한 벌**이다(`@/lib/retention` · DS 48-1) — 두 파일을
     // 나란히 받은 사람이 어느 쪽 기준을 믿어야 하는지 헷갈리지 않게.
     ...retentionNotes('대화', turnRetention()),
-    '「고객 메시지」·「챗봇 답변」은 저장할 때 개인정보를 가린 글입니다. 가린 종류는 「개인정보 가림」 열에 적습니다.',
+    '「고객 메시지」, 「챗봇 답변」은 저장할 때 개인정보를 가린 글입니다. 가린 종류는 「개인정보 가림」 열에 적습니다.',
     `길어서 줄인 글의 끝에는 「${CLIP_MARK}」 표시가 붙어 있습니다.`,
   ];
   return [csvRow(header), ...rows, '', ...notes.map((n) => csvCell(`# ${n}`))].join('\r\n');

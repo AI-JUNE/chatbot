@@ -248,7 +248,7 @@ function fitTurnLines(lines: string[], budget: number): string[] {
 export function renderSummaryText(s: HandoffSummary, limit = SUMMARY_TEXT_LEN): string {
   const L: string[] = [];
   const who = s.ticketId ? `접수번호 ${shortId(s.ticketId, 8)}` : `대화 ${shortId(s.sessionId, 6)}`;
-  L.push(`[상담원 이관 요약] ${who} · ${CHANNEL_LABELS[s.channel] ?? '상담창'} 접수`);
+  L.push(`[상담원 이관 요약] ${who}, ${CHANNEL_LABELS[s.channel] ?? '상담창'} 접수`);
   // 어느 회사 손님인가 — 전화를 걸기 전에 가장 먼저 알아야 하는 값이다(DS 36-2).
   // 기본 구성(고원)에는 넣지 않는다 — 덧붙일 사실이 없는 줄을 모든 요약에 세우지 않는다.
   if (s.tenantLabelKo) L.push(`고객사: ${s.tenantLabelKo}`);

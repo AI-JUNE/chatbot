@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
   // 하나로 배포 전체를 다른 곳에 세울 수 있다(안내 자료·규칙·파트너·고객사 계약 귀속).
   logAudit({
     action: 'backup.export',
-    detail: `스냅샷 내려받기(안내 자료 ${snapshot.kb.length}건 · 파트너 ${partners.partners.length} · 고객사 ${partners.accounts.length})`,
+    detail: `스냅샷 내려받기(안내 자료 ${snapshot.kb.length}건, 파트너 ${partners.partners.length}, 고객사 ${partners.accounts.length})`,
     authed: isAdminAuthed(req, true),
   });
   /**
@@ -122,17 +122,17 @@ export async function POST(req: NextRequest) {
   logAudit({
     action: 'backup.restore',
     detail:
-      `스냅샷 복원(kb ${result.kb} · 오버라이드 ${result.overrides} · 커스텀룰 ${result.customRules}` +
-      (partners ? ` · 파트너 ${partners.partners} · 고객사 ${partners.accounts}` : '') +
+      `스냅샷 복원(kb ${result.kb}, 오버라이드 ${result.overrides}, 커스텀룰 ${result.customRules}` +
+      (partners ? `, 파트너 ${partners.partners}, 고객사 ${partners.accounts}` : '') +
       // 귀속이 가리키는 파트너가 이 파일에 없는 고객사는 **말해야 한다** (DS 53-3) —
       // 종전에는 그 건들을 직접 계약으로 바꿔 두고 복원 기록에도 한 글자 남기지 않았다.
-      (partners && partners.orphans ? ` · 귀속 파트너 없음 ${partners.orphans}` : '') +
+      (partners && partners.orphans ? `, 귀속 파트너 없음 ${partners.orphans}` : '') +
       // 같은 id 가 두 번 적혀 건너뛴 항목도 남긴다 (DS 55-3) — 들어온 파일이 성한 스냅샷이
       // 아니었다는 사실은 나중에 「그때 수가 왜 달랐는가」를 묻게 되는 자리다.
-      (partners && partners.duplicates ? ` · 같은 식별자 중복 ${partners.duplicates}` : '') +
-      (auditAdded ? ` · 변경 이력 ${auditAdded} 추가` : '') +
-      (partnersError ? ' · 파트너 복원 실패' : '') +
-      (saved && !saved.persisted ? ' · 서버 보관 실패' : '') +
+      (partners && partners.duplicates ? `, 같은 식별자 중복 ${partners.duplicates}` : '') +
+      (auditAdded ? `, 변경 이력 ${auditAdded} 추가` : '') +
+      (partnersError ? ', 파트너 복원 실패' : '') +
+      (saved && !saved.persisted ? ', 서버 보관 실패' : '') +
       ')',
     authed: isAdminAuthed(req, true),
   });

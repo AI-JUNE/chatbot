@@ -56,9 +56,9 @@ export interface Namespace {
 }
 
 export const NAMESPACES: Record<string, Namespace> = {
-  admin: { id: 'admin', label: '지식베이스·시나리오 룰', pii: false },
+  admin: { id: 'admin', label: '지식베이스, 시나리오 룰', pii: false },
   audit: { id: 'audit', label: '감사 로그', pii: false },
-  partners: { id: 'partners', label: '파트너·귀속', pii: false },
+  partners: { id: 'partners', label: '파트너와 귀속', pii: false },
   // 평가는 평가값·서버가 만든 근거 라벨·세션 해시뿐이라 개인정보가 없다(DS 32-1).
   feedback: { id: 'feedback', label: '답변 평가', pii: false },
   // 개인정보가 들어 있다는 사실을 **이름에 적는다** — 승인 대기 상태의 사유가 그것이다.

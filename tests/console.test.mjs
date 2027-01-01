@@ -452,7 +452,7 @@ test('상담원 요청이 요약 KPI·상태 필터·표·상세 서랍으로 �
   assert.match(t, /role="group" aria-label="처리 상태로 거르기"/, '상태 필터 그룹 이름');
   assert.match(t, /aria-pressed=\{escFilter === f\.key\}/, '필터 칩은 눌림 상태를 알린다');
   // 고객사도 검색 대상이다(DS 36-2) — 「이음 건만 보기」가 운영자가 가장 먼저 하는 일이다.
-  assert.match(t, /aria-label="요청 검색\(고객 말·고객사·사유·접수번호\)"/, '검색 입력 라벨');
+  assert.match(t, /aria-label="요청 검색\(고객 말, 고객사, 사유, 접수번호\)"/, '검색 입력 라벨');
   assert.match(t, /<table className="ac-table">/, '표');
   assert.match(t, /<th scope="col">/, '표 헤더 scope');
   assert.match(t, /aria-haspopup="dialog"/, '접수번호 버튼은 서랍을 연다');
@@ -512,7 +512,7 @@ test('오류 수집 패널이 색만으로 말하지 않고 사람 말로 적는
   assert.match(t, /role="status" aria-live="polite"/, '상태가 바뀌면 스크린리더가 읽어야 한다');
   // pill 은 색을 가지지만 **문장이 따로 있다** — 색만으로 말하지 않는다.
   assert.match(t, /수집처 \{monitor\.enabled \? '설정됨' : '미설정'\}/, '설정 여부를 글자로 적어야 한다');
-  assert.match(t, /전달 \{monitor\.reports\.sent\}건 · 실패 \{monitor\.reports\.failed\}건/, '전달·실패 수');
+  assert.match(t, /전달 \{monitor\.reports\.sent\}건, 실패 \{monitor\.reports\.failed\}건/, '전달, 실패 수');
   assert.match(t, /REPORT_FAILURE\[monitor\.reports\.lastFailure\]/, '사유 문장을 이어 적어야 한다');
   assert.match(t, /아직 전달된 리포트가 없습니다/, '0건을 고장으로 말하지 않는다');
   assert.match(t, /서버 1대가 센 값/, '센 범위를 함께 적어야 한다 (DS 31-3)');
@@ -545,14 +545,14 @@ test('파트너·귀속이 요약 KPI·고객사/파트너 표·우측 폼·상�
   assert.match(t, /empty=\{!partnerLoaded\}/, '불러오기 전에는 0을 지어내지 않는다');
   // 좌: 표 2개(고객사·파트너) + 검색·귀속 필터
   assert.match(t, /className="ac-split"/, '좌 표 / 우 폼 분할');
-  assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '고객사·파트너 표');
-  assert.match(t, /aria-label="고객사 검색\(고객사명·파트너·담당자\)"/, '검색 입력 라벨');
+  assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '고객사, 파트너 표');
+  assert.match(t, /aria-label="고객사 검색\(고객사명, 파트너, 담당자\)"/, '검색 입력 라벨');
   assert.match(t, /htmlFor="a-filter" className="ac-srhide"/, '귀속 필터 라벨(스크린리더)');
   assert.match(t, /ACCOUNT_STATUS_TONE\[a\.status\]/, '계약 상태 pill');
   assert.match(t, /PARTNER_STATUS_TONE\[p\.status\]/, '파트너 상태 pill');
   assert.match(t, /aria-haspopup="dialog"[\s\S]{0,80}상세 보기/, '고객사명 버튼은 서랍을 연다');
   // 식별자·내부 값 원문 노출 없음 — 파트너·고객사는 이름으로만 보인다
-  assert.equal(/\{p\.id\}|\{a\.id\}|fromPartnerId\}|toPartnerId\}/.test(t.replace(/key=\{[^}]+\}|value=\{p\.id\}/g, '')), false, '식별자 원문을 화면에 쓰지 않는다(key·option value 제외)');
+  assert.equal(/\{p\.id\}|\{a\.id\}|fromPartnerId\}|toPartnerId\}/.test(t.replace(/key=\{[^}]+\}|value=\{p\.id\}/g, '')), false, '식별자 원문을 화면에 쓰지 않는다(key, option value 제외)');
   assert.equal(/bp\b/.test(t.replace(/feeRateBp|pctToBp|bpToPct/g, '')), false, '「bp」 같은 내부 단위를 화면에 쓰지 않는다');
   assert.equal(/#c0392b/.test(t), false, '색은 토큰만');
   // 빈 상태·필터 0건
@@ -601,7 +601,7 @@ test('파트너·귀속이 요약 KPI·고객사/파트너 표·우측 폼·상�
 test('정산 리포트가 조건 툴바·요약 KPI·합계/근거 표·빈 상태로 렌더되고 확정 아님을 밝힌다 (DS 2-13)', opts, () => {
   const src = readFileSync(new URL('../src/app/admin/page.tsx', import.meta.url), 'utf8');
   const t = src.slice(src.indexOf("{tab === 'settle' &&"), src.indexOf("{tab === 'tenant' &&"));
-  assert.match(t, /className="ac-toolbar"[\s\S]*id="s-month"[\s\S]*id="s-partner"/, '기준월·파트너 조건 툴바');
+  assert.match(t, /className="ac-toolbar"[\s\S]*id="s-month"[\s\S]*id="s-partner"/, '기준월, 파트너 조건 툴바');
   assert.match(t, /htmlFor="s-month" className="ac-srhide"/, '기준월 라벨(스크린리더)');
   assert.match(t, /htmlFor="s-partner" className="ac-srhide"/, '파트너 라벨(스크린리더)');
   assert.match(t, /className="ac-kpi"/, '요약 카드');
@@ -610,7 +610,7 @@ test('정산 리포트가 조건 툴바·요약 KPI·합계/근거 표·빈 상�
   assert.match(t, /empty=\{feeEmpty\}/, '산출 건이 없으면 합계를 0원으로 보이지 않는다');
   assert.match(t, /'확정 금액 아님, 미산출 건 제외'/, '부분 합계는 확정 금액이 아님을 밝힌다');
   assert.match(t, /이 합계는 확정 금액이 아닙니다/, '경고 문구');
-  assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '파트너별 합계·고객사별 근거 표');
+  assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '파트너별 합계, 고객사별 근거 표');
   assert.match(t, /ISSUE_LABELS\[row\.issue\]/, '미산출 사유 pill');
   assert.match(t, /정산 대상 고객사가 없습니다[\s\S]*파트너와 귀속 열기/, '빈 상태 + 다음 행동');
   assert.match(t, /role="alert"[\s\S]{0,400}다시 시도/, '오류에는 다시 시도');
@@ -618,7 +618,7 @@ test('정산 리포트가 조건 툴바·요약 KPI·합계/근거 표·빈 상�
   assert.match(t, /busyBtn\(settleBusy, settleBusy/, '계산 중 버튼 잠금');
   assert.match(t, /busyBtn\(dlBusy === '정산 리포트', dlBusy !== '' \|\| !r \|\| r\.rows\.length === 0/, '내려받을 것이 없거나 진행 중이면 잠긴 모양이 된다');
   // 확정본이 아님은 계속 밝히되, 내부 개발 표기([승인 필요])를 화면에 쓰지 않는다(DS 5-3).
-  assert.match(t, /실제 청구·지급은 계약서가 확정된 뒤에 진행합니다/, '확정 아님을 밝힌다');
+  assert.match(t, /실제 청구와 지급은 계약서가 확정된 뒤에 진행합니다/, '확정 아님을 밝힌다');
   assert.equal(/#c0392b|#b26a00/.test(t), false, '색은 토큰만');
   assert.match(t, /className="ac-col-wide"/, '좁은 화면에서 접히는 열');
 });
@@ -2256,7 +2256,7 @@ test('접수 목록을 한 묶음씩 받고 전체 수를 따로 말한다 (DS 4
   // ⑤ 잘렸으면 그 사실을 말하고, 더 불러올 길을 준다. 대기 건이 빠지지 않는다는 사실도 적는다.
   assert.ok(esc.includes('건만 불러왔습니다'), '보여 준 수를 전체라고 말한다');
   assert.ok(esc.includes('건 더 불러오기'), '더 불러올 길이 없다');
-  assert.ok(esc.includes('대기·상담 중 요청은 모두 들어 있고'), '무엇이 빠졌는지 말하지 않는다');
+  assert.ok(esc.includes('대기, 상담 중 요청은 모두 들어 있고'), '무엇이 빠졌는지 말하지 않는다');
   // 상한에 닿으면 「더 불러오기」를 그리지 않고, 그 사실을 사유로 적는다(없는 조작을 보이지 않는다).
   assert.match(esc, /ticketPage\?\.truncated && ticketLimit < TICKET_PAGE_MAX/, '상한에서도 더 불러오기를 보여 준다');
   assert.ok(esc.includes('상한('), '상한에 닿은 사실을 적지 않는다');
@@ -2835,7 +2835,7 @@ test('저장 영역 이름을 화면이 베껴 적지 않는다 (DS 47-3)', opts
     assert.equal(/^[ -~]+$/.test(n.label), false, `영문 코드가 이름 자리에 있다: ${n.ns} → ${n.label}`);
   }
   // 종전에 화면 사전에 없어 코드가 뜨던 두 칸.
-  assert.equal(list.find((n) => n.ns === 'partners').label, '파트너·귀속');
+  assert.equal(list.find((n) => n.ns === 'partners').label, '파트너와 귀속');
   assert.equal(list.find((n) => n.ns === 'feedback').label, '답변 평가');
   // 개인정보가 들어 있다는 사실은 이름에 적는다 — 승인 대기의 사유가 그것이다.
   for (const ns of ['tickets', 'convlog']) {
@@ -3430,9 +3430,9 @@ test('업로드 미리보기가 등록되지 않는 조각을 말한다 (DS 58-3
   // ⑤ 76차 — **무엇을 읽는지** 적는다 (DS 79-1·79-2·79-3). 종전에는 제목만 읽는다고 적어 두고
   //    글머리표·표·강조 표시를 고객 말풍선에 글자로 내보냈다. 바뀐 일을 화면이 말해야,
   //    운영자가 미리보기에 뜬 글을 「제품이 읽은 결과」로 읽는다.
-  assert.ok(imp.includes('고객이 읽을 줄로 바꾸고'), '목록·표를 어떻게 다루는지 말하지 않는다');
-  assert.ok(imp.includes('강조·링크 표시는 떼어 냅니다'), '서식 표시를 떼는 사실을 말하지 않는다');
-  assert.ok(imp.includes('글머리표·표는 고객이 읽을 줄로 바뀝니다'), '본문 칸의 안내가 제목 형식만 말한다');
+  assert.ok(imp.includes('고객이 읽을 줄로 바꾸고'), '목록, 표를 어떻게 다루는지 말하지 않는다');
+  assert.ok(imp.includes('강조, 링크 표시는 떼어 냅니다'), '서식 표시를 떼는 사실을 말하지 않는다');
+  assert.ok(imp.includes('글머리표, 표는 고객이 읽을 줄로 바뀝니다'), '본문 칸의 안내가 제목 형식만 말한다');
 });
 
 /* ══════════ 59순위 — 백로그 소진 후 56차 재감사 (DS 59-3) ══════════ */
@@ -3590,8 +3590,8 @@ test('화면이 시각 기준(KST)을 말한다 (DS 60-1)', opts, async () => {
 
   const src = readFileSync(new URL('../src/app/admin/page.tsx', import.meta.url), 'utf8');
   // 「무엇이 빠졌는가」를 말하는 두 자리 — 보관 경계를 적는 문장은 기준 시계를 함께 말한다.
-  assert.ok(src.includes('보관 한도 ${comma(auditRange.limit)}건 · ${KST_SCREEN_NOTE}'), '변경 이력의 보관 경계가 시각 기준을 말하지 않는다');
-  assert.ok(src.includes('최대 ${comma(stats.conversation.retention.limit)}건 · ${KST_SCREEN_NOTE}'), '대화 보관 경계가 시각 기준을 말하지 않는다');
+  assert.ok(src.includes('보관 한도 ${comma(auditRange.limit)}건, ${KST_SCREEN_NOTE}'), '변경 이력의 보관 경계가 시각 기준을 말하지 않는다');
+  assert.ok(src.includes('최대 ${comma(stats.conversation.retention.limit)}건, ${KST_SCREEN_NOTE}'), '대화 보관 경계가 시각 기준을 말하지 않는다');
   // 시각 열은 자릿수 폭을 고정한다 — 고정 길이 글자가 열마다 흔들리지 않게(DS 60-1).
   assert.equal(
     (src.match(/whiteSpace: 'nowrap', color: 'var\(--sub\)', fontVariantNumeric: 'tabular-nums' \}\}>\{timeLabel/g) || []).length,

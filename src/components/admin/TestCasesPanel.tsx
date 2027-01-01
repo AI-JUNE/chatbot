@@ -160,7 +160,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
 
       <div className="ac-toolbar" style={{ borderTop: '1px solid var(--line)' }}>
         <button type="button" style={btnGhost} disabled={rows.length >= max || busy !== ''} onClick={() => { setRows((x) => [...x, { question: '', expect: '', tenant: '' }]); setNote(''); }}>질문 추가</button>
-        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ' · 저장하지 않은 변경이 있습니다' : ''}</span>
+        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ', 저장하지 않은 변경이 있습니다' : ''}</span>
         <button type="button" style={{ ...btnGhost, marginLeft: 'auto', opacity: dirty ? 1 : 0.5 }} disabled={!dirty || busy !== ''} onClick={() => { void save(); }}>저장</button>
         <button type="button" style={{ ...btn, opacity: rows.length === 0 || busy !== '' ? 0.5 : 1 }} disabled={rows.length === 0 || busy !== ''} onClick={() => { void run(); }}>
           {busy === 'run' ? '실행 중…' : '모두 실행'}
@@ -170,7 +170,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
       {summary && outcomes && (
         <div style={{ borderTop: '1px solid var(--line)' }} data-testid="testcases-result">
           <p role="status" style={{ padding: '12px 16px 4px', fontSize: 14, fontWeight: 700 }}>
-            {summary.total}건 중 통과 {summary.pass}건 · 실패 {summary.fail}건 · 근거 없음 {summary.noBasis}건
+            {summary.total}건 중 통과 {summary.pass}건, 실패 {summary.fail}건, 근거 없음 {summary.noBasis}건
           </p>
           <div className="ac-scrollx" style={{ overflowX: 'auto' }}>
             <table className="ac-table">
