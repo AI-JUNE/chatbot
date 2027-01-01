@@ -5332,7 +5332,7 @@ export default function AdminPage() {
                   note={
                     `대화 상대 ${comma(stats.conversation.today?.sessions ?? 0)}명, 보관 중 ${comma(stats.conversation.totalTurns)}건`
                     + (stats.conversation.today?.coverage === 'partial' && stats.conversation.retention
-                      ? `, ${timeLabel(stats.conversation.retention.knownFrom)} 이후만 집계`
+                      ? `, ${timeLabel(stats.conversation.retention.knownFrom).replace(/-/g, '\u2060-\u2060')} 이후만 집계`
                       : '')
                   }
                 >
@@ -5610,7 +5610,7 @@ export default function AdminPage() {
                 return (
                   <td style={cell}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, justifyContent: 'flex-end' }}>
-                      <span aria-hidden="true" style={{ width: 48, height: 4, background: 'var(--line)', borderRadius: 2, display: 'inline-block' }}>
+                      <span aria-hidden="true" className="ac-chan-bar" style={{ width: 48, height: 4, background: 'var(--line)', borderRadius: 2, display: 'inline-block' }}>
                         <span style={{ display: 'block', width: `${w}%`, height: 4, background: 'var(--sub)', borderRadius: 2 }} />
                       </span>
                       {label ?? MEASURING}
@@ -5619,7 +5619,7 @@ export default function AdminPage() {
                 );
               };
               return (
-                <section style={S.sec}>
+                <section style={S.sec} className="ac-chan">
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
                     <h2 style={S.h2}>채널별 현황</h2>
                     <span style={S.tag}>보관 중인 기록 기준, 대화 많은 채널부터</span>

@@ -51,6 +51,10 @@ const TRY_SYNONYMS: string[][] = [
   ['휴무', '휴진', '휴일', '휴업', '쉬는날'],
   // B24: 「전화: 02-…」 안내문에 「전화번호 알려주세요」가 못 찾음이었다
   ['전화번호', '전화', '연락처'],
+  // 안내문은 반 이름으로, 묻는 사람은 학년으로 말한다
+  ['초등학생', '초등반', '초등부'],
+  ['중학생', '중등반', '중등부'],
+  ['고등학생', '고등반', '고등부'],
 ];
 
 /** 값을 묻는 말 — 대목에 금액이 적혀 있으면 그 말이 있는 것으로 본다(「커트 2만 원」에 「커트 가격」). */
@@ -119,6 +123,13 @@ const TODAY_ORDER = /(^|\s)오늘(?:은|도)?(?=\s)/g;
 /** 「마음에 안 들면」은 안내문의 「변심」과 같은 뜻이다. 「변심」이 없는 안내문에서는 없는 말로 친다. */
 const CHANGED_MIND = /마음에\s*(?:안\s*[드들]|들지\s*않)[가-힣]*/g;
 
+/** B64 남은 것: 안내문과 다른 낱말로 묻는 말. 「차 가져가도」는 주차를 묻는 말이다(「차 타고 몇 분」은 아니라 「타고」는 뺀다). */
+const BY_CAR = /(^|\s)차(?:를|량을)?\s*(?:가져|가지고|갖고|끌고)[가-힣]*/g;
+/** 「다른 상품이 왔어요」는 안내문의 「오배송」이다. */
+const WRONG_ITEM = /(?:다른|잘못된|엉뚱한)\s*(?:상품|물건|제품|색상|사이즈)(?:이|가)?\s*(?:왔|와서|배송\s*(?:왔|됐|되었))[가-힣]*/g;
+/** 「돈 드나요」는 값을 묻는 말이다. 무엇의 값인지 없으면 아무 값이나 대지 않는다. 「돈 돌려받아요」는 아니다. */
+const ASK_PAY = /(^|\s)돈(?:이|은|도)?\s*(?:드(?:나|는|냐|니|네)|들(?:어|까|죠|지)|내야|내나)[가-힣]*/g;
+
 /** 앞 문장에 이어지는 조건·예외 문장의 첫머리. */
 const CONTINUES = /^(단[,\s]|단$|다만|하지만|그러나|그 외|그외|이 경우|이때|이 때|※|\*|\(|제외|또는|및)/;
 
@@ -158,7 +169,10 @@ function wordsOf(q: string): Word[] {
   const asksHours = /몇\s*시간/.test(q);
   const asksClock = /몇\s*시(?!간)/.test(q);
   const changedMind = q.search(CHANGED_MIND) >= 0;
-  let said = SMALL_TALK.reduce((t, [from, to]) => t.replace(from, to), q.replace(CHANGED_MIND, ' '));
+  const wrongItem = q.search(WRONG_ITEM) >= 0;
+  const asksPay = q.search(ASK_PAY) >= 0;
+  const plain = q.replace(CHANGED_MIND, ' ').replace(WRONG_ITEM, ' ').replace(BY_CAR, '$1 주차 ').replace(ASK_PAY, '$1 비용 ');
+  let said = SMALL_TALK.reduce((t, [from, to]) => t.replace(from, to), plain);
   if (!ASK_WHEN.test(q)) said = said.replace(ABLE, '$1');
   if (/오늘\S*\s*주문/.test(q)) said = said.replace(TODAY_ORDER, '$1');
   const raw = said.replace(ASK_HOURS, ' ').replace(ASK_CLOCK, ' ').replace(ASK_REST, ` ${REST_WORD} `).toLowerCase().split(/[^0-9a-z가-힣]+/).filter((w) => w.length >= 2 && !FILLER.test(w) && !FILLER_WORD.test(w));
@@ -183,7 +197,13 @@ function wordsOf(q: string): Word[] {
       rest: forms.includes(REST_WORD),
     });
   }
+  // 「돈 드나요」만 물으면 무엇의 값인지 몰라 답하지 않는다. 앞말(「주차하면」, 「방문하면」)은 안내문에 있어야 한다.
+  if (asksPay) {
+    if (words.every((w) => w.price)) return [];
+    for (const w of words) w.predicate = false;
+  }
   if (changedMind) words.push({ forms: ['변심'], variants: ['변심'], predicate: false, optional: true, price: false, time: false });
+  if (wrongItem) words.push({ forms: ['오배송'], variants: ['오배송'], predicate: false, optional: true, price: false, time: false });
   if (asksHours) words.push({ forms: [], variants: [], predicate: false, hours: true, price: false, time: false });
   if (asksClock) {
     words.push({ forms: [], variants: [], predicate: false, clock: true, price: false, time: true });
