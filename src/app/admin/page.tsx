@@ -907,9 +907,9 @@ function ConfirmDialog({ req }: { req: ConfirmReq }) {
             <path d="M8 5.2v3.4M8 11.1h.01M6.9 2.4 1.9 11a1.3 1.3 0 0 0 1.1 1.9h10a1.3 1.3 0 0 0 1.1-1.9L9.1 2.4a1.3 1.3 0 0 0-2.2 0z" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </div>
-        <h2 id="ac-confirm-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>{req.title}</h2>
+        <h2 id="ac-confirm-title" style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' }}>{req.title}</h2>
         {req.target && (
-          <p style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', marginTop: 8, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '8px 10px', wordBreak: 'break-all' }}>
+          <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', marginTop: 8, background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: '8px 8px', wordBreak: 'break-all' }}>
             {req.target}
           </p>
         )}
@@ -988,9 +988,9 @@ function ConversationDrawer({
       >
         <div className="ac-drawer-head">
           <div style={{ minWidth: 0 }}>
-            <h2 id="ac-drawer-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>대화 상세</h2>
+            <h2 id="ac-drawer-title" style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' }}>대화 상세</h2>
             {/* 토막만 들고 있으면 시각 앞에 「…」를 세운다 — 그 시각은 대화가 시작된 때가 아니다(DS 71-3). */}
-            <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
+            <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
               대화 {shortSession(sessionId)}, {tenantName}, {CHANNEL_LABELS[channel] || channel || '채널 미상'}
               {first && last ? `, ${partial ? '…' : ''}${timeLabel(first)}${first !== last ? ` ~ ${timeLabel(last)}` : ''}` : ''}
             </p>
@@ -1015,7 +1015,7 @@ function ConversationDrawer({
           {/* 앞선 대화가 이 화면에 없다는 사실을 **말풍선 위에** 적는다 — 스크롤 맨 위가 대화의
               시작이 아니다(DS 71-3). 보관 한도에 밀린 앞쪽은 서버에도 없다(DS 43-1). */}
           {partial && (
-            <p style={{ fontSize: 12.5, color: 'var(--sub)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 10px', marginBottom: 12 }}>
+            <p style={{ fontSize: 13, color: 'var(--sub)', background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 8, padding: '8px 8px', marginBottom: 12 }}>
               이 화면에는 최근 {turns.length}쌍만 들어 있습니다. 이 대화로 보관 중인 기록은 {kept}쌍입니다.
             </p>
           )}
@@ -1032,7 +1032,7 @@ function ConversationDrawer({
                   <span className="ac-pill">{t.intentLabel || UNNAMED_TOPIC}</span>
                   <span className="ac-pill">{sourceView(t.source)}</span>
                   {t.escalate && <span className="ac-pill" style={TONE.warn}>상담사 전환 제안</span>}
-                  <span style={{ fontSize: 11, color: 'var(--mut)', marginLeft: 'auto' }}>{timeLabel(t.at)}</span>
+                  <span style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 'auto' }}>{timeLabel(t.at)}</span>
                 </div>
               </div>
             </div>
@@ -1043,7 +1043,7 @@ function ConversationDrawer({
           {ticket ? (
             <button type="button" style={S.btn} onClick={onOpenTicket}>상담사 전환 요청 보기</button>
           ) : (
-            <span style={{ fontSize: 12.5, color: 'var(--mut)' }}>이 대화에서 접수된 상담사 전환 요청은 없습니다.</span>
+            <span style={{ fontSize: 13, color: 'var(--mut)' }}>이 대화에서 접수된 상담사 전환 요청은 없습니다.</span>
           )}
           <button type="button" style={{ ...S.btnGhost, marginLeft: 'auto' }} onClick={onClose}>닫기</button>
         </div>
@@ -1089,14 +1089,14 @@ function TicketDrawer({
       <div ref={panelRef} className="ac-drawer" role="dialog" aria-modal="true" aria-labelledby="ac-ticket-title" onKeyDown={onKeyDown}>
         <div className="ac-drawer-head">
           <div style={{ minWidth: 0 }}>
-            <h2 id="ac-ticket-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>
+            <h2 id="ac-ticket-title" style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' }}>
               상담사 전환 요청 <span title={t.id} style={{ fontWeight: 600, color: 'var(--sub)' }}>{shortTicket(t.id)}</span>
             </h2>
-            <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
+            <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
               접수 {timeLabel(t.createdAt)}, 마지막 변경 {timeLabel(t.updatedAt)}, 대화 {shortSession(t.sessionId)}
             </p>
             {/* 전화를 걸기 전에 가장 먼저 알아야 하는 값 — 어느 회사 손님인가(DS 36-2). */}
-            <p style={{ fontSize: 12, color: 'var(--sub)', marginTop: 2, fontWeight: 700 }}>
+            <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 2, fontWeight: 700 }}>
               고객사: {t.tenantLabel || UNNAMED_TENANT}
             </p>
           </div>
@@ -1121,7 +1121,7 @@ function TicketDrawer({
               <p>{t.message}</p>
               {/* 본문은 저장될 때 가려진다 — 그 사실을 말하지 않으면 `***` 를 고객이 쓴 줄 안다(DS 39-2). */}
               {piiNotice(t.piiLabels) && (
-                <p style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 6 }}>
+                <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 6 }}>
                   {piiNotice(t.piiLabels)} 연락처는 아래 칸에서 확인합니다.
                 </p>
               )}
@@ -1140,7 +1140,7 @@ function TicketDrawer({
                 <button type="button" className="ac-linkbtn" aria-pressed={showContact} onClick={() => setShowContact((v) => !v)}>
                   {showContact ? '가리기' : '보기'}
                 </button>
-                <span style={{ fontSize: 11.5, color: 'var(--mut)', flexBasis: '100%' }}>연락 목적으로만 쓰고 다른 곳에 옮겨 적지 마세요.</span>
+                <span style={{ fontSize: 13, color: 'var(--mut)', flexBasis: '100%' }}>연락 목적으로만 쓰고 다른 곳에 옮겨 적지 마세요.</span>
               </>
             ) : t.contactPurgedAt ? (
               <span style={{ fontSize: 13, color: 'var(--sub)' }}>
@@ -1160,7 +1160,7 @@ function TicketDrawer({
           {t.note && (
             <>
               <span className="ac-rulekey" style={{ marginTop: 16 }}>메모</span>
-              <p style={{ fontSize: 13.5, color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{t.note}</p>
+              <p style={{ fontSize: 14, color: 'var(--ink)', whiteSpace: 'pre-wrap' }}>{t.note}</p>
             </>
           )}
         </div>
@@ -1238,8 +1238,8 @@ function AccountDrawer({
       <div ref={panelRef} className="ac-drawer" role="dialog" aria-modal="true" aria-labelledby="ac-account-title" onKeyDown={onKeyDown}>
         <div className="ac-drawer-head">
           <div style={{ minWidth: 0 }}>
-            <h2 id="ac-account-title" style={{ fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' }}>{a.name}</h2>
-            <p style={{ fontSize: 12, color: 'var(--mut)', marginTop: 2 }}>
+            <h2 id="ac-account-title" style={{ fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' }}>{a.name}</h2>
+            <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 2 }}>
               {a.partnerId ? `${partnerName(a.partnerId)} 귀속` : '직접 계약'}, {SOURCE_LABELS[a.source] ?? '미확인'}
             </p>
           </div>
@@ -1258,7 +1258,7 @@ function AccountDrawer({
 
         <div ref={bodyRef} className="ac-drawer-body" {...scrollFocusProps(bodyScrolls, '계약 정보와 귀속 이력')}>
           <span className="ac-rulekey">계약 정보</span>
-          <dl className="ac-dl" style={{ gridTemplateColumns: '84px minmax(0,1fr)', marginBottom: 18 }}>
+          <dl className="ac-dl" style={{ gridTemplateColumns: '84px minmax(0,1fr)', marginBottom: 16 }}>
             <dt>귀속</dt><dd>{partnerName(a.partnerId)}</dd>
             <dt>유입 경로</dt><dd>{SOURCE_LABELS[a.source] ?? '미확인'}</dd>
             <dt>고원 담당</dt><dd>{a.ownerName || <span style={{ color: 'var(--mut)' }}>미지정</span>}</dd>
@@ -1276,14 +1276,14 @@ function AccountDrawer({
                   <span className="ac-tl-dot" aria-hidden="true" />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 12, color: 'var(--mut)', fontVariantNumeric: 'tabular-nums' }}>{kstDateLabel(h.at)}</span>
+                      <span style={{ fontSize: 13, color: 'var(--mut)', fontVariantNumeric: 'tabular-nums' }}>{kstDateLabel(h.at)}</span>
                       <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--ink)' }}>
                         {partnerName(h.fromPartnerId)} <span aria-hidden="true" style={{ color: 'var(--mut)' }}>→</span><span className="ac-srhide">에서</span> {partnerName(h.toPartnerId)}
                       </span>
                       <span className="ac-pill" style={{ background: 'var(--bg)', color: 'var(--sub)' }}>{SOURCE_LABELS[h.source] ?? '미확인'}</span>
                       {h.authed && <span className="ac-pill" style={TONE.ok}>인증됨</span>}
                     </div>
-                    {h.note && <p style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 3, whiteSpace: 'pre-wrap' }}>{h.note}</p>}
+                    {h.note && <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 4, whiteSpace: 'pre-wrap' }}>{h.note}</p>}
                   </div>
                 </li>
               ))}
@@ -1457,7 +1457,7 @@ function Pager({ info, label, unit = '건', onPage }: { info: PageInfo; label: s
   const first = info.page <= 1;
   const last = info.page >= info.pages;
   // 버튼 규격은 콘솔 공통(S.btnGhost)에서 가져오고 크기만 줄인다 — 표 아래 줄이 툴바처럼 두꺼워지지 않게.
-  const btn = { ...S.btnGhost, fontSize: 12.5, padding: '6px 10px', minHeight: 32 } as const;
+  const btn = { ...S.btnGhost, fontSize: 13, padding: '6px 8px', minHeight: 32 } as const;
   return (
     <nav className="ac-pager" aria-label={`${label} 페이지 이동`}>
       <span className="ac-pager-cnt" role="status" aria-live="polite">
@@ -1590,8 +1590,8 @@ function ConflictNote({ notice, nowLabel, onReload, onOverwrite, onRecreate }: {
 }) {
   const gone = notice.kind === 'gone';
   return (
-    <div role="alert" className="ac-conflict" style={{ marginTop: 10, padding: '10px 12px', border: '1px solid var(--danger)', borderRadius: 10, background: 'var(--bg)' }}>
-      <p style={{ fontSize: 12.5, fontWeight: 800, color: 'var(--danger)' }}>
+    <div role="alert" className="ac-conflict" style={{ marginTop: 8, padding: '8px 12px', border: '1px solid var(--danger)', borderRadius: 8, background: 'var(--bg)' }}>
+      <p style={{ fontSize: 13, fontWeight: 800, color: 'var(--danger)' }}>
         {gone ? '그 사이 다른 화면에서 지워졌습니다' : '그 사이 다른 화면에서 바뀌었습니다'}
       </p>
       <p className="ac-rulehint" style={{ marginTop: 4 }}>
@@ -1703,10 +1703,10 @@ function TrendChart({ daily }: { daily: DayView[] }) {
           );
         })}
       </svg>
-      <figcaption style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 6 }}>
-        <span style={{ display: 'flex', gap: 14 }}>
-          <span><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 3, background: 'var(--brand)', marginRight: 5 }} />대화</span>
-          <span><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 3, background: 'var(--warn)', marginRight: 5 }} />상담사 전환 제안</span>
+      <figcaption style={{ fontSize: 13, color: 'var(--mut)', marginTop: 6 }}>
+        <span style={{ display: 'flex', gap: 12 }}>
+          <span><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--brand)', marginRight: 4 }} />대화</span>
+          <span><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 4, background: 'var(--warn)', marginRight: 4 }} />상담사 전환 제안</span>
           <span style={{ marginLeft: 'auto' }}>일자는 한국 시간 기준</span>
         </span>
         {/* 「—」가 무엇인지 적지 않으면 받는 사람은 그것도 0으로 읽는다 (DS 43-1). */}
@@ -2050,9 +2050,9 @@ function SettleNotes({ notes, open = false }: { notes: string[]; open?: boolean 
   if (notes.length === 0) return null;
   return (
     <details open={open} style={{ padding: '12px 16px', textAlign: 'left' }}>
-      <summary style={{ fontSize: 12.5, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준, 한계 {notes.length}건</summary>
-      <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 12.5, color: 'var(--sub)' }}>
-        {notes.map((n, i) => <li key={i} style={{ marginBottom: 3 }}>{n}</li>)}
+      <summary style={{ fontSize: 13, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준, 한계 {notes.length}건</summary>
+      <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 13, color: 'var(--sub)' }}>
+        {notes.map((n, i) => <li key={i} style={{ marginBottom: 4 }}>{n}</li>)}
       </ul>
     </details>
   );
@@ -2641,12 +2641,12 @@ function writeBigText(on: boolean) {
 
 const S = {
   page: { maxWidth: 960, margin: '0 auto', padding: '32px 20px 80px' } as const,
-  h2: { fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' } as const,
+  h2: { fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' } as const,
   card: { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', padding: 20, marginBottom: 16 } as const,
-  input: { width: '100%', border: '1px solid var(--line-2)', borderRadius: 'var(--r-sm)', padding: '8px 10px', fontSize: 14, marginBottom: 8 } as const,
-  btn: { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const,
-  btnGhost: { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const,
-  tag: { fontSize: 12, color: 'var(--mut)' } as const,
+  input: { width: '100%', border: '1px solid var(--line-2)', borderRadius: 'var(--r-sm)', padding: '8px 8px', fontSize: 14, marginBottom: 8 } as const,
+  btn: { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const,
+  btnGhost: { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const,
+  tag: { fontSize: 13, color: 'var(--mut)' } as const,
   /** 운영 현황의 구획 — 상자 대신 윗줄로 나눈다. */
   sec: { borderTop: '1px solid var(--line-2)', padding: '20px 0 12px', marginBottom: 8, minWidth: 0 } as const,
 };
@@ -4951,15 +4951,15 @@ export default function AdminPage() {
             if (!authBusy) verifyAuth();
           }}
         >
-          <div className="ac-brand" style={{ padding: '0 0 18px' }}>
+          <div className="ac-brand" style={{ padding: '0 0 16px' }}>
             <BrandMark size={34} />
             <span style={{ minWidth: 0 }}>
               <span style={{ display: 'block', fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' }}>GOWON Chat</span>
-              <span style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'var(--brand-600)' }}>관리 콘솔</span>
+              <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--brand-600)' }}>관리 콘솔</span>
             </span>
           </div>
-          <h1 id="ac-login-title" style={{ fontSize: 22, fontWeight: 800, letterSpacing: '-.02em', marginBottom: 6 }}>로그인</h1>
-          <p style={{ fontSize: 13.5, color: 'var(--sub)', marginBottom: 18 }}>운영 담당자에게 받은 관리 토큰을 입력하면 콘솔이 열립니다.</p>
+          <h1 id="ac-login-title" style={{ fontSize: 20, fontWeight: 800, letterSpacing: '-.02em', marginBottom: 6 }}>로그인</h1>
+          <p style={{ fontSize: 14, color: 'var(--sub)', marginBottom: 16 }}>운영 담당자에게 받은 관리 토큰을 입력하면 콘솔이 열립니다.</p>
           <div className="ac-field">
             <label htmlFor="ac-login-token">관리 토큰</label>
             <div className="ac-login-input">
@@ -4984,7 +4984,7 @@ export default function AdminPage() {
               <p id="ac-login-help" className="ac-rulehint">토큰은 이 탭에만 보관되고 브라우저를 닫으면 지워집니다. 서버에는 확인할 때만 전송됩니다.</p>
             )}
           </div>
-          <button type="submit" {...busyBtn(authBusy, authBusy, { ...S.btn, width: '100%', padding: '11px 14px' })}>
+          <button type="submit" {...busyBtn(authBusy, authBusy, { ...S.btn, width: '100%', padding: '12px 12px' })}>
             {authBusy ? '확인 중…' : '로그인'}
           </button>
           {canReturn && (
@@ -5132,7 +5132,7 @@ export default function AdminPage() {
           <BrandMark size={30} />
           <span style={{ minWidth: 0 }}>
             <span style={{ display: 'block', fontSize: 14, fontWeight: 800, letterSpacing: '-.01em' }}>GOWON Chat</span>
-            <span style={{ display: 'block', fontSize: 10.5, fontWeight: 700, color: 'var(--brand-600)' }}>관리 콘솔</span>
+            <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--brand-600)' }}>관리 콘솔</span>
           </span>
         </div>
         <nav aria-label="콘솔 메뉴" className="ac-nav">
@@ -5235,7 +5235,7 @@ export default function AdminPage() {
             style={{ margin: '12px 24px 0', padding: '12px 16px', border: '1px solid var(--line)', borderRadius: 8, background: 'var(--surface)', fontSize: 13, lineHeight: 1.7 }}
           >
             <strong>단축키</strong>
-            <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+            <ul style={{ margin: '4px 0 0', paddingLeft: 16 }}>
               <li>/ 또는 Ctrl+K: 전체 검색 열기</li>
               <li>?: 이 안내 열기와 닫기</li>
               <li>Esc: 안내, 서랍, 대화상자 닫기</li>
@@ -5542,7 +5542,7 @@ export default function AdminPage() {
                   {stats.conversation.daily && stats.conversation.daily.some((d) => d.turns > 0) ? (
                     <TrendChart daily={stats.conversation.daily} />
                   ) : (
-                    <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
+                    <p style={{ fontSize: 14, color: 'var(--mut)' }}>
                       {/* 기록이 밀려나 비어 있는 것을 「대화가 없었다」고 말하지 않는다 (DS 43-1). */}
                       {stats.conversation.daily?.some((d) => d.coverage === 'none')
                         ? `${MEASURING}: 보관된 기록 안에는 대화가 없습니다. 그 앞의 날은 보관 한도에 밀려 기록이 남지 않았습니다(대화 0건이라는 뜻이 아닙니다).`
@@ -5572,7 +5572,7 @@ export default function AdminPage() {
                     stats.conversation.topIntents.map((t) => {
                       const max = stats.conversation.topIntents[0].count || 1;
                       return (
-                        <div key={t.intent} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                        <div key={t.intent} style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                           <span style={{ width: 150, fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={t.label || UNNAMED_TOPIC}>
                             {t.label || UNNAMED_TOPIC}
                           </span>
@@ -5585,7 +5585,7 @@ export default function AdminPage() {
                       );
                     })
                   ) : (
-                    <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>{MEASURING}: 아직 집계할 대화가 없습니다.</p>
+                    <p style={{ fontSize: 14, color: 'var(--mut)' }}>{MEASURING}: 아직 집계할 대화가 없습니다.</p>
                   )}
                   {stats.conversation.topIntents.length > 0 && (
                     <p className="ac-dash-sum">
@@ -5703,7 +5703,7 @@ export default function AdminPage() {
                       </tfoot>
                     </table>
                   </ScrollX>
-                  <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 10 }}>
+                  <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 8 }}>
                     응답은 등록된 규칙이나 안내 자료로 바로 답한 대화, 상담 전환은 상담사 전환을 제안한 대화입니다.
                   </p>
                 </section>
@@ -5720,8 +5720,8 @@ export default function AdminPage() {
                 </div>
                 {stats.feedback && stats.feedback.total > 0 ? (
                   <>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-                      <span style={{ fontSize: 30, fontWeight: 800, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: '-.02em', fontVariantNumeric: 'tabular-nums' }}>
                         {/* 서버의 `helpfulRate` 는 **이미 정수로 반올림된** 값이라 199/200 이
                             「100%」로 온다 (DS 67-2) — 바로 옆 알약이 「아쉬워요 1건」이라고
                             적고 있는데도 그렇다. 화면은 받은 두 수로 직접 적는다. */}
@@ -5732,9 +5732,9 @@ export default function AdminPage() {
                       <span className="ac-pill" style={TONE.warn}>아쉬워요 {comma(stats.feedback.down)}건</span>
                     </div>
                     {stats.feedback.topDown.length > 0 && (
-                      <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+                      <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
-                          <h3 style={{ fontSize: 13.5, fontWeight: 800 }}>보완이 필요한 자료</h3>
+                          <h3 style={{ fontSize: 14, fontWeight: 800 }}>보완이 필요한 자료</h3>
                           {/* 다섯 줄이 전부인 것처럼 보이던 자리 (DS 73-3 · DS 31-3) — 몇 가지 중
                               몇 가지인지 말한다. 옛 응답에는 모수가 없으므로 아무 말도 하지 않는다. */}
                           {typeof stats.feedback.downTargets === 'number' && stats.feedback.downTargets > stats.feedback.topDown.length && (
@@ -5825,7 +5825,7 @@ export default function AdminPage() {
                     )}
                   </>
                 ) : (
-                  <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>
+                  <p style={{ fontSize: 14, color: 'var(--mut)' }}>
                     {MEASURING}: 아직 평가가 없습니다. 상담창의 답변 아래 「도움이 됐나요」를 고객이 누르면 여기에 모입니다.
                   </p>
                 )}
@@ -5875,7 +5875,7 @@ export default function AdminPage() {
                       <span className="ac-row-reply">{t.reply}</span>
                     </span>
                     <span className="ac-row-side">
-                      <span style={{ fontSize: 11.5, color: 'var(--mut)', whiteSpace: 'nowrap' }}>{timeLabel(t.at)}</span>
+                      <span style={{ fontSize: 13, color: 'var(--mut)', whiteSpace: 'nowrap' }}>{timeLabel(t.at)}</span>
                       {/* 어느 고객사 손님의 말인가 — 주제·근거보다 먼저 거르는 값이다(DS 36-1). */}
                       <span className="ac-pill">{t.tenantLabel || UNNAMED_TENANT}</span>
                       <span className="ac-pill">{t.intentLabel || UNNAMED_TOPIC}</span>
@@ -5915,7 +5915,7 @@ export default function AdminPage() {
             <div style={{ minWidth: 0 }}>
               <section style={{ ...S.card, padding: 0, overflow: 'hidden' }} aria-labelledby="ac-kb-list">
                 <div className="ac-toolbar">
-                  <h2 id="ac-kb-list" style={{ ...S.h2, marginRight: 'auto' }}>안내 자료 <span style={{ fontSize: 12.5, color: 'var(--mut)', fontWeight: 600 }}>{shown.length}/{entries.length}건</span></h2>
+                  <h2 id="ac-kb-list" style={{ ...S.h2, marginRight: 'auto' }}>안내 자료 <span style={{ fontSize: 13, color: 'var(--mut)', fontWeight: 600 }}>{shown.length}/{entries.length}건</span></h2>
                   <label htmlFor="ac-kb-q" className="ac-srhide">검색</label>
                   <input
                     id="ac-kb-q"
@@ -5964,10 +5964,10 @@ export default function AdminPage() {
                             <td><span className="ac-pill">{e.category || '미분류'}</span></td>
                             <td style={{ minWidth: 220 }}>
                               <div style={{ fontWeight: 700, color: 'var(--ink)' }}>{e.question}</div>
-                              <div className="ac-clamp" style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 3 }}>{e.answer}</div>
-                              {e.source && <div style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 3 }}>출처: {e.source}</div>}
+                              <div className="ac-clamp" style={{ fontSize: 13, color: 'var(--sub)', marginTop: 4 }}>{e.answer}</div>
+                              {e.source && <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>출처: {e.source}</div>}
                             </td>
-                            <td className="ac-col-wide" style={{ fontSize: 12, color: 'var(--sub)' }}>{e.keywords.join(', ')}</td>
+                            <td className="ac-col-wide" style={{ fontSize: 13, color: 'var(--sub)' }}>{e.keywords.join(', ')}</td>
                             <td>
                               <div style={{ display: 'flex', gap: 4, justifyContent: 'flex-end' }}>
                                 <button type="button" className="ac-linkbtn" onClick={() => editKB(e)} aria-label={`수정: ${e.question}`}>수정</button>
@@ -5985,7 +5985,7 @@ export default function AdminPage() {
 
           <section style={S.card} aria-labelledby="ac-kb-import">
             <h2 id="ac-kb-import" style={{ ...S.h2, marginBottom: 6 }}>문서로 안내 자료 만들기</h2>
-            <p style={{ fontSize: 12.5, color: 'var(--mut)', marginBottom: 10 }}>
+            <p style={{ fontSize: 13, color: 'var(--mut)', marginBottom: 8 }}>
               안내문, 약관, 매뉴얼 텍스트를 붙여넣으면 제목, 문단 단위로 잘라 FAQ 후보를 만듭니다. 미리보기로 확인한 뒤 등록하세요.
               {/* 무엇을 읽는지 적는다 (DS 79-1·79-2·79-3) — 종전에는 제목만 읽는다고 적어 두고
                   글머리표·표·강조 표시를 고객 말풍선에 글자로 내보냈다. */}
@@ -6077,7 +6077,7 @@ export default function AdminPage() {
             </div>
             {/* 등록하면 답변 지식에서 무엇이 바뀌는가 — 미리보기에도, 등록한 뒤에도 같은 자리에서 말한다(DS 44-1). */}
             {impOverlap && (impOverlap.overwrite.length > 0 || impOverlap.stale.length > 0) && (
-              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
                 {impOverlap.overwrite.length > 0 && (
                   <p className="ac-rulehint" style={{ marginTop: 0 }}>
                     같은 문서명으로 등록된 <strong>{impOverlap.overwrite.length}건</strong>의 내용이 이번 문서로 바뀝니다(수정판 반영).
@@ -6093,7 +6093,7 @@ export default function AdminPage() {
                     <p className="ac-err">
                       지난 등록분 {impOverlap.stale.length}건은 이번 문서에 없습니다. 등록해도 지워지지 않고 남아, 챗봇이 지난 판과 새 판을 함께 근거로 씁니다.
                     </p>
-                    <ul className="ac-rulehint" style={{ margin: '4px 0 8px 18px' }}>
+                    <ul className="ac-rulehint" style={{ margin: '4px 0 8px 16px' }}>
                       {impOverlap.stale.slice(0, 5).map((s) => (
                         <li key={s.id}>{s.question}{s.source ? `, 출처 ${s.source}` : ''}</li>
                       ))}
@@ -6114,11 +6114,11 @@ export default function AdminPage() {
                 단서였다 — 올린 문서가 통째로 들어간 줄 알고 넘어가던 자리다. 등록한 뒤에도
                 남긴다(그때가 고칠 때다 · DS 44-1 의 「남는 조각」과 같은 자리·같은 모양). */}
             {impDropped.length > 0 && (
-              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
                 <p className="ac-err">
                   검색어를 찾지 못해 <strong>{impDropped.length}조각</strong>은 등록되지 않습니다. 그 대목을 물어 오면 챗봇은 기본 안내로 답합니다. 두 글자 이상인 낱말이 하나는 있어야 합니다(숫자, 기호, 한 글자만 있는 표가 여기 걸립니다).
                 </p>
-                <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
+                <ul className="ac-rulehint" style={{ margin: '4px 0 0 16px' }}>
                   {impDropped.slice(0, 5).map((d) => (
                     <li key={d.index}>
                       #{d.index}, {d.heading || '제목 없음(문서 맨 앞)'}, {comma(d.chars)}자
@@ -6134,11 +6134,11 @@ export default function AdminPage() {
             )}
             {/* 지식 묶음에서 등록하지 않는 문서와 까닭 (B6) — 형식 오류, 같은 번호, 유효일 지남, 개인정보 포함. */}
             {impRejected.length > 0 && (
-              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+              <div role="status" style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
                 <p className="ac-err">
                   지식 묶음의 문서 <strong>{impRejected.length}건</strong>은 등록하지 않습니다.
                 </p>
-                <ul className="ac-rulehint" style={{ margin: '4px 0 0 18px' }}>
+                <ul className="ac-rulehint" style={{ margin: '4px 0 0 16px' }}>
                   {impRejected.slice(0, 10).map((r, i) => (
                     <li key={`${r.id}-${i}`}>
                       {r.title || '제목 없음'}{r.id ? ` (${r.id})` : ''}, {r.label}
@@ -6153,17 +6153,17 @@ export default function AdminPage() {
             )}
             {/* 지난 미리보기는 흐리게 하지 않는다(대비가 떨어진다) — 머리말의 **글자**로 말한다. */}
             {candidates && (
-              <div style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+              <div style={{ marginTop: 12, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
                 <div style={{ ...S.tag, marginBottom: 6 }}>
                   {impChanged ? '지난 미리보기' : '후보'} {candidates.length}개
                   {/* 번호에 구멍이 났으면 **왜 났는지**가 같은 줄에 있어야 한다 (DS 58-3). */}
                   {impDropped.length > 0 && `, 빠진 번호 ${impDropped.length}개는 위에 적은 조각입니다`}
                 </div>
                 {candidates.map((c) => (
-                  <div key={c.id} style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: 10, marginBottom: 8 }}>
+                  <div key={c.id} style={{ border: '1px solid var(--line)', borderRadius: 'var(--r-sm)', padding: 8, marginBottom: 8 }}>
                     <div style={S.tag}>#{c.chunkIndex}, {c.id}, 출처: {c.source}</div>
                     <strong style={{ fontSize: 14 }}>{c.question}</strong>
-                    <p style={{ fontSize: 13, color: 'var(--sub)', margin: '5px 0', whiteSpace: 'pre-wrap' }}>{c.answer}</p>
+                    <p style={{ fontSize: 13, color: 'var(--sub)', margin: '4px 0', whiteSpace: 'pre-wrap' }}>{c.answer}</p>
                     <div style={S.tag}>키워드: {c.keywords.join(', ')}</div>
                   </div>
                 ))}
@@ -6241,8 +6241,8 @@ export default function AdminPage() {
                   {kbErr.answer && <p id="kb-answer-err" className="ac-err">{kbErr.answer}</p>}
                 </div>
                 {!editingId && (
-                  <details style={{ marginBottom: 10 }}>
-                    <summary style={{ fontSize: 12.5, color: 'var(--mut)', cursor: 'pointer' }}>고급: 식별자 직접 지정</summary>
+                  <details style={{ marginBottom: 8 }}>
+                    <summary style={{ fontSize: 13, color: 'var(--mut)', cursor: 'pointer' }}>고급: 식별자 직접 지정</summary>
                     <div className="ac-field" style={{ marginTop: 8 }}>
                       <label htmlFor="kb-id">식별자 <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(비우면 자동 생성)</span></label>
                       <input id="kb-id" style={S.input} value={form.id} onChange={(e) => setForm({ ...form, id: e.target.value })} />
@@ -6280,7 +6280,7 @@ export default function AdminPage() {
                   )}
                 </div>
                 <p style={{ ...S.tag, marginTop: 12 }}>저장하면 바로 상담창 답변에 반영되고, 답변 아래에 출처로 표시됩니다.</p>
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                   <button type="button" className="ac-linkbtn" onClick={resetAll}>기본 자료로 초기화</button>
                 </div>
               </section>
@@ -6315,11 +6315,11 @@ export default function AdminPage() {
           <div style={{ minWidth: 0 }}>
             <section style={{ ...S.card, padding: 0, overflow: 'hidden' }} aria-labelledby="ac-rule-custom">
               <div className="ac-toolbar">
-                <h2 id="ac-rule-custom" style={{ ...S.h2, marginRight: 'auto' }}>내가 만든 규칙 <span style={{ fontSize: 12.5, color: 'var(--mut)', fontWeight: 600 }}>{shownCustom.length}/{customRules.length}건</span></h2>
+                <h2 id="ac-rule-custom" style={{ ...S.h2, marginRight: 'auto' }}>내가 만든 규칙 <span style={{ fontSize: 13, color: 'var(--mut)', fontWeight: 600 }}>{shownCustom.length}/{customRules.length}건</span></h2>
                 <label htmlFor="ac-rule-q" className="ac-srhide">규칙 검색</label>
                 <input id="ac-rule-q" className="ac-search" type="search" placeholder="이름, 표현, 답변 검색" value={ruleQuery} onChange={(e) => setRuleQuery(e.target.value)} />
               </div>
-              <p style={{ ...S.tag, padding: '10px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다. 기본 규칙 다음, 안내 자료 검색 이전에 적용됩니다.</p>
+              <p style={{ ...S.tag, padding: '8px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다. 기본 규칙 다음, 안내 자료 검색 이전에 적용됩니다.</p>
               {customRules.length === 0 ? (
                 <div className="ac-empty">
                   <svg width="72" height="56" viewBox="0 0 72 56" aria-hidden="true" fill="none" stroke="var(--line-2)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -6394,9 +6394,9 @@ export default function AdminPage() {
 
             <section style={{ ...S.card, padding: 0, overflow: 'hidden' }} aria-labelledby="ac-rule-builtin">
               <div className="ac-toolbar">
-                <h2 id="ac-rule-builtin" style={{ ...S.h2, marginRight: 'auto' }}>기본 규칙 <span style={{ fontSize: 12.5, color: 'var(--mut)', fontWeight: 600 }}>{shownBuiltin.length}/{rules.length}건</span></h2>
+                <h2 id="ac-rule-builtin" style={{ ...S.h2, marginRight: 'auto' }}>기본 규칙 <span style={{ fontSize: 13, color: 'var(--mut)', fontWeight: 600 }}>{shownBuiltin.length}/{rules.length}건</span></h2>
               </div>
-              <p style={{ ...S.tag, padding: '10px 16px 0' }}>인사, 요금, 상담사 전환처럼 어느 상담에나 필요한 규칙입니다. 켜고 끄거나 답변 문구만 바꿀 수 있고, 조건은 바꿀 수 없습니다.</p>
+              <p style={{ ...S.tag, padding: '8px 16px 0' }}>인사, 요금, 상담사 전환처럼 어느 상담에나 필요한 규칙입니다. 켜고 끄거나 답변 문구만 바꿀 수 있고, 조건은 바꿀 수 없습니다.</p>
               {rules.length === 0 ? (
                 <LoadState phase={phase.rules === 'done' ? 'error' : phase.rules} busy="규칙을 불러오는 중입니다" fail="규칙을 불러오지 못했습니다" onRetry={loadRules} rows={4} />
               ) : shownBuiltin.length === 0 ? (
@@ -6956,7 +6956,7 @@ export default function AdminPage() {
                                 <button
                                   type="button"
                                   className="ac-linkbtn"
-                                  style={{ padding: '2px 0', minHeight: 0, fontSize: 13.5, color: 'var(--ink)' }}
+                                  style={{ padding: '2px 0', minHeight: 0, fontSize: 14, color: 'var(--ink)' }}
                                   aria-haspopup="dialog"
                                   aria-label={`${a.name} 상세 보기`}
                                   onClick={(e) => openAccount(a.id, e.currentTarget)}
@@ -7082,7 +7082,7 @@ export default function AdminPage() {
               {canWrite && (
                 <div ref={partnerFormRef} style={{ minWidth: 0 }}>
                   <section className="ac-sticky" style={S.card} aria-labelledby="partner-form-h">
-                    <div role="group" aria-label="등록 대상" className="ac-seg" style={{ marginBottom: 14 }}>
+                    <div role="group" aria-label="등록 대상" className="ac-seg" style={{ marginBottom: 12 }}>
                       <button type="button" className="ac-segbtn" aria-pressed={partnerFormKind === 'account'} onClick={() => setPartnerFormKind('account')}>고객사</button>
                       <button type="button" className="ac-segbtn" aria-pressed={partnerFormKind === 'partner'} onClick={() => setPartnerFormKind('partner')}>파트너</button>
                     </div>
@@ -7125,7 +7125,7 @@ export default function AdminPage() {
                             </p>
                           )}
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                           <div className="ac-field">
                             <label htmlFor="a-source">유입 경로</label>
                             <select id="a-source" className="ac-select" style={{ width: '100%' }} value={aForm.source} onChange={(e) => setAForm({ ...aForm, source: e.target.value })}>
@@ -7191,7 +7191,7 @@ export default function AdminPage() {
                           <label htmlFor="p-manager">담당자 이름 <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(연락처는 저장하지 않습니다)</span></label>
                           <input id="p-manager" style={S.input} value={pForm.managerName} placeholder="예: 김담당" onChange={(e) => setPForm({ ...pForm, managerName: e.target.value })} />
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                           <div className="ac-field">
                             <label htmlFor="p-fee">수수료율(%) <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(비우면 미설정)</span></label>
                             <input id="p-fee" style={inputStyle(pErr.feeRatePct)} inputMode="decimal" value={pForm.feeRatePct} placeholder="예: 15"
@@ -7298,7 +7298,7 @@ export default function AdminPage() {
                   {dlBusy === '정산 리포트' ? '다운로드 중…' : 'CSV 다운로드'}
                 </button>
               </div>
-              <p style={{ ...S.tag, padding: '10px 16px' }}>
+              <p style={{ ...S.tag, padding: '8px 16px' }}>
                 월 이용료(계약서 입력값) × 수수료율로 산출 근거를 만듭니다. 값이 없는 항목은 0으로 채우지 않고 합계에서 빼며 사유를 표시합니다. 실제 청구와 지급은 계약서가 확정된 뒤에 진행합니다.
               </p>
             </section>
@@ -7507,7 +7507,7 @@ export default function AdminPage() {
                   </div>
                 </div>
                 {tenantView.status.skipped > 0 && (
-                  <ul style={{ marginTop: 10, paddingLeft: 18, fontSize: 13, color: 'var(--danger)' }}>
+                  <ul style={{ marginTop: 8, paddingLeft: 16, fontSize: 13, color: 'var(--danger)' }}>
                     {tenantView.warnings.map((w) => (
                       <li key={w}>형식 오류로 제외됨: {w}</li>
                     ))}
@@ -7699,15 +7699,15 @@ export default function AdminPage() {
 
               <div role="status" aria-live="polite">
                 {storageErr && (
-                  <p style={{ fontSize: 14, color: 'var(--danger)', marginTop: 10 }}>
+                  <p style={{ fontSize: 14, color: 'var(--danger)', marginTop: 8 }}>
                     {storageErr} <button style={{ ...S.btnGhost, marginLeft: 6 }} onClick={loadStorage}>다시 시도</button>
                   </p>
                 )}
                 {!storageErr && storageBusy && !storage && (
-                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10 }}>저장소 상태를 확인하는 중입니다…</p>
+                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8 }}>저장소 상태를 확인하는 중입니다…</p>
                 )}
                 {!storageErr && !storageBusy && !storage && (
-                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10 }}>표시할 저장소 정보가 없습니다.</p>
+                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8 }}>표시할 저장소 정보가 없습니다.</p>
                 )}
               </div>
 
@@ -7729,13 +7729,13 @@ export default function AdminPage() {
                       return (
                         <li key={n.ns} className="ac-nscard" data-health={n.health}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
-                            <strong style={{ fontSize: 13.5 }}>{n.label || UNNAMED_STORAGE_NS}</strong>
+                            <strong style={{ fontSize: 14 }}>{n.label || UNNAMED_STORAGE_NS}</strong>
                             <span className="ac-pill" style={tone}>{meta.label}</span>
                           </div>
-                          <p style={{ fontSize: 12.5, color: 'var(--sub)', marginTop: 6, lineHeight: 1.5 }}>{meta.hint}</p>
+                          <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 6, lineHeight: 1.5 }}>{meta.hint}</p>
                           {n.lastSavedAt && <p style={{ ...S.tag, marginTop: 4 }}>최근 저장 {timeLabel(n.lastSavedAt)}</p>}
                           {n.lastError && (
-                            <p style={{ fontSize: 12, color: 'var(--danger)', marginTop: 4 }}>오류: {n.lastError}</p>
+                            <p style={{ fontSize: 13, color: 'var(--danger)', marginTop: 4 }}>오류: {n.lastError}</p>
                           )}
                         </li>
                       );
@@ -7757,7 +7757,7 @@ export default function AdminPage() {
               </p>
               <div role="status" aria-live="polite">
                 {!storageErr && !monitor && (
-                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10 }}>
+                  <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8 }}>
                     {storageBusy ? '오류 수집 상태를 확인하는 중입니다…' : '표시할 오류 수집 정보가 없습니다.'}
                   </p>
                 )}
@@ -7774,23 +7774,23 @@ export default function AdminPage() {
                       )}
                     </div>
                     {!monitor.enabled && (
-                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10, lineHeight: 1.6 }}>
+                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8, lineHeight: 1.6 }}>
                         오류 수집처가 설정되지 않았습니다. 지금은 오류가 서버 기록에만 남습니다.
                       </p>
                     )}
                     {monitor.enabled && monitor.reports && monitor.reports.failed > 0 && (
-                      <p style={{ fontSize: 14, color: 'var(--danger)', marginTop: 10, lineHeight: 1.6 }}>
+                      <p style={{ fontSize: 14, color: 'var(--danger)', marginTop: 8, lineHeight: 1.6 }}>
                         최근 오류 리포트 {monitor.reports.failed}건이 수집처에 접수되지 않았습니다.
                         {monitor.reports.lastFailure ? ` ${REPORT_FAILURE[monitor.reports.lastFailure]}` : ''}
                       </p>
                     )}
                     {monitor.enabled && monitor.reports && monitor.reports.failed === 0 && monitor.reports.sent === 0 && (
-                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10, lineHeight: 1.6 }}>
+                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8, lineHeight: 1.6 }}>
                         아직 전달된 리포트가 없습니다. 오류가 나지 않았다는 뜻입니다.
                       </p>
                     )}
                     {monitor.enabled && !monitor.reports && (
-                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 10, lineHeight: 1.6 }}>
+                      <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 8, lineHeight: 1.6 }}>
                         전달 결과는 관리 토큰으로 접속했을 때 표시됩니다.
                       </p>
                     )}
@@ -7814,12 +7814,12 @@ export default function AdminPage() {
           <div style={{ minWidth: 0 }}>
             <section style={S.card} aria-labelledby="ac-test-in">
               <h2 id="ac-test-in" style={{ ...S.h2, marginBottom: 4 }}>고객이 보낼 말</h2>
-              <p style={{ ...S.tag, marginBottom: 10 }}>여기서 보낸 대화도 기록에 남습니다. 실제 고객 정보는 넣지 마세요.</p>
+              <p style={{ ...S.tag, marginBottom: 8 }}>여기서 보낸 대화도 기록에 남습니다. 실제 고객 정보는 넣지 마세요.</p>
               {/* ── 어느 고객사 기준으로 시험하는가 (DS 36-3) ──
                   고객사마다 답변 근거로 쓰는 자료·문구·버튼이 다르다. 기준을 고르지 않으면 기본
                   구성으로만 시험하게 되어, 고객사 위젯에서 실제로 돌아온 답을 여기서 재현할 수 없다. */}
               {tenantList.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                   <label htmlFor="ac-test-tenant" style={{ ...S.tag, fontWeight: 700 }}>기준</label>
                   <select
                     id="ac-test-tenant"
@@ -7865,16 +7865,16 @@ export default function AdminPage() {
             </section>
 
             <section style={S.card} aria-labelledby="ac-test-why">
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 8 }}>
                 <h2 id="ac-test-why" style={S.h2}>왜 이렇게 답했나</h2>
                 <span style={S.tag}>최근 답변부터</span>
               </div>
               {testLog.length === 0 ? (
-                <p style={{ fontSize: 13.5, color: 'var(--mut)' }}>메시지를 보내면 어떤 자료, 규칙을 근거로 답했는지 여기에 표시됩니다.</p>
+                <p style={{ fontSize: 14, color: 'var(--mut)' }}>메시지를 보내면 어떤 자료, 규칙을 근거로 답했는지 여기에 표시됩니다.</p>
               ) : (
                 testLog.map((t, i) => (
                   <div key={i} className="ac-why" data-latest={i === 0 ? 'true' : undefined}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>“{t.q}”</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', marginBottom: 6 }}>“{t.q}”</div>
                     <dl className="ac-dl">
                       {/* 보낼 때 고른 기준 — 지금 고른 것이 아니라 그때 보낸 것이다(DS 36-3). */}
                       <dt>기준</dt><dd>{t.basis || DEFAULT_TENANT_VIEW_LABEL}</dd>
@@ -7909,7 +7909,7 @@ export default function AdminPage() {
                 <span className="ac-preview-avatar" aria-hidden="true">{sel?.badge || 'G'}</span>
                 <span style={{ minWidth: 0, flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 800 }}>{sel ? `${sel.name} 안내 챗봇` : 'GOWON Chat'}</span>
-                  <span style={{ display: 'block', fontSize: 10.5, opacity: .88 }}>미리보기, {testTenantName} 기준</span>
+                  <span style={{ display: 'block', fontSize: 13, opacity: .88 }}>미리보기, {testTenantName} 기준</span>
                 </span>
                 <span className="ac-preview-ai"><span aria-hidden="true">●</span> AI가 응대합니다</span>
               </div>
@@ -7947,15 +7947,15 @@ export default function AdminPage() {
 
       {tab === 'install' && (
         <section style={S.card} aria-label="설치">
-          <h2 style={{ fontSize: 16 }}>사이트에 상담창 붙이기</h2>
-          <p style={{ fontSize: 13.5, color: 'var(--sub)', lineHeight: 1.7, margin: '8px 0 14px' }}>
+          <h2 style={{ fontSize: 15 }}>사이트에 상담창 붙이기</h2>
+          <p style={{ fontSize: 14, color: 'var(--sub)', lineHeight: 1.7, margin: '8px 0 12px' }}>
             아래 한 줄을 홈페이지 <code>&lt;body&gt;</code> 끝에 넣으면 상담창이 나타납니다. 닫혀 있을 때는 버튼만 차지하므로 기존 페이지 클릭을 방해하지 않습니다.
           </p>
           {/* ── 보낼 한 줄을 고른 대로 만든다 (DS 59-3) ──
               종전에는 기본 한 줄만 주고 고객사·위치·여백은 아래 표를 보고 손으로 붙이게 했다.
               식별자를 손으로 적다 틀리면 상담창은 멀쩡히 뜨고 **고객사 안내 자료가 아닌 기본
               구성**으로 답한다 — 화면에서는 보이지 않는 사고라, 애초에 손으로 적지 않게 한다. */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', marginBottom: 12 }}>
             <label htmlFor="ac-install-tenant" style={{ ...S.tag, fontWeight: 700 }}>고객사</label>
             <select
               id="ac-install-tenant"
@@ -7993,14 +7993,14 @@ export default function AdminPage() {
             />
             <span style={S.tag}>px, 0~{INSTALL_OFFSET_MAX}</span>
           </div>
-          <p style={{ ...S.tag, marginBottom: 10 }}>
+          <p style={{ ...S.tag, marginBottom: 8 }}>
             {installTenant
               ? '고른 고객사의 안내 자료, 문구, 색으로 답합니다.'
               : '「답변 지식」에 등록한 안내 자료로 답합니다.'}
           </p>
           {/* 한 줄짜리 스니펫이라 좁은 화면에서는 반드시 넘친다 — 마우스 휠 없이도 끝까지 볼 수 있어야 한다. */}
           <ScrollX label="설치 코드">
-            <pre style={{ background: 'var(--ink)', color: 'var(--line)', fontSize: 12.5, borderRadius: 'var(--r-sm)', padding: '14px 16px', margin: 0, width: 'max-content', minWidth: '100%' }}>
+            <pre style={{ background: 'var(--ink)', color: 'var(--line)', fontSize: 13, borderRadius: 'var(--r-sm)', padding: '12px 16px', margin: 0, width: 'max-content', minWidth: '100%' }}>
               <code>{installSnippet(origin, installOpts)}</code>
             </pre>
           </ScrollX>
@@ -8021,9 +8021,9 @@ export default function AdminPage() {
             </button>
             <ExternalLink href="/" label="동작 화면 보기" style={{ ...S.btnGhost, display: 'inline-flex', alignItems: 'center' }} />
           </div>
-          {copied && <p role="status" style={{ fontSize: 13, color: 'var(--brand-600)', marginTop: 10 }}>{copied}</p>}
+          {copied && <p role="status" style={{ fontSize: 13, color: 'var(--brand-600)', marginTop: 8 }}>{copied}</p>}
 
-          <h3 style={{ fontSize: 14, fontWeight: 800, margin: '22px 0 8px' }}>선택 옵션</h3>
+          <h3 style={{ fontSize: 14, fontWeight: 800, margin: '20px 0 8px' }}>선택 옵션</h3>
           {/* 콘솔의 다른 표와 같은 규격(.ac-table)을 쓴다 — 여기만 테두리·여백을 따로 적어 두면
               표 규격을 손볼 때 이 화면만 어긋난다(DS 6-2 「단일 출처」와 같은 종류, DS 9-2). */}
           <ScrollX label="설치 선택 옵션">
@@ -8045,12 +8045,12 @@ export default function AdminPage() {
               </tbody>
             </table>
           </ScrollX>
-          <p style={{ ...S.tag, marginTop: 10, lineHeight: 1.7 }}>
+          <p style={{ ...S.tag, marginTop: 8, lineHeight: 1.7 }}>
             값을 손으로 고쳐 넣을 때 형식이 맞지 않으면 상담창은 그대로 뜨되, 무엇을 어떤 값으로 대신했는지
             설치한 페이지의 브라우저 개발자 도구 콘솔에 한국어로 적습니다. 인쇄할 때는 상담창이 종이에 찍히지
             않습니다(필요하면 고객사 CSS 에서 <code>#gowon-chat-frame</code> 으로 고를 수 있습니다).
           </p>
-          <p style={{ ...S.tag, marginTop: 14 }}>
+          <p style={{ ...S.tag, marginTop: 12 }}>
             설치 코드는 운영자용 정보라 홈페이지에는 표시하지 않습니다. 이 화면에서만 확인해 주세요.
           </p>
         </section>

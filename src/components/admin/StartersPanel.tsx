@@ -8,10 +8,10 @@ import { useReportDirty, type DraftGuardProps } from '@/components/admin/draftGu
 interface Suggestion { question: string; count: number }
 
 const card = { background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r)', marginTop: 16 } as const;
-const h2 = { fontSize: 16, fontWeight: 800, letterSpacing: '-.01em' } as const;
-const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
-const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 14px', fontSize: 14 } as const;
-const input = { border: '1px solid var(--line-2)', borderRadius: 10, padding: '7px 10px', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 } as const;
+const h2 = { fontSize: 15, fontWeight: 800, letterSpacing: '-.01em' } as const;
+const btn = { background: 'var(--brand)', color: '#fff', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
+const btnGhost = { background: 'var(--brand-50)', color: 'var(--brand-600)', borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 14 } as const;
+const input = { border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 8px', fontSize: 13, background: 'var(--surface)', color: 'var(--ink)', fontFamily: 'inherit', minWidth: 0 } as const;
 
 export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard }: {
   /** 관리 토큰을 붙인 요청. 로그인이 풀렸을 때의 처리는 부르는 쪽이 하고 그때는 null 을 돌려준다. */
@@ -95,7 +95,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
             </select>
           </>
         )}
-        <span role="status" aria-live="polite" style={{ fontSize: 12, color: 'var(--mut)', marginLeft: 'auto' }}>
+        <span role="status" aria-live="polite" style={{ fontSize: 13, color: 'var(--mut)', marginLeft: 'auto' }}>
           {busy === 'load' ? '불러오는 중…' : busy === 'save' ? '저장 중…' : note}
         </span>
       </div>
@@ -103,7 +103,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
         상담창 첫 화면에 버튼으로 보이는 질문입니다. 최대 {max}건, 한 건은 {maxLen}자 이내입니다. 저장하지 않으면 등록된 안내 자료의 앞 질문을 보여 줍니다.
       </p>
 
-      {error && <div role="alert" style={{ margin: '0 16px 12px', padding: '10px 12px', fontSize: 13, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-50)', border: '1px solid var(--danger-200)', borderRadius: 'var(--r-sm)' }}>{error}</div>}
+      {error && <div role="alert" style={{ margin: '0 16px 12px', padding: '8px 12px', fontSize: 13, fontWeight: 600, color: 'var(--danger)', background: 'var(--danger-50)', border: '1px solid var(--danger-200)', borderRadius: 'var(--r-sm)' }}>{error}</div>}
 
       <div style={{ padding: '0 16px 12px', display: 'grid', gap: 8 }}>
         {rows.length === 0 && busy !== 'load' && <p style={{ fontSize: 13, color: 'var(--mut)' }}>저장된 추천 질문이 없습니다.</p>}
@@ -121,7 +121,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
 
       <div className="ac-toolbar" style={{ borderTop: '1px solid var(--line)' }}>
         <button type="button" style={btnGhost} disabled={rows.length >= max || busy !== ''} onClick={() => { setRows((x) => [...x, '']); setNote(''); }}>질문 추가</button>
-        <span style={{ fontSize: 12, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ', 저장하지 않은 변경이 있습니다' : ''}</span>
+        <span style={{ fontSize: 13, color: 'var(--mut)' }}>{rows.length} / {max}건{dirty ? ', 저장하지 않은 변경이 있습니다' : ''}</span>
         <button type="button" style={{ ...btn, marginLeft: 'auto', opacity: dirty && busy === '' ? 1 : 0.5 }} disabled={!dirty || busy !== ''} onClick={() => { void save(); }}>저장</button>
       </div>
 
@@ -134,7 +134,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
             {suggestions.map((s) => (
               <li key={s.question} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <span style={{ flex: '1 1 200px', fontSize: 13 }}>{s.question}</span>
-                <span style={{ fontSize: 12, color: 'var(--mut)' }}>{s.count}회</span>
+                <span style={{ fontSize: 13, color: 'var(--mut)' }}>{s.count}회</span>
                 <button type="button" className="ac-linkbtn" aria-label={`${s.question} 추천 질문에 추가`} disabled={rows.length >= max || rows.includes(s.question) || busy !== ''} onClick={() => add(s.question)}>추가</button>
               </li>
             ))}

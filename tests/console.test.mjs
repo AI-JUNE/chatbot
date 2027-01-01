@@ -221,7 +221,7 @@ test('인터넷이 끊기면 헤더 아래 배너로 알린다 (DS 4-3)', opts, 
   // 경고 톤은 토큰으로만 나온다(DS 11-2 — 틴트 하드코딩 금지).
   assert.match(css, /\.ac-offline\{[^}]*background:var\(--warn-50\)[^}]*color:var\(--warn\)/, '경고 톤');
   const mobile = css.slice(css.indexOf('@media (max-width:900px)'));
-  assert.match(mobile, /\.ac-offline\{padding:9px 16px\}/, '375px 여백');
+  assert.match(mobile, /\.ac-offline\{padding:8px 16px\}/, '375px 여백');
 });
 
 test('평균 응답 시간 KPI 가 실측(서버 처리 시간)으로 연결되고 값이 없을 때만 「측정 중」이다 (DS 2-14)', opts, () => {

@@ -23,5 +23,5 @@ test('콘솔 머리줄 상태 배지에 개발자 표현이 없다', () => {
 });
 
 test('표 줄 높이가 넉넉하다', () => {
-  assert.match(css, /\.ac-table td\{padding:13px 12px/);
+  assert.match(css, /\.ac-table td\{padding:12px 12px/);
 });

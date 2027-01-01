@@ -288,8 +288,8 @@ export function composingKey(e: { isComposing?: boolean; nativeEvent?: { isCompo
 
 // 보조 동작 칩(빠른 답장·접수 진행 이전/건너뛰기/취소·평가) 공통 모양.
 const chipStyle: CSSProperties = {
-  fontSize: 12, fontWeight: 600, color: 'var(--brand-600)', background: '#fff',
-  border: '1px solid var(--line)', borderRadius: 999, padding: '6px 11px', cursor: 'pointer',
+  fontSize: 13, fontWeight: 600, color: 'var(--brand-600)', background: '#fff',
+  border: '1px solid var(--line)', borderRadius: 999, padding: '6px 12px', cursor: 'pointer',
   minHeight: 30,
 };
 
@@ -1824,7 +1824,7 @@ export default function ChatWidget({
           style={panelStyle}
         >
           {/* ── 헤더: 아바타 · 이름 · AI 고지 배지 · 최소화/닫기 ── */}
-          <header style={{ background: 'var(--brand)', color: '#fff', padding: '13px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <header style={{ background: 'var(--brand)', color: '#fff', padding: '12px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span
               aria-hidden="true"
               style={{
@@ -1836,13 +1836,13 @@ export default function ChatWidget({
               {avatarChar}
             </span>
             <div style={{ lineHeight: 1.25, minWidth: 0, flex: 1 }}>
-              <div style={{ fontWeight: 800, fontSize: 16, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 3 }}>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 7px', flexShrink: 0 }}>
+              <div style={{ fontWeight: 800, fontSize: 15, letterSpacing: '-.01em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, fontWeight: 700, background: 'rgba(255,255,255,.2)', borderRadius: 999, padding: '2px 8px', flexShrink: 0 }}>
                   <span aria-hidden="true" style={{ width: 5, height: 5, borderRadius: '50%', background: '#fff', display: 'inline-block' }} />
                   {agentOn ? '상담원 연결됨' : 'AI가 응대합니다'}
                 </span>
-                <span style={{ fontSize: 12, opacity: .92, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agentOn ? '상담 담당이 답합니다' : tenant?.headerNote || '등록 자료 기반 안내'}</span>
+                <span style={{ fontSize: 13, opacity: .92, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{agentOn ? '상담 담당이 답합니다' : tenant?.headerNote || '등록 자료 기반 안내'}</span>
               </div>
             </div>
             <button onClick={() => closePanel(false)} aria-label="대화 최소화 (대화 내용 유지)" title="최소화" style={headerBtn}><WIcon name="minimize" /></button>
@@ -1861,11 +1861,11 @@ export default function ChatWidget({
             // 키보드만 쓰는 고객은 대화를 거슬러 올라갈 수 없었다(DS 26-2).
             {...(logScrolls ? { tabIndex: 0 } : {})}
             // overscrollBehavior: 목록 끝에서 스크롤이 뒤 페이지로 넘어가지 않게 한다.
-            style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 14px', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{ flex: 1, overflowY: 'auto', overscrollBehavior: 'contain', padding: '16px 12px', background: 'var(--bg)', display: 'flex', flexDirection: 'column', gap: 12 }}
           >
             {/* 이어가기 표시 — 지난 말풍선이 왜 남아 있는지 밝힌다(설명 없이 대화가 이어져 있으면 혼란스럽다). */}
             {resumed && (
-              <p style={{ textAlign: 'center', fontSize: 10.5, fontWeight: 600, color: 'var(--mut)', margin: 0 }}>
+              <p style={{ textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--mut)', margin: 0 }}>
                 이전 대화를 이어서 보고 있습니다
               </p>
             )}
@@ -1891,18 +1891,18 @@ export default function ChatWidget({
                     className="gw-rise"
                     role="alert"
                     style={{
-                      background: 'var(--danger-50)', border: '1px solid var(--danger)', borderRadius: 12,
-                      padding: '11px 13px', display: 'flex', gap: 9, alignItems: 'flex-start',
+                      background: 'var(--danger-50)', border: '1px solid var(--danger)', borderRadius: 8,
+                      padding: '12px 12px', display: 'flex', gap: 8, alignItems: 'flex-start',
                     }}
                   >
                     <span style={{ color: 'var(--danger)', display: 'flex', marginTop: 1 }}><WIcon name="alert" size={15} /></span>
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12.5, lineHeight: 1.55, color: 'var(--ink)' }}>{m.text}</div>
+                      <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--ink)' }}>{m.text}</div>
                       <button
                         onClick={() => sendText(failedText, m.key, failedId)}
                         aria-disabled={busy || undefined}
                         // 복구 동작이라 보조 칩(30px)보다 큰 손가락 목표를 준다(375px 기준).
-                        style={chip(busy, { marginTop: 8, minHeight: 34, padding: '7px 12px', display: 'inline-flex', alignItems: 'center', gap: 5, color: 'var(--danger)', borderColor: 'var(--danger)' })}
+                        style={chip(busy, { marginTop: 8, minHeight: 34, padding: '8px 12px', display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--danger)', borderColor: 'var(--danger)' })}
                       >
                         <WIcon name="retry" size={13} /> 다시 보내기
                       </button>
@@ -1920,8 +1920,8 @@ export default function ChatWidget({
                       aria-hidden="true"
                       style={{
                         width: 26, height: 26, borderRadius: '50%', background: 'var(--brand)', color: '#fff',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5,
-                        fontWeight: 800, flexShrink: 0, marginBottom: 18,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13,
+                        fontWeight: 800, flexShrink: 0, marginBottom: 16,
                       }}
                     >
                       {avatarChar}
@@ -1929,7 +1929,7 @@ export default function ChatWidget({
                   )}
                   <div style={{ maxWidth: mine ? '82%' : '88%', minWidth: 0 }}>
                     {m.agentId && (
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#C2410C', marginBottom: 4 }}>상담 담당 (상담원)</div>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: '#C2410C', marginBottom: 4 }}>상담 담당 (상담원)</div>
                     )}
                     <div
                       style={{
@@ -1937,10 +1937,10 @@ export default function ChatWidget({
                         color: mine ? '#fff' : 'var(--ink)',
                         border: mine ? '1px solid transparent' : m.agentId ? '1.5px solid #FF8A57' : '1px solid var(--line)',
                         boxShadow: mine ? 'none' : 'var(--shadow-card)',
-                        borderRadius: 14,
+                        borderRadius: 8,
                         borderBottomRightRadius: mine ? 4 : 14,
                         borderBottomLeftRadius: mine ? 14 : 4,
-                        padding: '10px 14px',
+                        padding: '8px 12px',
                         fontSize: 15,
                         lineHeight: 1.65,
                         whiteSpace: 'pre-wrap',
@@ -1955,7 +1955,7 @@ export default function ChatWidget({
                     >
                       {m.text}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--mut)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>
+                    <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>
                       {mounted && m.at ? clock(m.at) : ''}
                     </div>
 
@@ -1964,9 +1964,9 @@ export default function ChatWidget({
                         role="status"
                         aria-live="polite"
                         aria-label={`${m.form.title} 진행 상황: 총 ${m.form.total}단계 중 ${m.form.step}단계, 현재 입력 항목 ${m.form.label}`}
-                        style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 12, padding: '9px 11px' }}
+                        style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8, padding: '8px 12px' }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11.5, fontWeight: 700, color: 'var(--brand-600)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 13, fontWeight: 700, color: 'var(--brand-600)' }}>
                           <span>{m.form.title}</span>
                           <span>{m.form.step}/{m.form.total} 단계</span>
                         </div>
@@ -1988,16 +1988,16 @@ export default function ChatWidget({
                     )}
 
                     {m.queue && (
-                      <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--brand-600)', background: 'var(--brand-50)', borderRadius: 10, padding: '7px 11px', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brand-600)', background: 'var(--brand-50)', borderRadius: 8, padding: '8px 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
                         <WIcon name="clock" size={13} />
                         <span>상담 접수 대기 중, 접수 순번 {m.queue.position}번 (대기 {m.queue.waiting}건)</span>
                       </div>
                     )}
 
                     {m.citation && (
-                      <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: 'var(--sub)', background: 'var(--brand-50)', borderLeft: '3px solid var(--brand)', borderRadius: 8, padding: '9px 11px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 12 }}>근거: {m.citation.source}</div>
-                        <div style={{ marginTop: 3, wordBreak: 'break-word' }}>“{m.citation.snippet}”</div>
+                      <div style={{ marginTop: 6, fontSize: 13, lineHeight: 1.6, color: 'var(--sub)', background: 'var(--brand-50)', borderLeft: '3px solid var(--brand)', borderRadius: 8, padding: '8px 12px' }}>
+                        <div style={{ fontWeight: 700, color: 'var(--brand-600)', fontSize: 13 }}>근거: {m.citation.source}</div>
+                        <div style={{ marginTop: 4, wordBreak: 'break-word' }}>“{m.citation.snippet}”</div>
                       </div>
                     )}
 
@@ -2009,9 +2009,9 @@ export default function ChatWidget({
                         // 위젯은 고객사 사이트 위 iframe 안이라 새 탭이 열려도 창 테두리로는 알 수 없다.
                         // 보는 사람에게는 아래 external 표시가, 듣는 사람에게는 이름 뒤 고지가 알린다(DS 11-3).
                         aria-label={`${m.cta.label} — 새 창에서 열립니다`}
-                        style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700, color: '#fff', background: 'var(--brand)', borderRadius: 10, padding: '9px 14px', textDecoration: 'none' }}
+                        style={{ display: 'inline-block', marginTop: 8, fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--brand)', borderRadius: 8, padding: '8px 12px', textDecoration: 'none' }}
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           {m.cta.label}
                           <WIcon name="external" size={13} />
                         </span>
@@ -2025,9 +2025,9 @@ export default function ChatWidget({
                         rel="noopener noreferrer"
                         data-testid="kakao-channel-button"
                         aria-label={`${m.kakao.label} — 새 창에서 열립니다`}
-                        style={{ display: 'inline-block', marginTop: 8, fontSize: 12.5, fontWeight: 700, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 10, padding: '9px 14px', textDecoration: 'none' }}
+                        style={{ display: 'inline-block', marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--ink)', background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 8, padding: '8px 12px', textDecoration: 'none' }}
                       >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           {m.kakao.label}
                           <WIcon name="external" size={13} />
                         </span>
@@ -2045,17 +2045,17 @@ export default function ChatWidget({
                     {/* ── 상담원 전환: 버튼 → 연락처 카드 → 접수 완료 ── */}
                     {m.escalate && !m.ticketId && handoff?.key !== m.key && (
                       filedTicket ? (
-                        <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--sub)' }}>
+                        <div style={{ marginTop: 8, fontSize: 13, color: 'var(--sub)' }}>
                           접수번호 {josa(filedTicket.id, '으로', '로')} 상담사 연결이 접수되었습니다.
                         </div>
                       ) : filing ? (
-                        <div style={{ marginTop: 8, fontSize: 11.5, color: 'var(--sub)' }}>
+                        <div style={{ marginTop: 8, fontSize: 13, color: 'var(--sub)' }}>
                           상담사 연결을 접수하는 중입니다.
                         </div>
                       ) : (
                         <button
                           onClick={() => openHandoff(m.key)}
-                          style={{ marginTop: 8, fontSize: 12.5, fontWeight: 700, color: '#fff', background: 'var(--brand)', borderRadius: 10, padding: '9px 14px' }}
+                          style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--brand)', borderRadius: 8, padding: '8px 12px' }}
                         >
                           상담사 연결하기
                         </button>
@@ -2069,7 +2069,7 @@ export default function ChatWidget({
                         aria-label="상담사 연결 접수"
                         style={{
                           marginTop: 8, background: 'var(--surface)', border: '1px solid var(--line)',
-                          borderLeft: '3px solid var(--brand)', borderRadius: 12, padding: '11px 12px',
+                          borderLeft: '3px solid var(--brand)', borderRadius: 8, padding: '12px 12px',
                           boxShadow: 'var(--shadow-card)',
                         }}
                       >
@@ -2077,15 +2077,15 @@ export default function ChatWidget({
                           <>
                             {/* 이미 접수한 건에 연락처만 더하는 자리는 **새 접수가 아니다**(DS 34-3) —
                                 접수번호를 함께 보여 주지 않으면 다시 접수되는 줄 알고 그만둔다. */}
-                            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--brand-600)' }}>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--brand-600)' }}>
                               {handoff.addingContact ? '연락처 남기기' : '상담사 연결'}
                             </div>
-                            <p style={{ fontSize: 12, lineHeight: 1.55, color: 'var(--sub)', marginTop: 4 }}>
+                            <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--sub)', marginTop: 4 }}>
                               {handoff.addingContact && handoff.ticket
                                 ? `접수번호 ${handoff.ticket.id}에 연락 받으실 곳을 추가합니다. 새로 접수되지는 않습니다.`
                                 : '연락 받으실 곳을 남겨 주세요. 지금까지 나눈 대화가 상담사에게 함께 전달됩니다.'}
                             </p>
-                            <label htmlFor="gw-handoff-contact" style={{ display: 'block', fontSize: 11.5, fontWeight: 700, color: 'var(--ink)', margin: '9px 0 5px' }}>
+                            <label htmlFor="gw-handoff-contact" style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--ink)', margin: '8px 0 4px' }}>
                               연락처 (전화번호 또는 이메일)
                             </label>
                             <input
@@ -2113,17 +2113,17 @@ export default function ChatWidget({
                               aria-describedby={handoff.error ? 'gw-handoff-err gw-handoff-hint' : 'gw-handoff-hint'}
                               placeholder="010-0000-0000 또는 name@example.com"
                               style={{
-                                width: '100%', border: `1px solid ${handoff.error ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 10,
-                                padding: '9px 11px', fontSize: 13, color: 'var(--ink)', background: 'var(--bg)',
+                                width: '100%', border: `1px solid ${handoff.error ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 8,
+                                padding: '8px 12px', fontSize: 13, color: 'var(--ink)', background: 'var(--bg)',
                               }}
                             />
-                            <p id="gw-handoff-hint" style={{ fontSize: 10.5, lineHeight: 1.5, color: 'var(--mut)', marginTop: 5 }}>
+                            <p id="gw-handoff-hint" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--mut)', marginTop: 4 }}>
                               회신 목적으로만 사용하고, 상담이 끝나면 파기합니다.
                             </p>
                             {handoff.error && (
-                              <p id="gw-handoff-err" role="alert" style={{ fontSize: 11.5, lineHeight: 1.5, color: 'var(--danger)', marginTop: 6 }}>{handoff.error}</p>
+                              <p id="gw-handoff-err" role="alert" style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--danger)', marginTop: 6 }}>{handoff.error}</p>
                             )}
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 9 }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                               <button
                                 /* 「다시 시도」는 **방금 실패한 그 접수**를 다시 보낸다 — 연락처를 남기지 않기로
                                  * 했다면 그대로 다시 보낸다(DS 33-3). 그 사이에 연락처를 적었다면 그것이 먼저다. */
@@ -2131,8 +2131,8 @@ export default function ChatWidget({
                                 aria-busy={handoff.stage === 'sending' || undefined}
                                 aria-disabled={handoff.stage === 'sending' || undefined}
                                 style={{
-                                  fontSize: 12.5, fontWeight: 700, color: '#fff', background: 'var(--brand)',
-                                  borderRadius: 10, padding: '9px 14px', minHeight: 36,
+                                  fontSize: 13, fontWeight: 700, color: '#fff', background: 'var(--brand)',
+                                  borderRadius: 8, padding: '8px 12px', minHeight: 36,
                                   opacity: handoff.stage === 'sending' ? 0.5 : 1,
                                 }}
                               >
@@ -2178,24 +2178,24 @@ export default function ChatWidget({
                           const view = filedCardView(handoff.ticket, handoff.addingContact === true);
                           return (
                           <div role="status" aria-live="polite">
-                            <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--brand-600)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                            <div style={{ fontSize: 13, fontWeight: 800, color: 'var(--brand-600)', display: 'flex', alignItems: 'center', gap: 4 }}>
                               <WIcon name="check" size={13} />
                               <span>{view.heading}</span>
                             </div>
-                            <div style={{ fontSize: 12.5, color: 'var(--ink)', marginTop: 6 }}>
+                            <div style={{ fontSize: 13, color: 'var(--ink)', marginTop: 6 }}>
                               접수번호 <strong>{handoff.ticket.id}</strong>
                               {view.status ? `, ${view.status}` : ''}
                             </div>
                             {/* 되살린 카드는 처리 상태를 **아직 모른다** — 모르는 것을 모른다고 적는다. */}
                             {view.checking && (
-                              <div style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 4 }}>{view.checking}</div>
+                              <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>{view.checking}</div>
                             )}
                             {handoff.queue && (
-                              <div style={{ fontSize: 11.5, color: 'var(--sub)', marginTop: 4 }}>
+                              <div style={{ fontSize: 13, color: 'var(--sub)', marginTop: 4 }}>
                                 접수 순번 {handoff.queue.position}번 (대기 {handoff.queue.waiting}건)
                               </div>
                             )}
-                            <p style={{ fontSize: 11.5, lineHeight: 1.55, color: 'var(--sub)', marginTop: 7 }}>
+                            <p style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--sub)', marginTop: 8 }}>
                               {view.note}
                             </p>
                             {/* 연락처 없이 접수한 사람이 마음을 바꿀 길 — 종전에는 이 카드에 버튼이
@@ -2205,7 +2205,7 @@ export default function ChatWidget({
                               <button
                                 onClick={addContact}
                                 aria-label={`접수번호 ${handoff.ticket.id}에 연락처 남기기`}
-                                style={{ ...chipStyle, marginTop: 8, padding: '7px 12px', minHeight: 34 }}
+                                style={{ ...chipStyle, marginTop: 8, padding: '8px 12px', minHeight: 34 }}
                               >
                                 연락처 남기기
                               </button>
@@ -2218,12 +2218,12 @@ export default function ChatWidget({
 
                     {/* 답변 평가 — 근거가 붙은 답변에만 묻는다(인사·오류 안내에는 묻지 않는다). */}
                     {!mine && m.citation && (
-                      <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 11.5, color: 'var(--mut)' }}>
+                      <div style={{ marginTop: 8, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 13, color: 'var(--mut)' }}>
                         {vote === undefined && (
                           <>
                             <span>도움이 됐나요?</span>
-                            <button onClick={() => rate(m, 'up')} aria-label="이 답변이 도움이 되었습니다" style={{ ...chipStyle, padding: '4px 9px', minHeight: 26 }}><WIcon name="thumb" size={14} /></button>
-                            <button onClick={() => rate(m, 'down')} aria-label="이 답변이 도움이 되지 않았습니다" style={{ ...chipStyle, padding: '4px 9px', minHeight: 26 }}><WIcon name="thumb" size={14} flip /></button>
+                            <button onClick={() => rate(m, 'up')} aria-label="이 답변이 도움이 되었습니다" style={{ ...chipStyle, padding: '4px 8px', minHeight: 26 }}><WIcon name="thumb" size={14} /></button>
+                            <button onClick={() => rate(m, 'down')} aria-label="이 답변이 도움이 되지 않았습니다" style={{ ...chipStyle, padding: '4px 8px', minHeight: 26 }}><WIcon name="thumb" size={14} flip /></button>
                           </>
                         )}
                         {/*
@@ -2239,7 +2239,7 @@ export default function ChatWidget({
                               onClick={() => rate(m, vote.verdict)}
                               aria-label={vote.verdict === 'up' ? '도움됨 평가 다시 보내기' : '도움 안 됨 평가 다시 보내기'}
                               // 복구 동작이라 평가 칩(26px)보다 큰 손가락 목표를 준다 — 「다시 보내기」와 같은 규격.
-                              style={{ ...chipStyle, padding: '7px 12px', minHeight: 34, color: 'var(--danger)', borderColor: 'var(--danger)' }}
+                              style={{ ...chipStyle, padding: '8px 12px', minHeight: 34, color: 'var(--danger)', borderColor: 'var(--danger)' }}
                             >
                               다시 시도
                             </button>
@@ -2264,7 +2264,7 @@ export default function ChatWidget({
                           ) : handoff?.key !== m.key ? (
                             <button
                               onClick={() => openHandoff(m.key)}
-                              style={{ ...chipStyle, padding: '4px 11px', minHeight: 26 }}
+                              style={{ ...chipStyle, padding: '4px 12px', minHeight: 26 }}
                             >
                               상담사 연결하기
                             </button>
@@ -2281,13 +2281,13 @@ export default function ChatWidget({
             {/* 타이핑 인디케이터 — 답변을 만드는 동안 멈춘 것처럼 보이지 않게 한다. */}
             {busy && (
               <div className="gw-rise" style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-                <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--brand)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11.5, fontWeight: 800, flexShrink: 0 }}>
+                <span aria-hidden="true" style={{ width: 26, height: 26, borderRadius: '50%', background: 'var(--brand)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, flexShrink: 0 }}>
                   {avatarChar}
                 </span>
                 <div
                   role="status"
                   aria-label="답변을 작성하고 있습니다"
-                  style={{ background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-card)', borderRadius: 14, borderBottomLeftRadius: 4, padding: '12px 14px', display: 'flex', gap: 4, alignItems: 'center' }}
+                  style={{ background: 'var(--surface)', border: '1px solid var(--line)', boxShadow: 'var(--shadow-card)', borderRadius: 8, borderBottomLeftRadius: 4, padding: '12px 12px', display: 'flex', gap: 4, alignItems: 'center' }}
                 >
                   <span className="gw-dot" /><span className="gw-dot" /><span className="gw-dot" />
                 </div>
@@ -2298,7 +2298,7 @@ export default function ChatWidget({
 
           {/* ── 빠른 답장(등록된 FAQ 질문 그대로) ── */}
           {showStarters && (
-            <div style={{ padding: '10px 14px 0', background: 'var(--surface)', borderTop: '1px solid var(--line)' }}>
+            <div style={{ padding: '8px 12px 0', background: 'var(--surface)', borderTop: '1px solid var(--line)' }}>
               <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--sub)', marginBottom: 8 }}>추천 질문</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {starters.map((q) => (
@@ -2314,9 +2314,9 @@ export default function ChatWidget({
               role="status"
               aria-live="polite"
               style={{
-                display: 'flex', gap: 7, alignItems: 'center', background: 'var(--warn-50)',
-                borderTop: '1px solid var(--line)', color: 'var(--warn)', padding: '9px 14px',
-                fontSize: 11.5, fontWeight: 600, lineHeight: 1.45,
+                display: 'flex', gap: 8, alignItems: 'center', background: 'var(--warn-50)',
+                borderTop: '1px solid var(--line)', color: 'var(--warn)', padding: '8px 12px',
+                fontSize: 13, fontWeight: 600, lineHeight: 1.45,
               }}
             >
               <WIcon name="offline" size={14} />
@@ -2325,7 +2325,7 @@ export default function ChatWidget({
           )}
 
           {/* ── 입력 ── */}
-          <div style={{ display: 'flex', gap: 8, padding: '12px 14px 8px', background: 'var(--surface)', borderTop: showStarters || offline ? 'none' : '1px solid var(--line)' }}>
+          <div style={{ display: 'flex', gap: 8, padding: '12px 12px 8px', background: 'var(--surface)', borderTop: showStarters || offline ? 'none' : '1px solid var(--line)' }}>
             <input
               ref={inputRef}
               value={input}
@@ -2338,7 +2338,7 @@ export default function ChatWidget({
               // 들어온 순간 읽혀야 한다(눈으로 보는 사람에게는 칸 아래에 늘 떠 있다). DS 45-2
               aria-describedby={input.length > COUNT_FROM ? 'gw-count gw-pii' : 'gw-pii'}
               // 초점 표시(outline)를 지우지 않는다 — globals.css 의 :focus-visible 가 그린다(DS 14-2).
-              style={{ flex: 1, minWidth: 0, border: `1px solid ${tooLong ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 999, padding: '11px 15px', fontSize: 16, color: 'var(--ink)', background: 'var(--bg)' }}
+              style={{ flex: 1, minWidth: 0, border: `1px solid ${tooLong ? 'var(--danger)' : 'var(--line-2)'}`, borderRadius: 999, padding: '12px 16px', fontSize: 15, color: 'var(--ink)', background: 'var(--bg)' }}
             />
             <button
               onClick={send}
@@ -2355,17 +2355,17 @@ export default function ChatWidget({
             <div
               id="gw-count"
               role={tooLong ? 'alert' : undefined}
-              style={{ padding: '0 16px 2px', background: 'var(--surface)', fontSize: 11, fontWeight: 600, textAlign: 'right', color: tooLong ? 'var(--danger)' : 'var(--mut)' }}
+              style={{ padding: '0 16px 2px', background: 'var(--surface)', fontSize: 13, fontWeight: 600, textAlign: 'right', color: tooLong ? 'var(--danger)' : 'var(--mut)' }}
             >
               {tooLong
                 ? `한 번에 ${MAX_INPUT_LEN}자까지 보낼 수 있습니다 (현재 ${input.length}자)`
                 : `${input.length} / ${MAX_INPUT_LEN}자`}
             </div>
           )}
-          <div style={{ padding: '0 14px 10px', background: 'var(--surface)', fontSize: 12, lineHeight: 1.5, color: 'var(--sub)', textAlign: 'center' }}>
+          <div style={{ padding: '0 12px 8px', background: 'var(--surface)', fontSize: 13, lineHeight: 1.5, color: 'var(--sub)', textAlign: 'center' }}>
             <p style={{ margin: 0 }}>{agentOn ? '상담 담당에게 전달됩니다. 상담이 끝나면 AI가 이어서 안내합니다.' : tenant?.aiNotice || 'AI 자동응답입니다. 정확한 확인이 필요하면 상담사 전환을 요청해 주세요.'}</p>
             {/* 테넌트가 바꿀 수 없는 자리에 둔다 — 고원이 방침으로 한 약속이지 고객사 문구가 아니다. */}
-            <p id="gw-pii" style={{ margin: '3px 0 0' }}>{SENSITIVE_INPUT_NOTICE}</p>
+            <p id="gw-pii" style={{ margin: '4px 0 0' }}>{SENSITIVE_INPUT_NOTICE}</p>
           </div>
         </div>
       )}

@@ -22,8 +22,8 @@ const STATUS: Record<Ticket['status'], [string, string, string]> = {
 };
 const closed = (s: Ticket['status']) => s === 'resolved' || s === 'canceled';
 const time = (iso: string) => new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const btn = (bg: string, color = '#fff'): CSSProperties => ({ background: bg, color, border: 0, borderRadius: 10, padding: '10px 16px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' });
-const head: CSSProperties = { padding: '13px 16px', fontWeight: 600, fontSize: 16, borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 58 };
+const btn = (bg: string, color = '#fff'): CSSProperties => ({ background: bg, color, border: 0, borderRadius: 8, padding: '8px 16px', fontWeight: 600, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' });
+const head: CSSProperties = { padding: '12px 16px', fontWeight: 600, fontSize: 15, borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, minHeight: 58 };
 
 export default function InboxPanel({ headers, onChanged }: { headers: (json?: boolean) => Record<string, string>; onChanged: () => void }) {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -127,13 +127,13 @@ export default function InboxPanel({ headers, onChanged }: { headers: (json?: bo
 @media (max-width:1100px){.ib-root{grid-template-columns:240px minmax(0,1fr)}.ib-side{display:none}}
 @media (max-width:720px){.ib-root{grid-template-columns:1fr;height:auto}.ib-list{max-height:220px;border-right:0;border-bottom:1px solid var(--line)}.ib-mid{height:560px}}`}</style>
       <div className="ib-list">
-        <div style={head}>상담함<span style={{ background: '#C2410C', color: '#fff', borderRadius: 999, padding: '2px 10px', fontSize: 13 }}>대기 {waiting}</span></div>
+        <div style={head}>상담함<span style={{ background: '#C2410C', color: '#fff', borderRadius: 999, padding: '2px 8px', fontSize: 13 }}>대기 {waiting}</span></div>
         {sorted.map((t) => (
           <button key={t.id} type="button" className="ib-item" aria-current={t.id === curId ? 'true' : undefined} onClick={() => setSel(t.id)}>
-            <span style={{ fontSize: 12, fontWeight: 600, borderRadius: 6, padding: '2px 8px', marginRight: 6, background: STATUS[t.status][1], color: STATUS[t.status][2] }}>{STATUS[t.status][0]}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, borderRadius: 4, padding: '2px 8px', marginRight: 6, background: STATUS[t.status][1], color: STATUS[t.status][2] }}>{STATUS[t.status][0]}</span>
             <b>{t.id}</b>
             <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.thread?.at(-1)?.text || t.message || '내용 없음'}</span>
-            <span style={{ fontSize: 12.5, color: 'var(--mut)' }}>{time(t.createdAt)}</span>
+            <span style={{ fontSize: 13, color: 'var(--mut)' }}>{time(t.createdAt)}</span>
           </button>
         ))}
       </div>
@@ -145,12 +145,12 @@ export default function InboxPanel({ headers, onChanged }: { headers: (json?: bo
             <button type="button" style={btn('var(--brand-50)', 'var(--brand-600)')} disabled={busy} onClick={() => call('/api/admin/escalations', 'PATCH', { id: cur.id, status: 'resolved', baseRev: cur.rev }, '상담을 완료했습니다. 연락처는 파기됩니다.')}>상담 완료</button>
           )}
         </div>
-        <div ref={logRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--bg)', padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div ref={logRef} style={{ flex: 1, minHeight: 0, overflow: 'auto', background: 'var(--bg)', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           {cur.message && <Bubble text={cur.message} at={cur.createdAt} />}
           {(cur.thread ?? []).map((m) => <Bubble key={m.id} mine={m.from === 'agent'} text={m.text} at={m.at} />)}
         </div>
         {hint && !closed(cur.status) && (
-          <div style={{ borderTop: '2px solid #FF5A1F', background: '#FFF3EC', padding: '11px 14px', display: 'flex', gap: 12, alignItems: 'center', fontSize: 14, lineHeight: 1.55, color: '#0B1B33' }}>
+          <div style={{ borderTop: '2px solid #FF5A1F', background: '#FFF3EC', padding: '12px 12px', display: 'flex', gap: 12, alignItems: 'center', fontSize: 14, lineHeight: 1.55, color: '#0B1B33' }}>
             <div style={{ flex: 1, minWidth: 0, maxHeight: 96, overflow: 'auto' }}>
               <b style={{ color: '#C2410C', fontWeight: 600 }}>자료에서 찾은 답 후보</b><br />{hint.answer}<br />
               <span style={{ color: '#5A6A85' }}>근거: {hint.source}</span>
@@ -159,13 +159,13 @@ export default function InboxPanel({ headers, onChanged }: { headers: (json?: bo
           </div>
         )}
         {closed(cur.status) ? (
-          <p style={{ padding: 14, color: 'var(--mut)', borderTop: '1px solid var(--line)' }}>끝난 상담입니다. 대화는 {days}일 뒤 지워집니다.</p>
+          <p style={{ padding: 12, color: 'var(--mut)', borderTop: '1px solid var(--line)' }}>끝난 상담입니다. 대화는 {days}일 뒤 지워집니다.</p>
         ) : (
           <div style={{ display: 'flex', gap: 8, padding: 12, borderTop: '1px solid var(--line)' }}>
             <textarea aria-label="답장 입력" placeholder="답장을 입력하세요" value={draft} maxLength={1000} rows={2}
               onChange={(e) => { setDraft(e.target.value); keyRef.current = ''; }}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }}
-              style={{ flex: 1, minWidth: 0, resize: 'none', border: '1px solid var(--line-2)', borderRadius: 10, padding: '9px 12px', font: 'inherit', background: 'var(--surface)', color: 'var(--ink)' }} />
+              style={{ flex: 1, minWidth: 0, resize: 'none', border: '1px solid var(--line-2)', borderRadius: 8, padding: '8px 12px', font: 'inherit', background: 'var(--surface)', color: 'var(--ink)' }} />
             <button type="button" style={{ ...btn('var(--brand)'), opacity: draft.trim() ? 1 : 0.55 }} disabled={busy || !draft.trim()} onClick={send}>보내기</button>
           </div>
         )}
@@ -175,10 +175,10 @@ export default function InboxPanel({ headers, onChanged }: { headers: (json?: bo
       <aside className="ib-side">
         <div style={head}>고객 정보</div>
         {([['연락처', cur.contact || '남기지 않음'], ['고객사', cur.tenantLabel || '-'], ['접수 시각', time(cur.createdAt)], ['대화 보관', `상담 완료 후 ${days}일`]] as const).map(([k, v]) => (
-          <div key={k} style={{ padding: '10px 16px', fontWeight: 600, overflowWrap: 'anywhere' }}><div style={{ fontSize: 12.5, fontWeight: 400, color: 'var(--mut)' }}>{k}</div>{v}</div>
+          <div key={k} style={{ padding: '8px 16px', fontWeight: 600, overflowWrap: 'anywhere' }}><div style={{ fontSize: 13, fontWeight: 400, color: 'var(--mut)' }}>{k}</div>{v}</div>
         ))}
         {asked && (
-          <div style={{ padding: '10px 16px' }}>
+          <div style={{ padding: '8px 16px' }}>
             <button type="button" style={btn('#C2410C')} disabled={busy} onClick={saveAsMaterial}>이 답을 자료로 저장</button>
           </div>
         )}
@@ -190,8 +190,8 @@ export default function InboxPanel({ headers, onChanged }: { headers: (json?: bo
 function Bubble({ text, at, mine }: { text: string; at: string; mine?: boolean }) {
   return (
     <div style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '82%' }}>
-      <div style={{ background: mine ? 'var(--brand)' : 'var(--surface)', color: mine ? '#fff' : 'var(--ink)', border: mine ? 0 : '1px solid var(--line)', borderRadius: 14, padding: '10px 14px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</div>
-      <div style={{ fontSize: 11.5, color: 'var(--mut)', marginTop: 3, textAlign: mine ? 'right' : 'left' }}>{time(at)}</div>
+      <div style={{ background: mine ? 'var(--brand)' : 'var(--surface)', color: mine ? '#fff' : 'var(--ink)', border: mine ? 0 : '1px solid var(--line)', borderRadius: 8, padding: '8px 12px', lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</div>
+      <div style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4, textAlign: mine ? 'right' : 'left' }}>{time(at)}</div>
     </div>
   );
 }

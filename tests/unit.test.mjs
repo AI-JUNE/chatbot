@@ -1768,7 +1768,7 @@ test('랜딩 섹션 메뉴가 좁은 화면에서 사라지지 않는다 (DS 13-
   for (const prop of ['max-width', 'padding', 'height:62px']) {
     assert.ok(topin.includes(prop), `상단바 ${prop} 가 클래스에 없다`);
   }
-  assert.match(mq, /\.lp-topin\{[^}]*padding:10px 22px 8px/, '두 줄 상단바의 세로 여백이 없다');
+  assert.match(mq, /\.lp-topin\{[^}]*padding:8px 20px 8px/, '두 줄 상단바의 세로 여백이 없다');
   // 메뉴 칩은 전부 링크라 Tab 으로 닿는다 — 스크롤 영역에 별도 tabindex 를 두지 않는다(DS 9-1 단서).
   assert.match(page, /<nav aria-label="주요 섹션" className="lp-nav">/, '메뉴 랜드마크 이름이 사라졌다');
 });
@@ -5235,7 +5235,7 @@ test('랜딩 섹션이 전면 띠 + 본문 폭 두 겹이고 흰 면/바탕 면�
 
   // 띠와 본문 폭이 **다른 요소**다 — 한 상자가 둘을 겸하면 바탕색이 좌우 여백에서 끊긴다.
   assert.match(css, /\n\.lp-sec\{padding:96px 0\}/, '기준 원본의 섹션 리듬(96px)이 아니다');
-  assert.match(css, /\.lp-wrap,\.lg-wrap\{max-width:1080px;margin:0 auto;padding:0 22px\}/, '본문 폭이 한 벌에서 오지 않는다');
+  assert.match(css, /\.lp-wrap,\.lg-wrap\{max-width:1080px;margin:0 auto;padding:0 20px\}/, '본문 폭이 한 벌에서 오지 않는다');
   assert.match(css, /@media \(max-width:900px\)\{\n  \.lp-sec\{padding:64px 0\}\n\}/, '좁은 화면 리듬(기준 원본 64px)이 없다');
   // 그 규칙은 기본값보다 **뒤에** 있어야 이긴다(미디어 쿼리는 특이도를 더하지 않는다).
   assert.ok(css.indexOf('.lp-sec{padding:64px 0}') > css.indexOf('\n.lp-sec{padding:96px 0}'), '좁은 화면 리듬이 기본값보다 앞에 있다');
@@ -5294,8 +5294,8 @@ test('랜딩 제목 블록이 한 규격에서 오고 글자 규격이 인라인
   // 기준 원본 `.sec-h{max-width:680px;margin-bottom:36px}` — 종전에는 리드 폭 620·640·없음,
   // 제목 아래 간격 24·26·30px 이 자리마다 인라인으로 적혀 있었다.
   assert.match(css, /\.lp-sech\{max-width:680px;margin-bottom:36px\}/, '제목 블록 규격이 없다');
-  assert.match(css, /\.lp-sech h2\{font-size:clamp\(23px,3\.4vw,32px\)/, '섹션 제목 글자 규격이 CSS 에 없다');
-  assert.match(css, /\.lp-sech p\{font-size:15\.5px;color:var\(--sub\)/, '섹션 리드 규격이 CSS 에 없다');
+  assert.match(css, /\.lp-sech h2\{font-size:24px/, '섹션 제목 글자 규격이 CSS 에 없다');
+  assert.match(css, /\.lp-sech p\{font-size:15px;color:var\(--sub\)/, '섹션 리드 규격이 CSS 에 없다');
   assert.match(css, /\.lp-kicker,\.lg-eyebrow\{/, '섹션 이름표가 약관 화면과 같은 자를 보지 않는다');
   // 상수 사본이 돌아오지 않는다 — 돌아오면 자리마다 다시 갈라진다.
   for (const gone of ['const sectionLabel', 'const h2 = ', 'const lead = ']) {
