@@ -251,12 +251,33 @@ interface Piece {
 
 interface Unit { text: string; head: string; section: string }
 
+/**
+ * 01-01: 기호 없이 적은 제목 줄(「포장과 배달」 다음 줄에 「모든 메뉴를 포장할 수 있습니다.」) — 홈페이지 글을 그대로 붙이면 흔한 꼴인데
+ * 제목 줄이 낱말에 가장 잘 맞아 「포장 가능한가요」에 제목만 답으로 나갔다. 아래를 모두 지킬 때만 제목으로 본다.
+ * - 짧고 숫자와 문장 부호가 없으며, 문장이나 「주차 가능」, 「배달 불가」 같은 답 꼴로 끝나지 않는다.
+ * - 글의 처음이거나, 앞이 빈 줄이거나, 앞 줄이 문장으로 끝난다(이름만 늘어놓은 목록의 가운데 줄은 아니다).
+ * - 다음 글 줄이 더 길고, 문장으로 끝나거나 숫자(시각, 금액, 대수)가 있다. 그래서 답은 늘 그 제목 아래에 실제로 적힌 글이다.
+ * 기호 없는 제목은 어디까지가 그 아래 글인지 분명하지 않아, 글이 나온 뒤 빈 줄을 만나면 끝낸다.
+ */
+const PLAIN_HEAD = /^[가-힣a-z][가-힣a-z ,/&·]{1,17}$/i;
+const PLAIN_HEAD_ANSWER = /(다|요|까|죠|음|함|됨|가능|불가|무료|유료|완비|금지|환영|휴무|휴진|무휴|제공|필수|별도|포함|제외|마감|품절)$/;
+const SENTENCE_END = /(다|요|니다)[.!]?$|[.!]$/;
+function plainHeadingAt(lines: string[], i: number): string | null {
+  const t = lines[i].trim();
+  if (!PLAIN_HEAD.test(t) || PLAIN_HEAD_ANSWER.test(t)) return null;
+  const prev = i > 0 ? lines[i - 1].trim() : '';
+  if (prev && !SENTENCE_END.test(prev)) return null;
+  const next = lines.slice(i + 1).find((l) => l.trim())?.trim() ?? '';
+  return next.length > t.length && (SENTENCE_END.test(next) || /\d/.test(next)) ? t : null;
+}
+
 /** 제목 없는 글을 줄과 문장으로 나눈다. 조건·예외 문장과 「:」 뒤 목록은 앞 덩이에 붙인다. */
 function unitsOf(block: string): Unit[] {
   const units: Unit[] = [];
   const lines = block.split('\n');
   let head = '';
   let sectionAt = 0;
+  let plain = false;
   const closeSection = () => {
     const section = units.slice(sectionAt).map((u) => u.text).join('\n');
     for (const u of units.slice(sectionAt)) u.section = section;
@@ -264,11 +285,16 @@ function unitsOf(block: string): Unit[] {
   };
   lines.forEach((line, li) => {
     const t = line.trim();
-    if (!t) return;
-    const label = labelHeadingAt(lines, li);
+    if (!t) {
+      if (plain && units.length > sectionAt) { closeSection(); head = ''; plain = false; }
+      return;
+    }
+    const marked = labelHeadingAt(lines, li);
+    const label = marked ?? plainHeadingAt(lines, li);
     if (label) {
       closeSection();
       head = label;
+      plain = !marked;
       return;
     }
     const sentences = t.split(/(?<=[.!?。])\s+/).map((s) => s.trim()).filter(Boolean);
