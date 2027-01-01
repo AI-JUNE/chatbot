@@ -5257,7 +5257,7 @@ export default function AdminPage() {
       {tab === 'dash' && (
         <div className="ac-dash">
           <section className="ac-dash-head">
-            <h2 style={{ ...S.h2, marginRight: 'auto' }}>오늘 응대 현황</h2>
+            <h2 style={{ ...S.h2, marginRight: 'auto' }}>상담 현황</h2>
             <SyncStatus at={escSyncAt} onRefresh={() => loadEsc()} />
             <details className="ac-data">
               <summary>자료 관리</summary>
