@@ -164,6 +164,29 @@ function readIfExists(p: string): string | null {
 
 let tmpSeq = 0;
 
+/** 지금 파일을 `.bak` 로 복사한다. 실패해도 본 저장은 막지 않는다(사본은 보조 수단). */
+function copyToBackup(ns: string, p: string): void {
+  try {
+    withRetry(() => fs.copyFileSync(p, backupPathFor(ns)));
+  } catch (e) {
+    // 처음 쓰는 파일이면 복사할 것이 없다.
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+    try {
+      log('warn', 'storage', { ns, op: 'backup-copy', error: describeError(e) });
+    } catch {
+      /* 로깅 실패 무시 */
+    }
+    // 개인정보 사본을 새로 쓰지 못했으면 옛 내용을 남기지 않는다.
+    if (NAMESPACES[ns]?.pii) {
+      try {
+        fs.unlinkSync(backupPathFor(ns));
+      } catch {
+        /* 지울 수 없으면 다음 저장 때 다시 덮는다 */
+      }
+    }
+  }
+}
+
 /** 직전 저장본 경로 — 본 파일 옆에 한 벌만 둔다. */
 export function backupPathFor(ns: string): string {
   return `${filePathFor(ns)}.bak`;
@@ -211,19 +234,11 @@ class FileDriver implements StorageDriver {
       } finally {
         fs.closeSync(fd);
       }
-      try {
-        withRetry(() => fs.copyFileSync(p, backupPathFor(ns)));
-      } catch (e) {
-        // 처음 쓰는 파일이면 복사할 것이 없다. 그 밖의 실패도 본 저장을 막지 않는다(사본은 보조 수단).
-        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
-          try {
-            log('warn', 'storage', { ns, op: 'backup-copy', error: describeError(e) });
-          } catch {
-            /* 로깅 실패 무시 */
-          }
-        }
-      }
+      // 개인정보 파일은 사본을 새 내용과 같게 둔다. 직전 저장본을 남기면 지운 연락처와 대화가 사본에 남는다.
+      const mirror = Boolean(NAMESPACES[ns]?.pii);
+      if (!mirror) copyToBackup(ns, p);
       withRetry(() => fs.renameSync(tmp, p));
+      if (mirror) copyToBackup(ns, p);
     } catch (e) {
       try {
         fs.unlinkSync(tmp);

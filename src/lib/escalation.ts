@@ -10,7 +10,7 @@ import { maskPii, mergeKinds } from '@/lib/pii';
 import { SUMMARY_TEXT_LEN, TICKET_CONTACT_LEN, TICKET_MESSAGE_LEN, TICKET_NOTE_LEN, clip, cut } from '@/lib/limits';
 import { isReadableInstant, readInstant } from '@/lib/kst';
 import { envNumber } from '@/lib/num';
-import { loadJson, scheduleSave } from '@/lib/storage';
+import { loadJson, saveNow, scheduleSave } from '@/lib/storage';
 import { isSharedSessionKey } from '@/lib/session';
 import { revOf } from '@/lib/rev';
 import { notifyTicketCreated } from '@/lib/notify';
@@ -116,6 +116,8 @@ export interface EscalationTicket {
   summary?: string;
   createdAt: string;
   updatedAt: string;
+  /** 완료, 취소한 시각(ISO). 30일은 여기서 센다. 다시 열면 지운다. 옛 저장분에는 없다(`updatedAt` 으로 센다). */
+  closedAt?: string;
 }
 
 /** 원인 상세 문자열을 Core 사유 코드로 매핑한다(알 수 없으면 정책 처리 대상으로 본다). */
@@ -150,8 +152,10 @@ export function exportTickets(): TicketSnapshot {
   return { version: 1, savedAt: now(), seq, tickets: listTickets().reverse() };
 }
 
+/** 접수는 바로 쓴다. 접수번호를 알려 준 직후 서버가 꺼져도 남아야 한다. 저장이 꺼진 설치에서는 아무것도 쓰지 않는다. */
 function persist(): void {
   scheduleSave(TICKETS_NS, exportTickets);
+  saveNow(TICKETS_NS);
 }
 
 /** 스냅샷 복원. 형식이 어긋난 항목은 건너뛰고 개수를 돌려준다. */
@@ -234,6 +238,7 @@ export function importTickets(input: unknown): { ok: true; count: number } | { o
       // 시각 칸은 **읽을 수 있을 때만** 들고 온다 (DS 54-3) — 접수 큐·상세 서랍이 그대로 그린다.
       createdAt: readInstant(c.createdAt, now()),
       updatedAt: readInstant(c.updatedAt, now()),
+      ...(isClosedStatus(c.status) && isReadableInstant(c.closedAt) ? { closedAt: readInstant(c.closedAt, now()) } : {}),
     };
     restored.push(entry);
   }
@@ -346,7 +351,7 @@ export function purgeThreads(at: number = Date.now()): number {
   let purged = 0;
   for (const t of tickets) {
     if (!isClosedStatus(t.status) || !(t.thread || t.message || t.summary || t.note)) continue;
-    if (at - Date.parse(t.updatedAt) < limit) continue;
+    if (at - Date.parse(t.closedAt ?? t.updatedAt) < limit) continue;
     delete t.thread;
     delete t.summary;
     delete t.note;
@@ -430,6 +435,7 @@ export function getTicket(id: string): EscalationTicket | undefined {
 export function getTicketForSession(id: string, sessionId: string): EscalationTicket | undefined {
   const sid = String(sessionId || '').trim();
   if (!sid || isSharedSessionKey(sid)) return undefined;
+  purgeThreads();
   const t = tickets.find((x) => x.id === id);
   if (!t || !safeEqual(t.sessionId, sid)) return undefined;
   return { ...t };
@@ -511,7 +517,13 @@ export function updateTicket(id: string, patch: { status?: EscalationStatus; not
   }
   if (patch.status !== undefined) {
     if (!ESCALATION_STATUSES.includes(patch.status)) return { ok: false, error: BAD_STATUS_MESSAGE };
+    const wasClosed = isClosedStatus(t.status);
     t.status = patch.status;
+    if (!isClosedStatus(t.status)) delete t.closedAt;
+    else if (!wasClosed) t.closedAt = now();
+  } else if (isClosedStatus(t.status) && !t.closedAt) {
+    // 옛 저장분의 끝난 접수에 메모를 고치면 `updatedAt` 이 새로워진다. 끝낸 시각을 먼저 적어 둔다.
+    t.closedAt = t.updatedAt;
   }
   if (patch.note !== undefined) t.note = clip(String(patch.note).trim(), TICKET_NOTE_LEN) || undefined;
   // 상담이 끝났으면(완료·취소) 연락처를 그 자리에서 파기한다 — 방침 4조가 약속한 「지체 없이」다.
@@ -573,3 +585,5 @@ export function resetTickets(): void {
   if (!r.ok) return;
   if (importTickets(r.data).ok) purgeThreads();
 })();
+// 아무도 접수를 열지 않는 서버에서도 보관 기간이 지난 것은 지운다. 한 시간마다 본다.
+(setInterval(() => purgeThreads(), 3_600_000) as unknown as { unref?: () => void }).unref?.();
