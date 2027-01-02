@@ -144,10 +144,10 @@ export default function MonthlyReportPanel({ get, download, downloading }: {
       {r && (
         <>
           <div className="ac-kpi" style={{ marginBottom: 16 }}>
-            <Kpi label="문의 수" value={count(r.turns)} note="고객이 챗봇에 보낸 메시지" />
+            <Kpi label="문의 수" value={`${count(r.turns)}건`} note="고객이 챗봇에 보낸 메시지" />
             <Kpi label="자료로 답한 비율" value={r.answeredRate === null ? '해당 없음' : `${Math.round(r.answeredRate * 1000) / 10}%`} note={r.turns ? `${count(r.answered)}건 / ${count(r.turns)}건` : '문의가 없습니다'} />
-            <Kpi label="답하지 못한 문의" value={count(r.unanswered)} note="기본 안내로 끝난 문의" />
-            <Kpi label="상담원 연결 접수" value={count(r.tickets)} note="새로 만들어진 접수" />
+            <Kpi label="답하지 못한 문의" value={`${count(r.unanswered)}건`} note="기본 안내로 끝난 문의" />
+            <Kpi label="상담사 전환 접수" value={`${count(r.tickets)}건`} note="새로 만들어진 접수" />
           </div>
           <Table title="답하지 못한 질문과 FAQ 제안" head={['질문', '횟수', '마지막으로 받은 시각', '제안']}
             rows={r.questions.map((q) => [q.question, q.count, kstMinute(q.lastAt), q.count >= 2 ? 'FAQ 추가 권장' : '내용 확인 후 결정'])}
@@ -155,9 +155,9 @@ export default function MonthlyReportPanel({ get, download, downloading }: {
           {r.questionGroups > r.questions.length && (
             <p style={{ fontSize: 13, color: 'var(--mut)', margin: '-8px 0 16px' }}>질문 {count(r.questionGroups)}종 중 자주 온 {count(r.questions.length)}종을 표시했습니다.</p>
           )}
-          <Table title="상담원 연결 사유" head={['사유', '건수']} rows={r.byReason.map((x) => [x.label, x.count])} none="이 달에 새로 만들어진 상담원 연결 접수가 없습니다." />
+          <Table title="상담사 전환 사유" head={['사유', '건수']} rows={r.byReason.map((x) => [x.label, x.count])} none="이 달에 새로 만들어진 상담사 전환 접수가 없습니다." />
           <Table title="답변 근거" head={['근거', '건수']} rows={r.bySource.map((x) => [x.label, x.count])} none="이 달에 집계된 문의가 없습니다." />
-          <Table title="날짜별" head={['날짜', '문의 수', '상담원 연결 접수']} rows={r.daily.map((d) => [d.date, d.turns, d.tickets])} none="이 달에 집계된 날이 없습니다." />
+          <Table title="날짜별" head={['날짜', '문의 수', '상담사 전환 접수']} rows={r.daily.map((d) => [d.date, d.turns, d.tickets])} none="이 달에 집계된 날이 없습니다." />
           <section style={{ ...card, padding: '12px 16px' }} aria-label="집계 기준">
             <h2 style={{ ...h2, fontSize: 13, marginBottom: 6 }}>집계 기준</h2>
             <ul style={{ fontSize: 13, color: 'var(--sub)', paddingLeft: 16, display: 'grid', gap: 4 }}>

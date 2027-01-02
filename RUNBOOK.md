@@ -20,7 +20,7 @@ curl -s https://chatbot-gowon.vercel.app/api/health | jq
 | `status` | `ok` | `degraded`면 저장소 오류 → §1-1 |
 | `dependencies.storage.driver` | `file`(단일서버) / `memory` | 예상과 다르면 `STORAGE_DRIVER` 확인 |
 | `dependencies.storage.namespaces[].health` | `ok` 또는 `empty` | `error`면 `lastError` 확인, `readonly`면 Vercel 정상(백업 API 사용) |
-| `dependencies.tenants[].entries` | 이음 `10` | 0이거나 `skipped>0`이면 FAQ 적재 실패 → 관리 콘솔 "테넌트 지식" 탭에서 사유 확인 |
+| `dependencies.tenants[].entries` | 이음 `10` | 0이거나 `skipped>0`이면 FAQ 적재 실패 → 관리 콘솔 "고객사 자료" 메뉴에서 사유 확인 |
 | `dependencies.tenants[].ctaFromEnv` | 운영 `true` | `false`면 신청 버튼이 코드 기본값 → `EUM_APPLY_URL` 미설정 |
 
 응답 헤더/로그 상관관계 키는 `x-request-id`. 고객 문의 시 이 값을 받아 로그에서 바로 찾는다.
@@ -57,7 +57,7 @@ SMOKE_BASE_URL=https://<미리보기>.vercel.app npm run smoke   # 배포 직후
 `ADMIN_PERSIST=false`(전체 저장 끄기) · `ADMIN_PERSIST_FILE`(admin 경로 지정, 하위 호환).
 
 > Vercel 런타임은 파일시스템이 읽기전용·휘발성이다. 이 경우 저장은 실패하지만 **조용히 넘어가지 않는다** —
-> 상태가 `readonly`로 표시되고(`/api/health`, `/admin` → 감사 로그 탭 → 저장소 상태) 서비스는 메모리로 계속 동작한다.
+> 상태가 `readonly`로 표시되고(`/api/health`, `/admin` → 작업 기록 메뉴 → 저장소 상태) 서비스는 메모리로 계속 동작한다.
 > **Vercel 환경의 유일한 백업 수단은 `/api/admin/backup` 스냅샷이다.**
 
 ### 1-1. 저장소가 `error` 상태일 때
@@ -243,7 +243,7 @@ DB 는 쓰지 않는다. 데이터 폴더에 JSON 파일로 저장한다(STORAGE
 <script src="https://<설치 주소>/embed.js" async></script>
 ```
 
-- 고객사 프리셋을 쓰는 경우 `data-tenant="<고객사 식별자>"` 를 더한다. 식별자는 소문자와 숫자만 되고, 한 글자라도 틀리면 상담창은 뜨지만 **기본 안내 자료**로 답한다. 관리 콘솔의 「설치」 화면이 맞는 줄을 보여 주니 복사해 쓴다.
+- 고객사 프리셋을 쓰는 경우 `data-tenant="<고객사 식별자>"` 를 더한다. 식별자는 소문자와 숫자만 되고, 한 글자라도 틀리면 상담창은 뜨지만 **기본 안내 자료**로 답한다. 관리 콘솔의 「상담창 설치」 화면이 맞는 줄을 보여 주니 복사해 쓴다.
 - 위치는 `data-position`(`left`, `right`), 여백은 `data-offset`, 쌓임 순서는 `data-z` 로 바꾼다.
 - 붙인 뒤 고객 홈페이지를 휴대폰과 PC 에서 열어 말풍선이 뜨고 답이 오는지 본다.
 

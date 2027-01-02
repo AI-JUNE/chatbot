@@ -997,7 +997,7 @@ test('랜딩이 근거 없는 성과 수치·타사 이름을 쓰지 않는다',
 
 test('설치 안내는 관리 콘솔 안에 있고 배포 주소를 하드코딩하지 않는다', () => {
   const s = read('src/app/admin/page.tsx');
-  assert.match(s, /\['install', '설치'\]/, '설치 탭이 등록돼야 한다');
+  assert.match(s, /\['install', '상담창 설치'\]/, '설치 탭이 등록돼야 한다');
   assert.match(s, /function installSnippet/, '설치 스니펫 생성 함수');
   assert.match(s, /window\.location\.origin/, '배포 주소는 현재 접속 주소를 써야 한다');
   assert.match(s, /INSTALL_OPTIONS/, '옵션 표');

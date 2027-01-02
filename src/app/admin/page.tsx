@@ -1742,7 +1742,7 @@ interface TurnView {
  *  원본은 `src/lib/intents.ts`(SOURCE_LABELS·CHANNEL_LABELS)이며 다운로드 파일도 그 값을 쓴다.
  *  콘솔은 lib 을 불러오지 않으므로(클라이언트 번들) 여기에 옮겨 적고 테스트가 두 사전을 맞춰 고정한다. */
 const SOURCE_VIEW_LABELS: Record<string, string> = {
-  rule: '시나리오 규칙',
+  rule: '답변 규칙',
   kb: '등록 자료',
   llm: 'AI 생성',
   context: '이어지는 대화',
@@ -2050,7 +2050,7 @@ function SettleNotes({ notes, open = false }: { notes: string[]; open?: boolean 
   if (notes.length === 0) return null;
   return (
     <details open={open} style={{ padding: '12px 16px', textAlign: 'left' }}>
-      <summary style={{ fontSize: 13, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준, 한계 {notes.length}건</summary>
+      <summary style={{ fontSize: 13, color: 'var(--mut)', cursor: 'pointer' }}>산출 기준 {notes.length}건</summary>
       <ul style={{ margin: '6px 0 0 16px', padding: 0, fontSize: 13, color: 'var(--sub)' }}>
         {notes.map((n, i) => <li key={i} style={{ marginBottom: 4 }}>{n}</li>)}
       </ul>
@@ -2139,10 +2139,10 @@ const PARTNER_STATUS_TONE: Record<PartnerView['status'], { background: string; c
 type TabKey = 'dash' | 'kb' | 'rules' | 'esc' | 'partner' | 'settle' | 'tenant' | 'test' | 'install' | 'audit' | 'report';
 
 const TAB_GROUPS: { group: string; tabs: readonly (readonly [TabKey, string])[] }[] = [
-  { group: '운영', tabs: [['dash', '운영 현황'], ['report', '월간 보고서'], ['esc', '상담사 전환 요청'], ['tenant', '테넌트 지식']] },
-  { group: '콘텐츠', tabs: [['kb', '답변 지식'], ['rules', '시나리오'], ['test', '응답 테스트']] },
-  { group: '사업', tabs: [['partner', '파트너 귀속'], ['settle', '정산 리포트']] },
-  { group: '설정', tabs: [['install', '설치'], ['audit', '감사 로그']] },
+  { group: '운영', tabs: [['dash', '운영 현황'], ['report', '월간 보고서'], ['esc', '상담사 전환 요청'], ['tenant', '고객사 자료']] },
+  { group: '콘텐츠', tabs: [['kb', '답변 지식'], ['rules', '답변 규칙'], ['test', '응답 테스트']] },
+  { group: '사업', tabs: [['partner', '파트너 관리'], ['settle', '수수료 정산']] },
+  { group: '설정', tabs: [['install', '상담창 설치'], ['audit', '작업 기록']] },
 ];
 
 /** 주소(해시)에 쓰는 탭 이름. 메뉴에 없는 값이 오면 대시보드로 되돌린다. */
@@ -2210,17 +2210,17 @@ function docTitle(tab: TabKey): string {
 
 /** 상단 헤더에 쓰는 탭 설명 — 이 화면에서 무엇을 하는지 한 줄로 알린다. */
 const TAB_DESC: Record<TabKey, string> = {
-  dash: '오늘 대화 집계와 최근 대화 목록.',
-  kb: '답변 근거로 쓰는 안내 자료의 등록과 수정.',
-  rules: '특정 표현에 정해진 답을 돌려주는 규칙 관리.',
+  dash: '전환 대기 요청, 답하지 못한 질문, 최근 대화.',
+  kb: '챗봇이 답할 때 쓰는 안내 자료의 등록과 수정.',
+  rules: '정해 둔 말이 들어오면 정해 둔 답을 보내는 규칙.',
   esc: '상담사 전환 요청의 접수 상태와 처리 이력.',
   partner: '파트너와 고객사, 유치 경로 관리.',
   settle: '월별 파트너 수수료 집계와 다운로드.',
-  tenant: '현재 배포본의 답변 근거 목록(읽기 전용).',
+  tenant: '고객사 상담창이 답할 때 쓰는 안내 자료(보기 전용).',
   test: '고객에게 나갈 답변과 근거를 사전에 확인.',
   install: '고객사 홈페이지에 상담창을 설치하는 방법.',
   audit: '변경자와 변경 내용의 기록.',
-  report: '월별 문의 수, 답변 비율, 상담원 연결, 답하지 못한 질문. 인쇄와 CSV.',
+  report: '월별 문의 수, 답변 비율, 상담사 전환, 답하지 못한 질문. 인쇄와 CSV.',
 };
 
 /** 내비게이션 아이콘 — 16px 뷰박스의 선 아이콘(현재 글자색을 따른다). */
@@ -2272,8 +2272,8 @@ function NavIcon({ tab }: { tab: TabKey }) {
 }
 
 // ---- 전역 검색(헤더) — 대화·안내 자료·규칙·상담사 전환 요청·고객사를 한 칸에서 찾아 그 화면으로 보낸다 ----
-type SearchKind = '화면' | '답변 지식' | '시나리오' | '상담사 전환 요청' | '최근 대화' | '고객사' | '파트너';
-const SEARCH_KIND_ORDER: SearchKind[] = ['화면', '상담사 전환 요청', '최근 대화', '답변 지식', '시나리오', '고객사', '파트너'];
+type SearchKind = '화면' | '답변 지식' | '답변 규칙' | '상담사 전환 요청' | '최근 대화' | '고객사' | '파트너';
+const SEARCH_KIND_ORDER: SearchKind[] = ['화면', '상담사 전환 요청', '최근 대화', '답변 지식', '답변 규칙', '고객사', '파트너'];
 /**
  * 종류별 최대 표시 수 — 목록이 화면을 덮지 않게 한다. 전체 상한은 두지 않는다(종전에는 12건이었다):
  * 종류가 일곱이라 목록은 이미 「7종 × (3건 + 모두 보기 1줄)」로 묶여 있고, 전체를 또 자르면
@@ -3794,14 +3794,14 @@ export default function AdminPage() {
           if (!stillWanted()) return true;
           if (!res.ok || !data.ok) {
             setSettleReport(null);
-            setSettleErr(data?.message || data?.error || '정산 리포트를 불러오지 못했습니다.');
+            setSettleErr(data?.message || data?.error || '수수료 정산을 불러오지 못했습니다.');
             return true;
           }
           setSettleReport(data.report as SettlementReportView);
         } catch {
           if (!stillWanted()) return true;
           setSettleReport(null);
-          setSettleErr('네트워크 오류로 정산 리포트를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          setSettleErr('네트워크 오류로 수수료 정산을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
         }
         return true;
       });
@@ -3830,7 +3830,7 @@ export default function AdminPage() {
     const qs = new URLSearchParams({ month: settleMonth, format: 'csv' });
     if (settlePartner) qs.set('partnerId', settlePartner);
     // downloadFile 은 아래에서 선언되지만, 이 함수는 사용자가 누를 때 실행되므로 그때는 이미 초기화돼 있다.
-    downloadFile(`/api/admin/settlement?${qs.toString()}`, '정산 리포트', `settlement-${settleMonth}.csv`);
+    downloadFile(`/api/admin/settlement?${qs.toString()}`, '수수료 정산', `settlement-${settleMonth}.csv`);
   };
 
   // ---- Audit ----
@@ -3941,13 +3941,13 @@ export default function AdminPage() {
       const data = await res.json();
       if (!data.ok || !data.tenant) {
         setTenantView(null);
-        setTenantErr(data.message || '테넌트 지식을 불러오지 못했습니다.');
+        setTenantErr(data.message || '고객사 자료를 불러오지 못했습니다.');
         return;
       }
       setTenantView(data.tenant as TenantDetailView);
     } catch {
       setTenantView(null);
-      setTenantErr('네트워크 오류로 테넌트 지식을 불러오지 못했습니다.');
+      setTenantErr('네트워크 오류로 고객사 자료를 불러오지 못했습니다.');
     } finally {
       setTenantBusy(false);
       release('tenant');
@@ -4756,7 +4756,7 @@ export default function AdminPage() {
       if (orphans > 0) {
         issues.push(
           `고객사 ${orphans}곳은 귀속 파트너가 이 파일에 없어 귀속을 그대로 두었습니다.`
-            + ' 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다. 파트너를 다시 등록하거나 귀속을 옮겨 주세요.',
+            + ' 수수료 정산에서 「수수료율 미설정」으로 합계에서 빠집니다. 파트너를 다시 등록하거나 귀속을 옮겨 주세요.',
         );
       }
       if (dupes > 0) {
@@ -5066,12 +5066,12 @@ export default function AdminPage() {
         run: () => { goTab('kb'); setKbCat(''); setKbQuery(e.question); },
       })), () => { goTab('kb'); setKbCat(''); setKbQuery(word); });
 
-    take('시나리오', [
+    take('답변 규칙', [
       ...customRules
         .filter((r) => searchMatch(term, r.label, r.keywords.join(' '), r.reply))
         .map((r) => ({
           key: `rule:${r.intent}`,
-          kind: '시나리오' as const,
+          kind: '답변 규칙' as const,
           title: r.label,
           detail: `내가 만든 규칙: ${r.keywords.slice(0, 4).join(', ')}`,
           run: () => { goTab('rules'); setRuleQuery(r.label); },
@@ -5080,7 +5080,7 @@ export default function AdminPage() {
         .filter((r) => searchMatch(term, r.label, ruleExamples(r).join(' '), r.effectiveReply))
         .map((r) => ({
           key: `builtin:${r.intent}`,
-          kind: '시나리오' as const,
+          kind: '답변 규칙' as const,
           title: r.label,
           detail: `기본 규칙: ${ruleExamples(r).slice(0, 4).join(', ')}`,
           run: () => { goTab('rules'); setRuleQuery(r.label); },
@@ -5193,7 +5193,7 @@ export default function AdminPage() {
             </button>
             <button
               type="button"
-              className="ac-viewbtn"
+              className="ac-viewbtn ac-keysbtn"
               aria-expanded={keysOpen}
               aria-controls="ac-keys"
               onClick={() => setKeysOpen((v) => !v)}
@@ -5391,7 +5391,7 @@ export default function AdminPage() {
             {unanswered && unanswered.items.length > 0 && (
               <section id="ac-unanswered" className="ac-firstbox">
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 4, flexWrap: 'wrap' }}>
-                  <h2 style={S.h2}>미응답 질문</h2>
+                  <h2 style={S.h2}>답하지 못한 질문</h2>
                   <span style={S.tag} role="status">
                     {unanswered.groups > unanswered.items.length
                       ? `${comma(unanswered.groups)}가지 중 ${comma(unanswered.items.length)}가지, 모두 ${comma(unanswered.turns)}번`
@@ -5402,7 +5402,7 @@ export default function AdminPage() {
                   등록된 자료, 규칙에서 답을 찾지 못해 기본 안내로 끝난 질문입니다. 자주 온 질문이 위에 있습니다.
                   고객사마다 답변 근거로 쓰는 자료가 달라 묶음도 고객사별로 나뉩니다.
                 </p>
-                <ul className="ac-rows" aria-label="미응답 질문 목록">
+                <ul className="ac-rows" aria-label="답하지 못한 질문 목록">
                   {unanswered.items.map((u) => {
                     /**
                      * 고객사 자료(테넌트 FAQ)는 파일이 원본이라 콘솔에서 고칠 수 없다 — 「자료 만들기」가
@@ -5796,7 +5796,7 @@ export default function AdminPage() {
                                           ? '지금은 없는 자료입니다(지워졌습니다). 같은 질문이 또 오면 새로 등록해 주세요.'
                                           : lost
                                             ? '백업에서 되살린 평가입니다. 근거를 들고 답한 평가이지만 어느 자료였는지는 남아 있지 않습니다. 이 수만으로 고칠 자료를 고르지 마세요.'
-                                            : '등록된 자료 없이 답한 답변입니다. 위의 「미응답 질문」부터 채워 주세요.'}
+                                            : '등록된 자료 없이 답한 답변입니다. 위의 「답하지 못한 질문」부터 채워 주세요.'}
                                       </span>
                                     </span>
                                     <span className="ac-row-side">{pill}</span>
@@ -5986,12 +5986,15 @@ export default function AdminPage() {
           <section style={S.card} aria-labelledby="ac-kb-import">
             <h2 id="ac-kb-import" style={{ ...S.h2, marginBottom: 6 }}>문서로 안내 자료 만들기</h2>
             <p style={{ fontSize: 13, color: 'var(--mut)', marginBottom: 8 }}>
-              안내문, 약관, 매뉴얼 텍스트를 붙여넣으면 제목, 문단 단위로 잘라 FAQ 후보를 만듭니다. 미리보기로 확인한 뒤 등록하세요.
-              {/* 무엇을 읽는지 적는다 (DS 79-1·79-2·79-3) — 종전에는 제목만 읽는다고 적어 두고
-                  글머리표·표·강조 표시를 고객 말풍선에 글자로 내보냈다. */}
-              목록(<code>-</code>, <code>•</code>)과 표(<code>|</code> 또는 탭)는 고객이 읽을 줄로 바꾸고, 강조, 링크 표시는 떼어 냅니다.
-              등록된 항목은 답변에 <strong>출처(근거)</strong>가 함께 표시됩니다. 키워드는 자동 추출값이므로 등록 후 보정하는 것을 권장합니다.
+              안내문, 약관, 매뉴얼을 붙여넣으면 제목과 문단 단위로 잘라 질문과 답변 후보를 만듭니다. 미리보기로 확인한 뒤 등록하세요.
             </p>
+            {/* 무엇을 읽는지 적는다 (DS 79-1·79-2·79-3) — 종전에는 제목만 읽는다고 적어 두고
+                글머리표·표·강조 표시를 고객 말풍선에 글자로 내보냈다. */}
+            <ul className="ac-notes">
+              <li>목록(<code>-</code>, <code>•</code>)과 표(<code>|</code> 또는 탭)는 고객이 읽을 줄로 바꾸고, 강조, 링크 표시는 떼어 냅니다.</li>
+              <li>등록한 항목으로 답하면 <strong>출처(근거)</strong>가 함께 보입니다.</li>
+              <li>키워드는 자동으로 뽑은 값이므로 등록한 뒤 다듬어 주세요.</li>
+            </ul>
             <div className="ac-grid3">
               <div className="ac-field">
                 <label htmlFor="kb-imp-title">문서명 <span aria-hidden="true" style={{ color: 'var(--danger)' }}>*</span> <span style={{ color: 'var(--mut)', fontWeight: 500 }}>(답변에 출처로 표시)</span></label>
@@ -6292,6 +6295,18 @@ export default function AdminPage() {
 
       {tab === 'kb' && <StartersPanel call={testcasesCall} tenantIds={tenantList.map((t) => t.id)} onDirty={onPanelDirty} confirmDiscard={confirmDiscard} />}
 
+      {tab === 'rules' && (
+        <section className="ac-order" aria-labelledby="ac-order-h">
+          <h2 id="ac-order-h">답을 찾는 순서</h2>
+          <ol>
+            <li><b>기본 규칙</b><span>인사, 요금, 상담사 전환</span></li>
+            <li><b>내가 만든 규칙</b><span>이 화면에서 추가</span></li>
+            <li><b>안내 자료</b><span>「답변 지식」에 등록</span></li>
+            <li><b>못 찾으면</b><span>기본 안내, 상담사 전환</span></li>
+          </ol>
+          <p>올린 문서에 답이 있으면 상담사 전환을 뺀 기본 규칙보다 문서로 먼저 답합니다.</p>
+        </section>
+      )}
       {tab === 'rules' && (() => {
         const q = searchNorm(ruleQuery);
         const shownCustom = customRules.filter((r) => !q || searchMatch(q, r.label, r.keywords.join(' '), r.reply));
@@ -6300,7 +6315,7 @@ export default function AdminPage() {
         const probeHits = probeKeywords(ruleProbe, formKeywords);
         const onEdit = async (r: CustomRuleView) => {
           // 빌더에 적던 규칙을 말없이 갈아 끼우지 않는다(DS 27-2).
-          if (!(await confirmDiscard(formDirty(crForm, formBase.current.rule), '시나리오 빌더'))) return;
+          if (!(await confirmDiscard(formDirty(crForm, formBase.current.rule), '새 규칙'))) return;
           setCrEditing(r.intent);
           // 무엇을 보고 고치기 시작했는지 함께 들고 간다 (DS 46-1).
           setCrEditingRev(r.rev ?? null);
@@ -6319,7 +6334,7 @@ export default function AdminPage() {
                 <label htmlFor="ac-rule-q" className="ac-srhide">규칙 검색</label>
                 <input id="ac-rule-q" className="ac-search" type="search" placeholder="이름, 표현, 답변 검색" value={ruleQuery} onChange={(e) => setRuleQuery(e.target.value)} />
               </div>
-              <p style={{ ...S.tag, padding: '8px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다. 기본 규칙 다음, 안내 자료 검색 이전에 적용됩니다.</p>
+              <p style={{ ...S.tag, padding: '8px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다.</p>
               {customRules.length === 0 ? (
                 <div className="ac-empty">
                   <svg width="72" height="56" viewBox="0 0 72 56" aria-hidden="true" fill="none" stroke="var(--line-2)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
@@ -6440,7 +6455,7 @@ export default function AdminPage() {
                               id={`ac-rule-reply-${r.intent}`}
                               className="ac-rulereply-input"
                               defaultValue={r.effectiveReply}
-                              rows={2}
+                              rows={3}
                               /* 서버와 같은 상한 — 넘겨 적고 칸을 벗어난 뒤 토스트로 거절당하지 않게
                                  브라우저가 먼저 막는다(DS 29-1). */
                               maxLength={MAX_RULE_REPLY_LEN}
@@ -6655,9 +6670,9 @@ export default function AdminPage() {
         return (
           <>
             <div className="ac-kpi" style={{ marginBottom: 16 }}>
-              <KpiCard label="대기 중" value={String(totals.open)} note="아직 상담을 시작하지 않은 요청" />
-              <KpiCard label="상담 중" value={String(totals.in_progress)} note="상담사가 응대하고 있는 요청" />
-              <KpiCard label="완료" value={String(totals.resolved)} note={`취소 ${totals.canceled}건 별도`} />
+              <KpiCard label="대기 중" value={`${comma(totals.open)}건`} note="아직 상담을 시작하지 않은 요청" />
+              <KpiCard label="상담 중" value={`${comma(totals.in_progress)}건`} note="상담사가 응대하고 있는 요청" />
+              <KpiCard label="완료" value={`${comma(totals.resolved)}건`} note={`취소 ${totals.canceled}건 별도`} />
               <KpiCard label="자동 응대 완료율" value={autoRate} empty={autoRate === MEASURING} note={turnsTotal > 0 ? `전체 ${turnsTotal}쌍 중 ${stats?.conversation.autoHandled ?? 0}쌍은 챗봇이 마무리` : '대화가 쌓이면 계산합니다'} />
             </div>
 
@@ -6807,7 +6822,7 @@ export default function AdminPage() {
             </section>
             {ticketsWarn && (
               <p style={{ ...S.tag, marginTop: -6 }}>
-                지금 들어온 상담 요청은 서버에 보관되지 않습니다. {ticketsWarn} 자세한 상태는 「감사 로그 › 저장소 상태」에서 확인할 수 있습니다.
+                지금 들어온 상담 요청은 서버를 다시 켜면 사라집니다. {ticketsWarn} 자세한 상태는 「작업 기록」의 저장소 상태에서 볼 수 있습니다.
               </p>
             )}
           </>
@@ -6863,10 +6878,10 @@ export default function AdminPage() {
         return (
           <>
             <div className="ac-kpi" style={{ marginBottom: 16 }}>
-              <KpiCard label="운영 중 파트너" value={partnerLoaded ? String(activePartners) : MEASURING} empty={!partnerLoaded} note={partnerLoaded ? `중지 ${partners.length - activePartners}곳 별도` : '파트너 정보를 불러오는 중'} />
-              <KpiCard label="고객사" value={partnerLoaded ? String(accounts.length) : MEASURING} empty={!partnerLoaded} note={partnerFilter ? '현재 귀속 필터 기준' : '직접 계약 포함 전체'} />
-              <KpiCard label="계약 중" value={partnerLoaded ? String(counts.contracted) : MEASURING} empty={!partnerLoaded} note={`해지 ${counts.churned}곳 별도`} />
-              <KpiCard label="검토 중" value={partnerLoaded ? String(counts.prospect) : MEASURING} empty={!partnerLoaded} note="아직 계약 전인 고객사" />
+              <KpiCard label="운영 중 파트너" value={partnerLoaded ? `${comma(activePartners)}곳` : MEASURING} empty={!partnerLoaded} note={partnerLoaded ? `중지 ${partners.length - activePartners}곳 별도` : '파트너 정보를 불러오는 중'} />
+              <KpiCard label="고객사" value={partnerLoaded ? `${comma(accounts.length)}곳` : MEASURING} empty={!partnerLoaded} note={partnerFilter ? '현재 귀속 필터 기준' : '직접 계약 포함 전체'} />
+              <KpiCard label="계약 중" value={partnerLoaded ? `${comma(counts.contracted)}곳` : MEASURING} empty={!partnerLoaded} note={`해지 ${counts.churned}곳 별도`} />
+              <KpiCard label="검토 중" value={partnerLoaded ? `${comma(counts.prospect)}곳` : MEASURING} empty={!partnerLoaded} note="아직 계약 전인 고객사" />
             </div>
 
             {partnerErr && (
@@ -6926,7 +6941,7 @@ export default function AdminPage() {
                     <div className="ac-empty">
                       <EmptyArt kind="kb" />
                       <p style={{ fontSize: 14, fontWeight: 700 }}>등록된 고객사가 없습니다</p>
-                      <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>첫 고객사를 등록하면 유입 경로와 귀속 이력이 함께 기록되고, 정산 리포트의 기준이 됩니다.</p>
+                      <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>첫 고객사를 등록하면 유입 경로와 귀속 이력이 함께 기록되고, 수수료 정산의 기준이 됩니다.</p>
                       {canWrite && <button type="button" style={{ ...S.btnGhost, marginTop: 12 }} onClick={() => focusPartnerForm('account')}>첫 고객사 등록</button>}
                     </div>
                   ) : filteredAccounts.length === 0 ? (
@@ -7070,7 +7085,7 @@ export default function AdminPage() {
                 </section>
                 {missingRollups.length > 0 && (
                   <p role="note" style={{ ...S.card, fontSize: 13, padding: '12px 16px' }}>
-                    <b>찾을 수 없는 귀속</b>이 있습니다. 고객사가 가리키는 파트너가 지금 등록 목록에 없어 정산 리포트에서 「수수료율 미설정」으로 합계에서 빠집니다. 같은 식별자로 파트너를 다시 등록하거나, 고객사의 귀속을 옮겨 주세요. 귀속을 옮기면 그 사유가 이력에 남습니다.
+                    <b>찾을 수 없는 귀속</b>이 있습니다. 고객사가 가리키는 파트너가 지금 등록 목록에 없어 수수료 정산에서 「수수료율 미설정」으로 합계에서 빠집니다. 같은 식별자로 파트너를 다시 등록하거나, 고객사의 귀속을 옮겨 주세요. 귀속을 옮기면 그 사유가 이력에 남습니다.
                   </p>
                 )}
                 <p style={S.tag}>
@@ -7292,10 +7307,10 @@ export default function AdminPage() {
                 <button type="button" {...busyBtn(settleBusy, settleBusy)} onClick={() => loadSettlement(settleMonth, settlePartner)}>다시 계산</button>
                 <button
                   type="button"
-                  {...busyBtn(dlBusy === '정산 리포트', dlBusy !== '' || !r || r.rows.length === 0, S.btn)}
+                  {...busyBtn(dlBusy === '수수료 정산', dlBusy !== '' || !r || r.rows.length === 0, S.btn)}
                   onClick={downloadSettlementCsv}
                 >
-                  {dlBusy === '정산 리포트' ? '다운로드 중…' : 'CSV 다운로드'}
+                  {dlBusy === '수수료 정산' ? '다운로드 중…' : 'CSV 다운로드'}
                 </button>
               </div>
               <p style={{ ...S.tag, padding: '8px 16px' }}>
@@ -7311,15 +7326,15 @@ export default function AdminPage() {
             )}
 
             <div className="ac-kpi" style={{ marginBottom: 16 }}>
-              <KpiCard label="대상 고객사" value={r ? String(r.totals.accounts) : MEASURING} empty={!r} note={r ? `${monthLabel} 기준 계약 중` : '리포트를 불러오는 중'} />
-              <KpiCard label="산출 완료" value={r ? String(r.totals.billable) : MEASURING} empty={!r} note="월 이용료, 수수료율이 모두 있는 건" />
-              <KpiCard label="미산출" value={r ? String(r.totals.incomplete) : MEASURING} empty={!r} note={r && r.totals.incomplete > 0 ? '근거가 부족해 합계에서 뺐습니다' : '근거 부족 건 없음'} />
+              <KpiCard label="대상 고객사" value={r ? `${comma(r.totals.accounts)}곳` : MEASURING} empty={!r} note={r ? `${monthLabel} 기준 계약 중` : '리포트를 불러오는 중'} />
+              <KpiCard label="산출 완료" value={r ? `${comma(r.totals.billable)}건` : MEASURING} empty={!r} note="월 이용료, 수수료율이 모두 있는 건" />
+              <KpiCard label="미산출" value={r ? `${comma(r.totals.incomplete)}건` : MEASURING} empty={!r} note={r && r.totals.incomplete > 0 ? '근거가 부족해 합계에서 뺐습니다' : '근거 부족 건 없음'} />
               <KpiCard label="수수료 합계" value={feeTotal} empty={feeEmpty} note={r && r.totals.partial ? '확정 금액 아님, 미산출 건 제외' : r && r.totals.billable > 0 ? `기준금액 ${won(r.totals.baseAmountKrw)}` : '산출된 건이 없습니다'} />
             </div>
 
             {r && r.totals.partial && (
               <p role="alert" style={{ ...S.card, borderColor: 'var(--warn-200)', background: 'var(--warn-50)', padding: '12px 16px', fontSize: 13, color: 'var(--warn)', fontWeight: 600 }}>
-                근거가 부족한 {r.totals.incomplete}건이 합계에서 빠져 있습니다. 이 합계는 확정 금액이 아닙니다. 「파트너와 귀속」에서 월 이용료와 수수료율을 채우면 다시 계산됩니다.
+                근거가 부족한 {r.totals.incomplete}건이 합계에서 빠져 있습니다. 이 합계는 확정 금액이 아닙니다. 「파트너 관리」에서 월 이용료와 수수료율을 채우면 다시 계산됩니다.
               </p>
             )}
 
@@ -7331,7 +7346,7 @@ export default function AdminPage() {
                   <EmptyArt kind="kb" />
                   <p style={{ fontSize: 14, fontWeight: 700 }}>{monthLabel}에 정산 대상 고객사가 없습니다</p>
                   <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>파트너 귀속 고객사를 「계약」 상태로 두고 계약일을 입력하면 그 달부터 여기에 나타납니다.</p>
-                  <button type="button" style={{ ...S.btnGhost, marginTop: 12 }} onClick={() => goTab('partner')}>파트너와 귀속 열기</button>
+                  <button type="button" style={{ ...S.btnGhost, marginTop: 12 }} onClick={() => goTab('partner')}>파트너 관리 열기</button>
                 </div>
                 {/* 「왜 한 건도 없는가」 — 제외 사유를 펼쳐 둔 채로 보여 준다 (DS 57-3). */}
                 <SettleNotes notes={r.notes} open />
@@ -7434,13 +7449,13 @@ export default function AdminPage() {
           <section style={S.card} aria-labelledby="tenant-h">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <div>
-                <h2 id="tenant-h" style={S.h2}>배포본이 답변 근거로 쓰는 자료</h2>
+                <h2 id="tenant-h" style={S.h2}>상담창이 답할 때 쓰는 자료</h2>
                 <p style={{ ...S.tag, marginTop: 4 }}>
-                  고객사(테넌트) 상담창이 실제로 참조하는 FAQ입니다. 원본은 배포 파일에 담겨 있어 이 화면에서는 <strong>편집하지 않고 확인만</strong> 합니다.
+                  고객사별 상담창이 답할 때 쓰는 질문과 답변입니다. 설치 파일에 담긴 자료라 이 화면에서는 <strong>볼 수만</strong> 있습니다.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <label htmlFor="tenant-select" style={{ ...S.tag, fontWeight: 700 }}>테넌트</label>
+                <label htmlFor="tenant-select" style={{ ...S.tag, fontWeight: 700 }}>고객사</label>
                 <select
                   id="tenant-select"
                   className="ac-select"
@@ -7468,10 +7483,10 @@ export default function AdminPage() {
                 </p>
               )}
               {!tenantErr && tenantBusy && !tenantView && (
-                <SkeletonRows rows={4} label="테넌트 지식을 불러오는 중입니다" />
+                <SkeletonRows rows={4} label="고객사 자료를 불러오는 중입니다" />
               )}
               {!tenantErr && !tenantBusy && !tenantView && (
-                <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 12 }}>표시할 테넌트가 없습니다.</p>
+                <p style={{ fontSize: 14, color: 'var(--sub)', marginTop: 12 }}>등록된 고객사가 없습니다.</p>
               )}
             </div>
 
@@ -7486,7 +7501,7 @@ export default function AdminPage() {
                     </div>
                   </div>
                   <div className="ac-stat">
-                    <div className="ac-statlabel">적재된 FAQ</div>
+                    <div className="ac-statlabel">등록 자료</div>
                     <div className="ac-statvalue">
                       {tenantView.status.entries}건
                       {tenantView.status.skipped > 0 && <span className="ac-pill" style={{ marginLeft: 6, ...TONE.danger }}>제외 {tenantView.status.skipped}건</span>}
@@ -7497,7 +7512,7 @@ export default function AdminPage() {
                     <div className="ac-statvalue">
                       <ExternalLink href={tenantView.status.ctaUrl} label={tenantView.status.ctaUrl} />
                       <span className="ac-pill" style={{ marginLeft: 6, ...(tenantView.status.ctaFromEnv ? TONE.ok : TONE.warn) }}>
-                        {tenantView.status.ctaFromEnv ? '배포 설정 적용됨' : '기본값, 배포 설정 미등록'}
+                        {tenantView.status.ctaFromEnv ? '설정한 주소' : '기본 주소 사용 중'}
                       </span>
                     </div>
                   </div>
@@ -7520,19 +7535,19 @@ export default function AdminPage() {
           {tenantView && (
             <section style={{ ...S.card, padding: 0 }} aria-labelledby="tenant-faq-h">
               <div className="ac-toolbar">
-                <h2 id="tenant-faq-h" style={S.h2}>FAQ 목록</h2>
-                <span style={S.tag}>{tenantView.faq.length}건, 답변 아래 근거 카드에 「근거」 열의 라벨이 그대로 표시됩니다</span>
+                <h2 id="tenant-faq-h" style={S.h2}>질문과 답변</h2>
+                <span style={S.tag}>{tenantView.faq.length}건. 「근거」 열의 이름이 상담창 답변 아래에 그대로 보입니다.</span>
               </div>
               {tenantView.faq.length === 0 ? (
                 <div className="ac-empty">
                   <EmptyArt kind="kb" />
-                  <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--danger)' }}>적재된 FAQ가 0건입니다</p>
-                  <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>이 상태에서는 답변 근거가 없어 모든 질문이 담당자 연결로 넘어갑니다. 배포 파일의 FAQ 자료를 확인해 주세요.</p>
+                  <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--danger)' }}>등록된 자료가 없습니다</p>
+                  <p style={{ fontSize: 13, color: 'var(--mut)', marginTop: 4 }}>자료가 없으면 모든 질문이 담당자 연결로 넘어갑니다. 설치 파일의 고객사 자료를 확인해 주세요.</p>
                 </div>
               ) : (
-                <ScrollX label="테넌트 FAQ 목록">
+                <ScrollX label="고객사 자료 목록">
                   <table className="ac-table">
-                    <caption className="ac-srhide">테넌트 FAQ 목록</caption>
+                    <caption className="ac-srhide">고객사 자료 목록</caption>
                     <thead>
                       <tr>
                         <SortTh label="근거" col="citation" sort={tableSort.tenantFaq} onSort={toggleSort('tenantFaq')} />
@@ -7557,7 +7572,7 @@ export default function AdminPage() {
                   </table>
                 </ScrollX>
               )}
-              <Pager info={tenantFaqView} label="테넌트 FAQ" onPage={tenantFaqView.onPage} />
+              <Pager info={tenantFaqView} label="고객사 자료" onPage={tenantFaqView.onPage} />
             </section>
           )}
         </>
@@ -7834,7 +7849,7 @@ export default function AdminPage() {
                   </select>
                   <span style={S.tag}>
                     {testTenant
-                      ? '고객사 전용 안내 자료, 문구로 답합니다(「테넌트 지식」의 자료).'
+                      ? '고객사 전용 안내 자료, 문구로 답합니다(「고객사 자료」의 자료).'
                       : '「답변 지식」에 등록한 안내 자료로 답합니다.'}
                   </span>
                 </div>
@@ -7933,8 +7948,8 @@ export default function AdminPage() {
               </div>
               <div className="ac-preview-foot">
                 {sel
-                  ? `${sel.name} 고객에게는 이렇게 보입니다. 이 고객사의 안내 자료는 파일이 원본이라 콘솔에서 고칠 수 없습니다(「테넌트 지식」에서 확인).`
-                  : '고객에게는 이렇게 보입니다. 문구를 바꾸려면 「답변 지식」나 「시나리오」에서 수정하세요.'}
+                  ? `${sel.name} 고객에게는 이렇게 보입니다. 이 고객사의 안내 자료는 파일이 원본이라 콘솔에서 고칠 수 없습니다(「고객사 자료」에서 확인).`
+                  : '고객에게는 이렇게 보입니다. 문구를 바꾸려면 「답변 지식」이나 「답변 규칙」에서 수정하세요.'}
               </div>
             </section>
               );

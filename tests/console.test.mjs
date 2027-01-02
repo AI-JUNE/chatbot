@@ -144,7 +144,7 @@ test('콘솔 셸이 사이드바·현재 탭 강조·상단 헤더로 렌더된�
   assert.match(html, /class="ac-top"/, '상단 헤더');
   assert.match(html, /<svg[^>]*aria-hidden="true"/, '메뉴 아이콘은 장식이므로 숨겨야 한다');
   // 모든 탭이 메뉴에 있다
-  for (const label of ['운영 현황', '월간 보고서', '상담사 전환 요청', '테넌트 지식', '답변 지식', '시나리오', '응답 테스트', '파트너 귀속', '정산 리포트', '설치', '감사 로그']) {
+  for (const label of ['운영 현황', '월간 보고서', '상담사 전환 요청', '고객사 자료', '답변 지식', '답변 규칙', '응답 테스트', '파트너 관리', '수수료 정산', '상담창 설치', '작업 기록']) {
     assert.ok(html.includes(label), `메뉴 누락: ${label}`);
   }
   // 관리 토큰 입력은 헤더가 아니라 로그인 화면에 있다(DS 2-8) — 헤더에는 로그인/로그아웃 진입만 남긴다
@@ -196,7 +196,7 @@ test('불러오는 동안 빈 상태 대신 스켈레톤을 그리고, 실패는
   }
   assert.match(page, /<LoadState phase=\{phase\.rules === 'done' \? 'error' : phase\.rules\}/, '기본 규칙 목록');
   assert.match(page, /<SkeletonRows rows=\{4\} label="고객사와 파트너 정보를 불러오는 중입니다" \/>/, '파트너 탭');
-  assert.match(page, /<SkeletonRows rows=\{4\} label="테넌트 지식을 불러오는 중입니다" \/>/, '테넌트 탭');
+  assert.match(page, /<SkeletonRows rows=\{4\} label="고객사 자료를 불러오는 중입니다" \/>/, '테넌트 탭');
   // KPI 카드는 불러오는 동안 값 자리를 비운다(측정 중으로 단정하지 않음)
   assert.match(page, /loading \? \([\s\S]{0,200}<Skeleton w="46%" h=\{26\}/, 'KPI 로딩 스켈레톤');
 
@@ -525,13 +525,13 @@ test('테넌트 지식이 요약 카드+FAQ 표로 렌더되고 편집 UI 가 �
   const src = readFileSync(new URL('../src/app/admin/page.tsx', import.meta.url), 'utf8');
   const t = src.slice(src.indexOf("{tab === 'tenant' &&"), src.indexOf("{tab === 'audit' &&"));
   assert.match(t, /className="ac-statgrid"/, '요약 카드');
-  for (const k of ['상담창 이름', '적재된 FAQ', '신청 버튼 주소', 'AI 고지 문구']) assert.ok(t.includes(k), `요약 누락: ${k}`);
-  assert.match(t, /배포 설정 적용됨[\s\S]*기본값, 배포 설정 미등록/, 'CTA 출처를 사람 말로');
+  for (const k of ['상담창 이름', '등록 자료', '신청 버튼 주소', 'AI 고지 문구']) assert.ok(t.includes(k), `요약 누락: ${k}`);
+  assert.match(t, /설정한 주소[\s\S]*기본 주소 사용 중/, 'CTA 출처를 사람 말로');
   assert.match(t, /<table className="ac-table">/, 'FAQ 표');
   // 머리칸은 정렬되는 머리칸(SortTh)으로 바뀌었다(DS 31-1) — scope 는 SortTh 가 붙인다.
   assert.match(t, /<SortTh label="근거" col="citation"/, '근거 라벨 열');
   assert.match(src, /function SortTh\([\s\S]{0,900}scope="col"/, 'SortTh 가 scope 를 붙여야 어느 열인지 읽힌다');
-  assert.match(t, /적재된 FAQ가 0건입니다/, '0건 경고 상태');
+  assert.match(t, /등록된 자료가 없습니다/, '0건 경고 상태');
   assert.match(t, /aria-hidden="true" style=\{\{ width: 14, height: 14, borderRadius: '50%', background: tenantView\.config\.brandColor/, '브랜드 색 견본은 장식');
   assert.equal(/<textarea|<input(?![^>]*type="search")/.test(t), false, '편집 입력이 없어야 한다');
 });
@@ -606,17 +606,17 @@ test('정산 리포트가 조건 툴바·요약 KPI·합계/근거 표·빈 상�
   assert.match(t, /htmlFor="s-partner" className="ac-srhide"/, '파트너 라벨(스크린리더)');
   assert.match(t, /className="ac-kpi"/, '요약 카드');
   for (const k of ['대상 고객사', '산출 완료', '미산출', '수수료 합계']) assert.ok(t.includes(k), `요약 누락: ${k}`);
-  assert.match(t, /value=\{r \? String\(r\.totals\.accounts\) : MEASURING\}/, '리포트 전에는 「측정 중」');
+  assert.match(t, /value=\{r \? `\$\{comma\(r\.totals\.accounts\)\}곳` : MEASURING\}/, '리포트 전에는 「측정 중」');
   assert.match(t, /empty=\{feeEmpty\}/, '산출 건이 없으면 합계를 0원으로 보이지 않는다');
   assert.match(t, /'확정 금액 아님, 미산출 건 제외'/, '부분 합계는 확정 금액이 아님을 밝힌다');
   assert.match(t, /이 합계는 확정 금액이 아닙니다/, '경고 문구');
   assert.equal((t.match(/<table className="ac-table">/g) || []).length, 2, '파트너별 합계, 고객사별 근거 표');
   assert.match(t, /ISSUE_LABELS\[row\.issue\]/, '미산출 사유 pill');
-  assert.match(t, /정산 대상 고객사가 없습니다[\s\S]*파트너와 귀속 열기/, '빈 상태 + 다음 행동');
+  assert.match(t, /정산 대상 고객사가 없습니다[\s\S]*파트너 관리 열기/, '빈 상태 + 다음 행동');
   assert.match(t, /role="alert"[\s\S]{0,400}다시 시도/, '오류에는 다시 시도');
   assert.match(t, /role="status" aria-live="polite"/, '계산 중 안내');
   assert.match(t, /busyBtn\(settleBusy, settleBusy/, '계산 중 버튼 잠금');
-  assert.match(t, /busyBtn\(dlBusy === '정산 리포트', dlBusy !== '' \|\| !r \|\| r\.rows\.length === 0/, '내려받을 것이 없거나 진행 중이면 잠긴 모양이 된다');
+  assert.match(t, /busyBtn\(dlBusy === '수수료 정산', dlBusy !== '' \|\| !r \|\| r\.rows\.length === 0/, '내려받을 것이 없거나 진행 중이면 잠긴 모양이 된다');
   // 확정본이 아님은 계속 밝히되, 내부 개발 표기([승인 필요])를 화면에 쓰지 않는다(DS 5-3).
   assert.match(t, /실제 청구와 지급은 계약서가 확정된 뒤에 진행합니다/, '확정 아님을 밝힌다');
   assert.equal(/#c0392b|#b26a00/.test(t), false, '색은 토큰만');
@@ -1634,7 +1634,7 @@ test('표가 길어지면 장을 나누고 「몇 건 중 어디인가」를 말
   assert.match(comp, /if \(!first\) onPage\(info\.page - 1\)/, '끝에서는 눌려도 아무 일이 없어야 한다');
 
   // 길어지는 표 6장에 페이저가 붙어 있다(파트너·정산 합계는 행 수가 계약 수로 묶여 있어 정렬만).
-  for (const label of ['안내 자료', '상담사 전환 요청', '고객사', '고객사별 산출 근거', '테넌트 FAQ', '관리 작업 기록']) {
+  for (const label of ['안내 자료', '상담사 전환 요청', '고객사', '고객사별 산출 근거', '고객사 자료', '관리 작업 기록']) {
     assert.match(src, new RegExp(`<Pager info=\\{\\w+\\} label="${label}"`), `페이저 누락: ${label}`);
   }
   assert.equal((src.match(/<Pager info=/g) || []).length, 6, '페이저 수');
@@ -1795,7 +1795,7 @@ test('답하지 못한 질문 목록이 뜨고 그 질문으로 자료를 만들
   assert.match(route, /unansweredQuestions\(8\)/, '서버가 답하지 못한 질문을 내려보내지 않는다');
 
   const dash = src.slice(src.indexOf("{tab === 'dash' && ("), src.indexOf('{/* ── 답변 평가'));
-  assert.ok(dash.includes('<h2 style={S.h2}>미응답 질문</h2>'), '미응답 질문 카드가 없다');
+  assert.ok(dash.includes('<h2 style={S.h2}>답하지 못한 질문</h2>'), '답하지 못한 질문 카드가 없다');
   // 보여 준 수를 찾은 수라 말하지 않는다(DS 31-3 과 같은 규칙) — 묶음 수·총 횟수를 함께 적는다.
   assert.match(dash, /unanswered\.groups > unanswered\.items\.length/, '자른 수를 전체라고 말한다');
   assert.match(dash, /가지 중 \$\{comma\(unanswered\.items\.length\)\}가지/, '몇 가지 중 몇 가지인지 말하지 않는다');
@@ -1814,7 +1814,7 @@ test('답하지 못한 질문 목록이 뜨고 그 질문으로 자료를 만들
   assert.match(fn, /kbFormRef\.current\?\.scrollIntoView/, '좁은 화면에서 폼이 보이지 않는다');
 
   const html = await render();
-  assert.equal(html.includes('미응답 질문'), false, '목록이 오기 전에 카드를 단정한다');
+  assert.equal(html.includes('id="ac-unanswered"'), false, '목록이 오기 전에 카드를 단정한다');
 });
 
 /**
@@ -2251,7 +2251,7 @@ test('접수 목록을 한 묶음씩 받고 전체 수를 따로 말한다 (DS 4
   const esc = src.slice(src.indexOf("{tab === 'esc' && (()"), src.indexOf("{tab === 'partner'"));
   assert.match(esc, /const totals = stats[\s\S]{0,260}escalation\.resolved,/, '상태별 수를 불러온 행으로 센다');
   assert.match(esc, /\{ key: 'all', label: '전체', n: ticketTotal \}/, '전체 칩이 불러온 수를 말한다');
-  assert.ok(esc.includes('value={String(totals.open)}'), '대기 중 KPI 가 불러온 행만 센다');
+  assert.ok(esc.includes('value={`${comma(totals.open)}건`}'), '대기 중 KPI 가 불러온 행만 센다');
 
   // ⑤ 잘렸으면 그 사실을 말하고, 더 불러올 길을 준다. 대기 건이 빠지지 않는다는 사실도 적는다.
   assert.ok(esc.includes('건만 불러왔습니다'), '보여 준 수를 전체라고 말한다');
@@ -2835,7 +2835,7 @@ test('저장 영역 이름을 화면이 베껴 적지 않는다 (DS 47-3)', opts
     assert.equal(/^[ -~]+$/.test(n.label), false, `영문 코드가 이름 자리에 있다: ${n.ns} → ${n.label}`);
   }
   // 종전에 화면 사전에 없어 코드가 뜨던 두 칸.
-  assert.equal(list.find((n) => n.ns === 'partners').label, '파트너와 귀속');
+  assert.equal(list.find((n) => n.ns === 'partners').label, '파트너 관리');
   assert.equal(list.find((n) => n.ns === 'feedback').label, '답변 평가');
   // 개인정보가 들어 있다는 사실은 이름에 적는다 — 승인 대기의 사유가 그것이다.
   for (const ns of ['tickets', 'convlog']) {
@@ -3317,7 +3317,7 @@ test('정산 대상이 0건인 달에도 제외 사유를 보여 준다 (DS 57-3
   // ③ 빈 상태에서는 **펼친 채로** 뜬다 — 접힌 요약 한 줄로는 「왜 없는가」가 보이지 않는다.
   const empty = src.slice(src.indexOf('에 정산 대상 고객사가 없습니다'), src.indexOf("{r && r.rows.length > 0 && ("));
   assert.match(empty, /<SettleNotes notes=\{r\.notes\} open \/>/, '빈 상태에서 제외 사유가 펼쳐지지 않는다');
-  assert.ok(empty.includes('파트너와 귀속 열기'), '빈 상태의 다음 행동이 사라졌다');
+  assert.ok(empty.includes('파트너 관리 열기'), '빈 상태의 다음 행동이 사라졌다');
   // ④ 표가 있는 자리는 종전처럼 접힌 채로 둔다(그 달에는 표가 먼저 읽혀야 한다).
   assert.match(src, /\{\/\* 표가 있는 자리와 없는 자리가[^\n]*\n\s*<SettleNotes notes=\{r\.notes\} \/>/, '표 아래 주석 자리가 바뀌었다');
 });

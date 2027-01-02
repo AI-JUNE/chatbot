@@ -969,3 +969,34 @@ body[data-view-scale="big"] .ac-login{zoom:1.13}
   .lp-guide h1{font-size:40px}
 }
 @media (max-width:640px){.lp-footmail,.lp-privacy-link{display:inline-flex;align-items:center;min-height:40px}}
+
+/* ── 읽기 편하게 손질(2027-01-02) ── */
+.ac-notes{margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--mut);line-height:1.7}
+
+/* 답을 찾는 순서 */
+.ac-order{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
+.ac-order h2{font-size:15px;font-weight:700;margin-bottom:12px}
+.ac-order ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;counter-reset:step}
+.ac-order li{position:relative;counter-increment:step;background:var(--brand-50);border-radius:8px;padding:8px 12px;min-width:0}
+.ac-order li b{display:block;font-size:14px;color:var(--ink)}
+.ac-order li b::before{content:counter(step) ". ";color:var(--brand-600)}
+.ac-order li span{display:block;font-size:13px;color:var(--sub);margin-top:4px}
+.ac-order li+li::before{content:"→";position:absolute;left:-18px;top:50%;transform:translateY(-50%);color:var(--mut)}
+.ac-order p{font-size:13px;color:var(--mut);margin-top:12px}
+@media (max-width:700px){
+  .ac-order ol{grid-template-columns:minmax(0,1fr);gap:20px}
+  .ac-order li+li::before{content:"↓";left:12px;top:-18px;transform:none}
+}
+.ac-rulereply-input{field-sizing:content}
+
+/* 휴대폰: 메뉴와 머리글이 첫 화면을 덜 차지하게, 표의 작업 단추는 위아래로 */
+@media (max-width:560px){
+  .ac-nav{gap:4px 0}
+  .ac-navbtn{min-height:40px;padding:4px 10px}
+  .ac-navbtn svg{display:none}
+  .ac-side .ac-brand{flex-basis:100%}
+  .ac-crumb{display:none}
+  .ac-keysbtn{display:none}
+  .ac-top{padding:8px 16px}
+  .ac-table td>div{flex-wrap:wrap}
+}

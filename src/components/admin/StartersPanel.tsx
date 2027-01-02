@@ -99,7 +99,7 @@ export default function StartersPanel({ call, tenantIds, onDirty, confirmDiscard
           {busy === 'load' ? '불러오는 중…' : busy === 'save' ? '저장 중…' : note}
         </span>
       </div>
-      <p style={{ padding: '0 16px 8px', fontSize: 13, color: 'var(--sub)' }}>
+      <p style={{ padding: '12px 16px 8px', fontSize: 13, color: 'var(--sub)' }}>
         상담창 첫 화면에 버튼으로 보이는 질문입니다. 최대 {max}건, 한 건은 {maxLen}자 이내입니다. 저장하지 않으면 등록된 안내 자료의 앞 질문을 보여 줍니다.
       </p>
 

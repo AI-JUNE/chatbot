@@ -126,7 +126,7 @@ export default function TestCasesPanel({ call, tenantIds, onDirty }: {
           {busy === 'load' ? '불러오는 중…' : busy === 'run' ? '실행 중…' : busy === 'save' ? '저장 중…' : note}
         </span>
       </div>
-      <p style={{ padding: '0 16px 8px', fontSize: 13, color: 'var(--sub)' }}>
+      <p style={{ padding: '12px 16px 8px', fontSize: 13, color: 'var(--sub)' }}>
         질문과 근거로 쓸 안내 자료를 적어 두고 한 번에 실행합니다. 실행은 대화 기록과 월간 집계에 남지 않고, 자료와 규칙만으로 답합니다.
       </p>
 

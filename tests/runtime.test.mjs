@@ -2055,7 +2055,7 @@ test('감사 로그가 작업을 이름으로 말한다 (DS 22-3)', opts, async 
       assert.equal(/[A-Za-z]/.test(audit.auditActionLabel(e.action)), false, `${e.action}: 표시명에 영문이 섞였다`);
     }
     assert.equal(audit.auditActionLabel('partner.upsert'), '파트너 등록, 수정');
-    assert.equal(audit.auditActionLabel('settlement.export'), '정산 리포트 내려받기');
+    assert.equal(audit.auditActionLabel('settlement.export'), '수수료 정산 내려받기');
     // 옛 스냅샷에서 복원된 모르는 코드도 코드로 내보내지 않는다.
     assert.equal(audit.auditActionLabel('someone.new'), '관리 작업');
 

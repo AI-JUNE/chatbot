@@ -100,7 +100,7 @@ export const CHANNEL_LABELS: Record<string, string> = {
  * 생긴다(DS 53-2 가 평가에서 「근거 없음」과 「지워진 자료」를 가른 것과 같은 규칙).
  */
 export const SOURCE_LABELS: Record<string, string> = {
-  rule: '시나리오 규칙',
+  rule: '답변 규칙',
   kb: '등록 자료',
   llm: 'AI 생성',
   context: '이어지는 대화',

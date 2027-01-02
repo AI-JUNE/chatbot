@@ -207,7 +207,7 @@ export function buildMonthlyReport(opts: {
   else if (since.slice(0, 7) > month) notes.push(`건수 집계는 ${since}에 시작했습니다. 이 달은 「0건」이 아니라 「기록 없음」입니다.`);
   else if (since.slice(0, 7) === month && !since.endsWith('-01')) notes.push(`건수 집계는 ${since}에 시작했습니다. 그 전 날짜의 문의는 들어 있지 않습니다.`);
   if (month === kstMonth(now)) notes.push(`진행 중인 달입니다. ${kstDate(now)}까지의 수입니다.`);
-  notes.push('문의 수는 고객이 챗봇에 보낸 메시지 수입니다. 자료로 답한 비율은 시나리오 규칙, 등록 자료, AI 생성으로 답한 수를 문의 수로 나눈 값이며 답변의 정확도가 아닙니다.');
+  notes.push('문의 수는 고객이 챗봇에 보낸 메시지 수입니다. 자료로 답한 비율은 답변 규칙, 등록 자료, AI 생성으로 답한 수를 문의 수로 나눈 값이며 답변의 정확도가 아닙니다.');
   notes.push('답하지 못한 질문의 문장은 보관 중인 대화 기록(개인정보 가림)에서 꺼냅니다. 그래서 위의 건수와 다를 수 있습니다.');
   notes.push(`대화 기록은 최근 ${opts.retention.limit}건까지 보관하며, 지금은 ${opts.retention.kept}건(${kstDateTime(opts.retention.knownFrom).slice(0, 16)} 이후)이 있습니다. 그보다 오래된 질문 문장은 목록에 없습니다.`);
   notes.push('시각과 날짜는 한국 시간 기준입니다.');
@@ -252,15 +252,15 @@ export function reportToCsv(r: MonthlyReport, tenantName: string): string {
     csvRow(['자료로 답한 문의', r.answered]),
     csvRow(['자료로 답한 비율', percentLabel(r.answeredRate)]),
     csvRow(['답하지 못한 문의', r.unanswered]),
-    csvRow(['상담원 연결 접수', r.tickets]),
+    csvRow(['상담사 전환 접수', r.tickets]),
     '',
     csvRow(['답변 근거', '건수']),
     ...r.bySource.map((s) => csvRow([s.label, s.count])),
     '',
-    csvRow(['상담원 연결 사유', '건수']),
+    csvRow(['상담사 전환 사유', '건수']),
     ...r.byReason.map((s) => csvRow([s.label, s.count])),
     '',
-    csvRow(['날짜', '문의 수', '상담원 연결 접수']),
+    csvRow(['날짜', '문의 수', '상담사 전환 접수']),
     ...r.daily.map((d) => csvRow([d.date, d.turns, d.tickets])),
     '',
     csvRow(['답하지 못한 질문', '횟수', '마지막으로 받은 시각', '제안']),

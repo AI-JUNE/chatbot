@@ -268,7 +268,7 @@
     if (typeof applied === 'undefined') return;
     tenantChecked = true;
     if (applied === tenant) return;
-    warn('data-tenant="' + tenant + '" 로 요청했지만 등록되지 않은 고객사라 기본 상담창으로 떴습니다 — 고객사 안내 자료로 답하지 않습니다. 관리 콘솔 「설치」 화면에서 식별자를 확인해 주세요.');
+    warn('data-tenant="' + tenant + '" 로 요청했지만 등록되지 않은 고객사라 기본 상담창으로 떴습니다 — 고객사 안내 자료로 답하지 않습니다. 관리 콘솔 「상담창 설치」 화면에서 식별자를 확인해 주세요.');
   }
 
   iframe.addEventListener('load', function () {

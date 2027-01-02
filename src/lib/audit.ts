@@ -55,7 +55,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'partner.upsert': '파트너 등록, 수정',
   'partner.delete': '파트너 삭제',
   'account.upsert': '고객사 등록, 수정',
-  'settlement.export': '정산 리포트 내려받기',
+  'settlement.export': '수수료 정산 내려받기',
   'report.export': '월간 운영 보고서 내려받기',
   'settings.save': '답변 설정 저장',
   'testcase.save': '테스트 케이스 저장',
