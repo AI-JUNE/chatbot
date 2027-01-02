@@ -41,6 +41,7 @@
 | `partners.json` | 파트너, 고객사 귀속 |
 | `audit.json` | 변경 이력 |
 | `feedback.json` | 답변 평가 |
+| `llmusage.json` | AI 호출 건수(하루, 한 달). AI 를 켠 설치에만 생긴다 |
 | `<이름>.json.bak` | 직전 저장본 한 벌(자동) |
 | `<이름>.json.corrupt-<시각>` | 읽지 못한 파일을 옮겨 둔 것(자동, 사람이 확인 후 지운다) |
 

@@ -18,8 +18,12 @@
  * X-Frame-Options 는 값에 「아무나 허용」이 없으므로 전역에 걸지 않고 콘솔 경로에만 덧댄다
  * (구형 브라우저용 2차 방어. 현행 브라우저는 frame-ancestors 가 이것을 이긴다).
  *
- * CSP 는 frame-ancestors 만 둔다. script-src 까지 조이려면 Next 의 인라인 스크립트에 nonce 를
- * 붙여야 하고, 그것은 미들웨어가 필요한 별도 작업이다 — 여기서 반쯤 걸면 화면이 죽는다.
+ * ── CSP 는 이 화면들이 실제로 쓰는 곳만 연다
+ * 자기 출처, 글꼴 CDN(`app/layout.tsx`), 도입 문의 접수 주소(`lib/inquiry.ts`)가 전부다. 새 바깥 주소를
+ * 쓰면 여기에도 더해야 하고, 빠뜨리면 시험이 실패한다. script-src 의 'unsafe-inline' 은 Next 가
+ * 화면에 심는 인라인 스크립트 때문이다(nonce 는 미들웨어가 필요한 별도 작업). 'unsafe-eval' 은
+ * 개발 서버(`next dev`)의 새로고침에만 필요하므로 운영 빌드에는 넣지 않는다.
+ * `/widget` 은 frame-ancestors **만** 빼고 나머지는 똑같이 적용한다.
  */
 
 /** 모든 응답에 붙는다. 열 이름이 겹치면 뒤 규칙이 아니라 **둘 다** 나가므로 서로 겹치지 않게 나눈다. */
@@ -48,8 +52,28 @@ const BASE = [
  */
 const EMBED_CACHE = [{ key: 'Cache-Control', value: 'public, max-age=600, stale-while-revalidate=86400' }];
 
+const DEV = process.env.NODE_ENV === 'development';
+const FONT_ORIGIN = 'https://cdn.jsdelivr.net';
+const LEAD_ORIGIN = 'https://www.gowon.co.kr';
+
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${DEV ? " 'unsafe-eval'" : ''}`,
+  `style-src 'self' 'unsafe-inline' ${FONT_ORIGIN}`,
+  `font-src 'self' data: ${FONT_ORIGIN}`,
+  "img-src 'self' data: blob:",
+  `connect-src 'self' ${LEAD_ORIGIN}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+];
+
+const csp = (list) => [{ key: 'Content-Security-Policy', value: list.join('; ') }];
+
 /** 프레임 금지 — `/widget` 을 제외한 모든 경로. */
-const NO_FRAME = [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }];
+const NO_FRAME = csp([...CSP, "frame-ancestors 'none'"]);
+/** 위젯 — 고객사 페이지의 프레임 안에서 돌아야 하므로 frame-ancestors 를 적지 않는다. */
+const WIDGET = csp(CSP);
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -59,6 +83,8 @@ const nextConfig = {
       { source: '/:path*', headers: BASE },
       // `/widget` 과 `/widget/...` 만 빼고 프레임을 막는다.
       { source: '/((?!widget(?:/|$)).*)', headers: NO_FRAME },
+      // 위 규칙과 겹치지 않는다(같은 머리가 두 번 나가면 브라우저가 둘 다 적용한다).
+      { source: '/widget/:path*', headers: WIDGET },
       // 콘솔·관리 API 는 구형 브라우저에도 못을 박는다(위젯과 경로가 겹치지 않아 안전).
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },
       { source: '/api/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }] },

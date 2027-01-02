@@ -66,6 +66,8 @@ export const NAMESPACES: Record<string, Namespace> = {
   testcases: { id: 'testcases', label: '테스트 케이스', pii: false },
   starters: { id: 'starters', label: '추천 질문', pii: false },
   botsettings: { id: 'botsettings', label: '답변 설정', pii: false },
+  // 하루, 한 달 AI 호출 건수만(`lib/llm`). 질문과 답은 없다.
+  llmusage: { id: 'llmusage', label: 'AI 호출 횟수', pii: false },
   tickets: { id: 'tickets', label: '상담원 요청(개인정보)', pii: true },
   convlog: { id: 'convlog', label: '대화 기록(개인정보)', pii: true },
 };

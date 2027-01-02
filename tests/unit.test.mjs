@@ -569,7 +569,7 @@ test('LLM 어댑터는 상한(입력·출력·호출)을 모두 강제한다', (
 test('분당 호출 상한을 재는 자리가 **재시도 고리 안**에 있다 (DS 75-2)', () => {
   const s = read('src/lib/llm.ts');
   const loop = s.indexOf('for (let attempt = 1');
-  const reserve = s.indexOf('reserveCall(cfg.maxCallsPerMinute');
+  const reserve = s.indexOf('reserveCall(cfg, now())');
   assert.ok(loop > 0 && reserve > loop, '예산은 실제로 나가는 호출마다 세어야 한다(재시도도 과금이다)');
   assert.equal((s.match(/reserveCall\(/g) || []).length, 2, '예산을 재는 자리는 정의 1곳 + 호출 1곳이어야 한다');
 });
@@ -1794,12 +1794,8 @@ test('보안 헤더: 프레임은 기본 금지이고 위젯만 예외다', () =
   assert.match(s, /frame-ancestors 'none'/, '기본은 프레임 금지여야 한다');
   // 「막을 곳을 센다」가 아니라 「열 곳만 뺀다」 — 새 화면이 늘어도 기본이 막힘이다.
   assert.match(s, /source:\s*'\/\(\(\?!widget/, '전역 규칙에서 /widget 을 정규식으로 빼야 한다');
-  // 같은 헤더를 두 번 내보내면 브라우저가 둘 다 적용해 위젯이 막힌다 → CSP 규칙은 하나뿐이어야 한다.
-  assert.equal(
-    (s.match(/'Content-Security-Policy'/g) || []).length,
-    1,
-    'CSP 규칙이 둘 이상이면 위젯 응답에 두 줄이 나가 임베드가 막힌다',
-  );
+  // CSP 머리를 만드는 곳은 하나다(경로별 값과 겹침은 아래 매칭 검사가 본다).
+  assert.equal((s.match(/'Content-Security-Policy'/g) || []).length, 1, 'CSP 를 만드는 곳이 둘이면 갈라진다');
   // X-Frame-Options 는 「아무나 허용」 값이 없으므로 전역에 걸면 안 된다(위젯이 죽는다).
   assert.ok(!/source:\s*'\/:path\*',\s*headers:\s*\[\{\s*key:\s*'X-Frame-Options'/.test(s));
   assert.match(s, /source:\s*'\/admin\/:path\*'[\s\S]{0,120}X-Frame-Options[\s\S]{0,40}DENY/);
@@ -1889,11 +1885,20 @@ test('헤더 규칙 매칭: 위젯만 프레임이 열리고 나머지는 전부
 
   const BASE = ['X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Strict-Transport-Security'];
 
-  // 위젯: 프레임으로 도는 것이 존재 이유 — CSP 가 한 줄도 나가면 안 된다.
+  const cspFor = (p) =>
+    rules
+      .filter((r) => pathToRegexp(r.source).test(p))
+      .flatMap((r) => r.headers)
+      .filter((h) => h.key === 'Content-Security-Policy')
+      .map((h) => h.value);
+
+  // 위젯: 프레임으로 도는 것이 존재 이유 — frame-ancestors 가 한 줄도 나가면 안 된다.
   for (const p of ['/widget', '/widget/']) {
     const keys = keysFor(p);
     for (const b of BASE) assert.ok(keys.includes(b), `${p} 에 ${b} 가 빠졌다`);
-    assert.equal(keys.filter((k) => k === 'Content-Security-Policy').length, 0, `${p} 에 CSP 가 붙으면 임베드가 막힌다`);
+    const values = cspFor(p);
+    assert.equal(values.length, 1, `${p} 의 CSP 개수가 1이 아니다`);
+    assert.ok(!/frame-ancestors/.test(values[0]), `${p} 에 frame-ancestors 가 붙으면 임베드가 막힌다`);
     assert.ok(!keys.includes('X-Frame-Options'), `${p} 에 X-Frame-Options 가 붙으면 임베드가 막힌다`);
   }
 
@@ -1902,6 +1907,21 @@ test('헤더 규칙 매칭: 위젯만 프레임이 열리고 나머지는 전부
     const keys = keysFor(p);
     for (const b of BASE) assert.ok(keys.includes(b), `${p} 에 ${b} 가 빠졌다`);
     assert.equal(keys.filter((k) => k === 'Content-Security-Policy').length, 1, `${p} 의 CSP 개수가 1이 아니다`);
+    assert.ok(cspFor(p)[0].includes("frame-ancestors 'none'"), `${p} 의 프레임 금지가 빠졌다`);
+  }
+
+  // 지시문: 위젯도 같은 것을 받는다. 운영 빌드에는 unsafe-eval 이 없다.
+  for (const p of ['/', '/admin', '/widget']) {
+    const map = new Map(cspFor(p)[0].split('; ').map((d) => [d.split(' ')[0], d.split(' ').slice(1)]));
+    assert.deepEqual(map.get('default-src'), ["'self'"]);
+    assert.deepEqual(map.get('object-src'), ["'none'"]);
+    assert.deepEqual(map.get('base-uri'), ["'self'"]);
+    assert.deepEqual(map.get('script-src'), ["'self'", "'unsafe-inline'"]);
+    // 화면이 실제로 쓰는 바깥 주소가 열려 있어야 한다 — 단일 출처에서 읽어 견준다.
+    const font = read('src/app/layout.tsx').match(/FONT_ORIGIN = '([^']+)'/)[1];
+    assert.ok(map.get('style-src').includes(font) && map.get('font-src').includes(font), '글꼴 CDN 이 막힌다');
+    const lead = new URL(read('src/lib/inquiry.ts').match(/LEAD_ENDPOINT = '([^']+)'/)[1]).origin;
+    assert.deepEqual(map.get('connect-src'), ["'self'", lead], '도입 문의 전송이 막힌다');
   }
 
   // 콘솔·관리 API 는 구형 브라우저에도 못을 박는다.

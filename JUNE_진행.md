@@ -24,6 +24,14 @@
 
 ## 한 일
 
+### 상용 오픈 전 손질: AI 호출 상한, 화면 보안 지시문, 되살리기 문구 (2027-01-02)
+
+- 실제 AI 호출에 하루, 한 달 상한(한국 시간)을 넣었다. `CHAT_LLM_MAX_CALLS_PER_DAY` 기본 200, `CHAT_LLM_MAX_CALLS_PER_MONTH` 기본 3000, 0 이면 부르지 않음. 재시도도 센다. 넘으면 지금의 규칙 답(못 찾음 안내)으로 돌아간다. `CHAT_DATA_DIR` 을 정한 설치는 `llmusage.json`(건수와 날짜만)에 남겨 다시 켜도 이어 세고, 관리 화면 저장소 상태에 「AI 호출 횟수」 칸이 하나 늘었다.
+- `next.config.js` CSP 를 default-src, script-src, style-src, font-src, img-src, connect-src, object-src, base-uri, form-action 으로 넓혔다. `/widget` 은 frame-ancestors 만 빼고 같다. 새 바깥 주소를 쓰면 이 목록에도 더한다.
+- RUNBOOK 5절에 2027-01-01 확인 서버(파일 저장소) 되살리기 기록을 적고, 운영 서버 리허설은 미실시로 남겼다.
+- 확인: 새 시험 `tests/llm-call-caps.test.mjs` 4건. unit, runtime, console, b66, 상한 시험 596건 중 595 통과, 남은 1건(상한 자리 이름을 글자로 보는 검사)은 시험을 고쳐 다시 통과. 타입 확인 통과. 전체 시험과 빌드는 돌리지 않았다.
+- 못 한 것: 3310 확인 서버에서 콘솔 오류 보기. PC CPU 가 90% 넘게 이어져 켜지 않았다.
+
 ### 관리 화면의 자동 응대 완료율 (2026-12-31)
 
 - 고객이 상담사 연결을 요청해 대기 1건이 있는데도 완료율이 100% 로 보였다. 상담사에게 넘긴 말은 완료와 채널별 응답에서 뺐다. 새 시험 `tests/handoff-count.test.mjs`.

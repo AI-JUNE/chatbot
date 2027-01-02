@@ -7,12 +7,15 @@
  *   호출부(대화 엔진)는 룰·KB 기반 결정적 답변으로 되돌아간다 — 오류를 삼키고 빈 화면을 주지 않는다.
  * - 외부로 나가는 본문은 전송 전 PII를 마스킹한다(monitoring.scrub 재사용).
  * - 입력 문자 상한·출력 토큰 상한·분당 호출 상한으로 비용 폭주를 막는다.
+ * - 하루(한국 시간)와 달의 호출 상한을 넘으면 더 부르지 않고 규칙 답으로 돌아간다.
  * - API 키는 환경변수에서만 읽는다(하드코딩 금지). 키가 없으면 not_configured 로 즉시 실패.
  * - 연속 실패가 쌓이면 짧게 차단(circuit breaker)해 장애 중인 업스트림을 두들기지 않는다.
  */
+import { kstDate, kstMonth } from '@/lib/kst';
 import { clip, cut, ellipsize } from '@/lib/limits';
 import { scrub } from '@/lib/monitoring';
 import { clamp, envNumber } from '@/lib/num';
+import { dataDirConfigured, loadJson, saveJson } from '@/lib/storage';
 
 export type LLMProviderName = 'anthropic' | 'openai';
 
@@ -33,6 +36,8 @@ export type LLMFailureReason =
   | 'not_configured' // API 키·모델 미설정
   | 'input_too_large' // 상한을 넘겨 잘라도 남지 않음
   | 'budget_exceeded' // 분당 호출 상한 초과
+  | 'daily_limit' // 하루 호출 상한 초과
+  | 'monthly_limit' // 한 달 호출 상한 초과
   | 'circuit_open' // 연속 실패로 일시 차단 중
   | 'timeout'
   | 'rate_limited'
@@ -78,7 +83,15 @@ export interface LLMConfig {
   retries: number;
   /** 프로세스 인스턴스당 분당 호출 상한(비용 안전장치). */
   maxCallsPerMinute: number;
+  /** 하루(한국 시간) 호출 상한. 0 이면 부르지 않는다. */
+  maxCallsPerDay: number;
+  /** 한 달(한국 시간) 호출 상한. 0 이면 부르지 않는다. */
+  maxCallsPerMonth: number;
 }
+
+/** 값을 정하지 않았을 때의 하루, 한 달 상한(비용 안전장치라 낮게 둔다). */
+export const DEFAULT_MAX_CALLS_PER_DAY = 200;
+export const DEFAULT_MAX_CALLS_PER_MONTH = 3000;
 
 const DEFAULT_MODEL: Record<LLMProviderName, string> = {
   anthropic: 'claude-haiku-4-5-20251001',
@@ -105,6 +118,8 @@ export function readConfig(env: Record<string, string | undefined> = process.env
     timeoutMs: envInt('CHAT_LLM_TIMEOUT_MS', 8000, 1000, 30000),
     retries: envInt('CHAT_LLM_RETRIES', 1, 0, 3),
     maxCallsPerMinute: envInt('CHAT_LLM_MAX_CALLS_PER_MINUTE', 60, 1, 10000),
+    maxCallsPerDay: envInt('CHAT_LLM_MAX_CALLS_PER_DAY', DEFAULT_MAX_CALLS_PER_DAY, 0, 1_000_000),
+    maxCallsPerMonth: envInt('CHAT_LLM_MAX_CALLS_PER_MONTH', DEFAULT_MAX_CALLS_PER_MONTH, 0, 10_000_000),
   };
 }
 
@@ -192,6 +207,34 @@ const callWindow: number[] = [];
 let consecutiveFailures = 0;
 let circuitOpenUntil = 0;
 
+/**
+ * 하루, 한 달에 나간 호출 수. 건수와 날짜만 담는다(질문, 답, 세션은 없다).
+ * `CHAT_DATA_DIR` 을 정한 설치는 파일에도 적어, 서버를 다시 켜도 이어 센다.
+ * 정하지 않은 곳(개발, 체험)은 메모리로만 센다.
+ */
+export const LLM_USAGE_NS = 'llmusage';
+const usage = { day: '', dayCalls: 0, month: '', monthCalls: 0 };
+
+function savedCount(v: unknown): number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : 0;
+}
+
+/** 지금 날짜와 달로 맞춘 사용량. 저장분이 더 크면 저장분을 따른다. */
+function currentUsage(now: number): typeof usage {
+  const at = new Date(now);
+  const day = kstDate(at);
+  const month = kstMonth(at);
+  if (usage.day !== day) Object.assign(usage, { day, dayCalls: 0 });
+  if (usage.month !== month) Object.assign(usage, { month, monthCalls: 0 });
+  if (dataDirConfigured()) {
+    const r = loadJson(LLM_USAGE_NS);
+    const saved = r.ok && r.data && typeof r.data === 'object' ? (r.data as Record<string, unknown>) : null;
+    if (saved?.day === day) usage.dayCalls = Math.max(usage.dayCalls, savedCount(saved.dayCalls));
+    if (saved?.month === month) usage.monthCalls = Math.max(usage.monthCalls, savedCount(saved.monthCalls));
+  }
+  return usage;
+}
+
 /** 연속 실패가 이 횟수에 도달하면 아래 시간만큼 호출을 차단한다. */
 export const CIRCUIT_FAILURE_LIMIT = 4;
 export const CIRCUIT_COOLDOWN_MS = 30_000;
@@ -201,30 +244,43 @@ export function resetLLMState(): void {
   callWindow.length = 0;
   consecutiveFailures = 0;
   circuitOpenUntil = 0;
+  Object.assign(usage, { day: '', dayCalls: 0, month: '', monthCalls: 0 });
 }
 
 /** 현재 어댑터 상태(관리 콘솔·/api/health 노출용. 키·본문은 담지 않는다). */
 export function llmState(now: number = Date.now()): {
   callsLastMinute: number;
+  callsToday: number;
+  callsThisMonth: number;
   consecutiveFailures: number;
   circuitOpen: boolean;
   circuitOpensForMs: number;
 } {
   const since = now - 60_000;
+  const u = currentUsage(now);
   return {
     callsLastMinute: callWindow.filter((t) => t > since).length,
+    callsToday: u.dayCalls,
+    callsThisMonth: u.monthCalls,
     consecutiveFailures,
     circuitOpen: now < circuitOpenUntil,
     circuitOpensForMs: Math.max(0, circuitOpenUntil - now),
   };
 }
 
-function reserveCall(limit: number, now: number): boolean {
+/** 호출 한 번의 자리를 잡는다. 상한에 걸리면 세지 않고 사유를 돌려준다. */
+function reserveCall(cfg: LLMConfig, now: number): LLMFailureReason | null {
+  const u = currentUsage(now);
+  if (u.monthCalls >= (cfg.maxCallsPerMonth ?? DEFAULT_MAX_CALLS_PER_MONTH)) return 'monthly_limit';
+  if (u.dayCalls >= (cfg.maxCallsPerDay ?? DEFAULT_MAX_CALLS_PER_DAY)) return 'daily_limit';
   const since = now - 60_000;
   while (callWindow.length && callWindow[0]! <= since) callWindow.shift();
-  if (callWindow.length >= limit) return false;
+  if (callWindow.length >= cfg.maxCallsPerMinute) return 'budget_exceeded';
   callWindow.push(now);
-  return true;
+  u.dayCalls += 1;
+  u.monthCalls += 1;
+  if (dataDirConfigured()) saveJson(LLM_USAGE_NS, { ...u });
+  return null;
 }
 
 function noteFailure(retryable: boolean, now: number): void {
@@ -370,7 +426,7 @@ export async function complete(input: { system: string; messages: LLMMessage[] }
   const total = cfg.retries + 1;
   for (let attempt = 1; attempt <= total; attempt += 1) {
     /**
-     * 4) 분당 호출 상한 — **실제로 나가는 호출마다** 센다 (DS 75-2).
+     * 4) 분당, 하루, 한 달 호출 상한 — **실제로 나가는 호출마다** 센다 (DS 75-2).
      *
      * 종전에는 이 줄이 고리 **앞**에 한 번 있었다. 그래서 상한은 「프롬프트 수」를 셌고
      * 재시도는 공짜로 나갔다 — 재시도는 같은 본문을 **다시 과금**하는 호출이다. 돌려서
@@ -378,12 +434,13 @@ export async function complete(input: { system: string; messages: LLMMessage[] }
      * (`maxCallsPerMinute` 의 4배), 「지금 몇 번 불렀나」를 묻는 자(`llmState`)는 2 라고
      * 답했다. 비용 안전장치라고 적어 둔 수가 실제로는 (재시도+1)배까지 헐거웠다.
      *
-     * 첫 시도조차 예산이 없으면 그 사실을 사유로 돌려준다(종전과 같은 `budget_exceeded`).
+     * 첫 시도조차 예산이 없으면 그 사실을 사유로 돌려준다(`budget_exceeded`, `daily_limit`, `monthly_limit`).
      * 재시도 차례에 바닥나면 **직전 실패를 그대로** 돌려준다 — 상한은 비용을 막는 자이므로
      * 예산이 없을 때 더 두들기지 않는 쪽이 맞고, 고객에게는 어느 쪽이든 결정적 폴백이 간다.
      */
-    if (!reserveCall(cfg.maxCallsPerMinute, now())) {
-      if (attempt === 1) return fail('budget_exceeded', false, 0);
+    const blocked = reserveCall(cfg, now());
+    if (blocked) {
+      if (attempt === 1) return fail(blocked, false, 0);
       break;
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
