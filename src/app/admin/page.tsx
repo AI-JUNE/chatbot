@@ -6336,16 +6336,15 @@ export default function AdminPage() {
               </div>
               <p style={{ ...S.tag, padding: '8px 16px 0' }}>고객 말에 아래 표현이 들어 있으면 정해진 답을 보냅니다.</p>
               {customRules.length === 0 ? (
-                <div className="ac-empty">
-                  <svg width="72" height="56" viewBox="0 0 72 56" aria-hidden="true" fill="none" stroke="var(--line-2)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="4" y="10" width="26" height="18" rx="6" />
-                    <path d="M30 19h10m0 0-4-4m4 4-4 4" stroke="var(--brand)" />
-                    <rect x="42" y="10" width="26" height="18" rx="6" />
-                    <path d="M12 18h10M50 18h10" />
-                    <rect x="20" y="36" width="32" height="14" rx="6" strokeDasharray="3 3" />
-                  </svg>
-                  <p style={{ fontSize: 14, fontWeight: 700, marginTop: 8 }}>아직 만든 규칙이 없습니다</p>
-                  <p style={{ fontSize: 13, color: 'var(--sub)', marginTop: 4 }}>오른쪽에서 고객이 쓰는 표현과 그에 맞는 답변을 정하면 바로 상담창에 적용됩니다.</p>
+                <div className="ac-empty" style={{ padding: '14px 16px' }}>
+                  <p style={{ fontSize: 14, fontWeight: 700 }}>아직 만든 규칙이 없습니다</p>
+                  <button
+                    type="button"
+                    className="ac-linkbtn"
+                    onClick={() => document.getElementById('cr-label')?.focus()}
+                  >
+                    규칙 추가
+                  </button>
                 </div>
               ) : shownCustom.length === 0 ? (
                 <div className="ac-empty">
