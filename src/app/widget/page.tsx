@@ -9,7 +9,8 @@ import { fallbackStarters, tenantConfig } from '@/lib/tenantKB';
 export const metadata: Metadata = { title: 'GOWON Chat 위젯', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
 
-export default function WidgetPage({ searchParams }: { searchParams?: { tenant?: string } }) {
+export default async function WidgetPage(props: { searchParams?: Promise<{ tenant?: string }> }) {
+  const searchParams = await props.searchParams;
   const tenant = tenantConfig(searchParams?.tenant);
   // tenant 가 없는 기본 위젯만 일반 지식베이스 상위 질문을 빠른 답장으로 쓴다(DS 19-1) —
   // 이음 등 등록된 테넌트는 자기 프리셋의 starters 만 쓴다(위 주석과 같은 격리 이유).

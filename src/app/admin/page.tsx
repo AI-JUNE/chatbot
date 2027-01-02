@@ -945,7 +945,7 @@ function ConversationDrawer({
   ticket: TicketView | undefined;
   onClose: () => void;
   onOpenTicket: () => void;
-  closeRef: RefObject<HTMLButtonElement>;
+  closeRef: RefObject<HTMLButtonElement | null>;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   useScrollLock();
@@ -1062,7 +1062,7 @@ function TicketDrawer({
   onClose: () => void;
   onStatus: (status: TicketView['status']) => void;
   onOpenConversation: () => void;
-  closeRef: RefObject<HTMLButtonElement>;
+  closeRef: RefObject<HTMLButtonElement | null>;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [showContact, setShowContact] = useState(false);
@@ -1198,7 +1198,7 @@ function AccountDrawer({
   canWrite: boolean;
   onClose: () => void;
   onEdit: () => void;
-  closeRef: RefObject<HTMLButtonElement>;
+  closeRef: RefObject<HTMLButtonElement | null>;
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   useScrollLock();
