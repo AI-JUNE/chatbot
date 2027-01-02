@@ -6,7 +6,7 @@
  * 배포 주소가 바뀔 때 한 곳만 남아 미리보기 이미지가 깨지거나 사이트맵이 옛 도메인을 가리킨다.
  * 배포 주소가 바뀌면 NEXT_PUBLIC_SITE_URL 하나만 바꾼다.
  */
-const FALLBACK = 'https://chatbot-gowon.vercel.app';
+const FALLBACK = 'https://chat.gowon.co.kr';
 
 function resolve(): string {
   const raw = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();

@@ -67,7 +67,7 @@ export function resolveRecipients(tenant: string | null | undefined, env: Notify
 
 /** 관리 화면 주소 — 배포 주소(`NEXT_PUBLIC_SITE_URL`)가 http(s) 일 때만 쓰고, 아니면 기본 주소. */
 export function adminUrl(env: NotifyEnv = process.env): string {
-  const fallback = 'https://chatbot-gowon.vercel.app';
+  const fallback = 'https://chat.gowon.co.kr';
   const raw = (env.NEXT_PUBLIC_SITE_URL || '').trim();
   try {
     const u = new URL(raw || fallback);
